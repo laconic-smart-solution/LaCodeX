@@ -4,15 +4,18 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
+  'relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-[transform,background-color,box-shadow,border-color,color] duration-200 ease-out active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 cursor-pointer select-none',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs',
-        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-xs',
-        outline: 'border border-border bg-card hover:bg-accent hover:text-accent-foreground',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        ghost: 'hover:bg-accent hover:text-accent-foreground',
+        default:
+          'shine bg-aurora bg-[length:180%_100%] bg-left text-white shadow-[0_6px_24px_-8px_var(--aurora-1)] hover:bg-right hover:shadow-[0_10px_34px_-8px_var(--aurora-2)] hover:-translate-y-px',
+        destructive:
+          'shine bg-destructive text-destructive-foreground shadow-[0_6px_24px_-10px_var(--destructive)] hover:-translate-y-px hover:shadow-[0_10px_30px_-8px_var(--destructive)]',
+        outline:
+          'border border-border bg-card backdrop-blur-md hover:border-[color-mix(in_srgb,var(--aurora-1)_55%,transparent)] hover:bg-accent hover:text-accent-foreground hover:shadow-[0_0_22px_-8px_var(--aurora-1)]',
+        secondary: 'bg-secondary text-secondary-foreground hover:bg-accent',
+        ghost: 'hover:bg-accent hover:text-accent-foreground hover:shadow-[inset_0_0_0_1px_var(--border)]',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {

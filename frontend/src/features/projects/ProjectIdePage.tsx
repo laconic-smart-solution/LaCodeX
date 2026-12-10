@@ -344,7 +344,7 @@ export function ProjectIdePage() {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       {/* Project IDE Subheader */}
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border bg-[color-mix(in_srgb,var(--background)_55%,transparent)] px-3 backdrop-blur-2xl">
         <div className="flex min-w-0 items-center gap-2">
           <Button asChild variant="ghost" size="xs">
             <Link to="/projects">
@@ -353,7 +353,7 @@ export function ProjectIdePage() {
             </Link>
           </Button>
           <span className="text-muted-foreground">/</span>
-          <h1 className="truncate text-sm font-semibold">{project.name}</h1>
+          <h1 className="truncate font-display text-sm font-semibold">{project.name}</h1>
           <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
             ({project.slug})
           </span>
@@ -375,7 +375,7 @@ export function ProjectIdePage() {
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)_380px] lg:grid-cols-[260px_minmax(0,1fr)_420px] overflow-hidden">
           {/* Left Pane: Files | Search */}
-          <div className="flex min-h-0 flex-col border-b border-border md:border-b-0 md:border-r bg-card/50 overflow-hidden">
+          <div className="flex min-h-0 flex-col border-b border-border md:border-b-0 md:border-r bg-sidebar backdrop-blur-2xl overflow-hidden">
             <Tabs
               value={leftTab}
               onValueChange={(v) => setLeftTab(v as 'files' | 'search')}
@@ -429,7 +429,7 @@ export function ProjectIdePage() {
           </div>
 
           {/* Centre Pane: Monaco Editor & Diff Tabs */}
-          <div className="min-h-0 min-w-0 overflow-hidden bg-background">
+          <div className="min-h-0 min-w-0 overflow-hidden bg-[#080a17]">
             <EditorTabsPane
               projectId={project.id}
               tabs={tabs}
@@ -451,7 +451,7 @@ export function ProjectIdePage() {
           </div>
 
           {/* Right Pane: Chat | Git */}
-          <div className="flex min-h-0 flex-col border-t border-border md:border-l md:border-t-0 bg-card/50 overflow-hidden">
+          <div className="flex min-h-0 flex-col border-t border-border md:border-l md:border-t-0 bg-sidebar backdrop-blur-2xl overflow-hidden">
             <Tabs
               value={rightTab}
               onValueChange={(v) => setRightTab(v as 'chat' | 'git')}

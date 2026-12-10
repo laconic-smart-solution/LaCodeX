@@ -17,11 +17,11 @@ export const Progress = React.forwardRef<
     <ProgressPrimitive.Root
       ref={ref}
       value={clamped}
-      className={cn('relative h-2 w-full overflow-hidden rounded-full bg-secondary', className)}
+      className={cn('relative h-2 w-full overflow-hidden rounded-full bg-secondary ring-1 ring-inset ring-border', className)}
       {...props}
     >
       <ProgressPrimitive.Indicator
-        className={cn('h-full w-full flex-1 bg-primary transition-all', indicatorClassName)}
+        className={cn('h-full w-full flex-1 bg-aurora shadow-[0_0_12px_var(--aurora-2)] transition-transform duration-700 ease-out', indicatorClassName)}
         style={{ transform: `translateX(-${100 - clamped}%)` }}
       />
     </ProgressPrimitive.Root>

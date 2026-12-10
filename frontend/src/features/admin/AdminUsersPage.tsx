@@ -282,10 +282,10 @@ export function AdminUsersPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-6">
+    <div className="stagger mx-auto max-w-7xl space-y-6 p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Users & Departments</h1>
+          <h1 className="font-display text-4xl font-bold tracking-tight"><span className="text-aurora">Users & Departments</span></h1>
           <p className="text-sm text-muted-foreground">
             {canWrite
               ? 'Manage user accounts, role assignments, budgets, and departments.'

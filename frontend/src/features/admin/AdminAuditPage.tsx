@@ -96,9 +96,9 @@ export function AdminAuditPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-6">
+    <div className="stagger mx-auto max-w-7xl space-y-6 p-6 lg:p-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Audit Log</h1>
+        <h1 className="font-display text-4xl font-bold tracking-tight"><span className="text-aurora">Audit Log</span></h1>
         <p className="text-sm text-muted-foreground">
           Redacted security and activity trail across authentication, files, sessions, git, and
           administration.

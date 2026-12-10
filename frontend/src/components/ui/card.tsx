@@ -5,7 +5,7 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
   return (
     <div
       className={cn(
-        'rounded-lg border border-border bg-card text-card-foreground shadow-xs',
+        'spotlight glass rounded-xl border border-border text-card-foreground transition-[transform,box-shadow,border-color] duration-300 hover:border-[color-mix(in_srgb,var(--aurora-1)_35%,var(--border))]',
         className,
       )}
       {...props}
@@ -24,7 +24,7 @@ export function CardTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn('text-base font-semibold leading-none tracking-tight', className)}
+      className={cn('font-display text-base font-semibold leading-none tracking-tight', className)}
       {...props}
     >
       {children}

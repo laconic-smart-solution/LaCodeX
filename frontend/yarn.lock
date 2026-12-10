@@ -360,6 +360,27 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@fontsource-variable/inter@npm:^5.3.1":
+  version: 5.3.1
+  resolution: "@fontsource-variable/inter@npm:5.3.1"
+  checksum: 10c0/2a60ab350b2f0c7dad7efd85eafb8bfa9040dc090cb4c9bf09b5f2f3eea8298a5bf846fb8b7d9eb49ce8981eb42f543bfb629d6fd11ab0057b702bde5041e18a
+  languageName: node
+  linkType: hard
+
+"@fontsource-variable/jetbrains-mono@npm:^5.3.1":
+  version: 5.3.1
+  resolution: "@fontsource-variable/jetbrains-mono@npm:5.3.1"
+  checksum: 10c0/e313eeae23b6d27a61305ed928c425e2d359517f73c2d2a8e391accc6d26b9a8ea29bdec69bebe1157ba7eba52e94bb71aac8f7dce620cde3eba059177a85bec
+  languageName: node
+  linkType: hard
+
+"@fontsource-variable/space-grotesk@npm:^5.3.1":
+  version: 5.3.1
+  resolution: "@fontsource-variable/space-grotesk@npm:5.3.1"
+  checksum: 10c0/414d3cf0c62f7f87f02f10738992c4a5ecd1a8bb0b11b7ff57c20d8ecb1c05b1aa88d6468fb073eb86fbdbfeaf7eede5ab6284df2c6b71ca4a19672c7fdb7a42
+  languageName: node
+  linkType: hard
+
 "@hookform/resolvers@npm:^7.0.12":
   version: 7.0.12
   resolution: "@hookform/resolvers@npm:7.0.12"
@@ -3906,6 +3927,9 @@ __metadata:
   resolution: "frontend@workspace:."
   dependencies:
     "@eslint/js": "npm:^9.25.0"
+    "@fontsource-variable/inter": "npm:^5.3.1"
+    "@fontsource-variable/jetbrains-mono": "npm:^5.3.1"
+    "@fontsource-variable/space-grotesk": "npm:^5.3.1"
     "@hookform/resolvers": "npm:^7.0.12"
     "@monaco-editor/react": "npm:^4.7.0"
     "@playwright/test": "npm:^1.65.2"

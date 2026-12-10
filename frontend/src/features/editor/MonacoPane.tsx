@@ -1,9 +1,51 @@
-import { DiffEditor, Editor, type OnMount } from '@monaco-editor/react';
+import { DiffEditor, Editor, type OnMount, type BeforeMount } from '@monaco-editor/react';
 import { useEffect, useRef } from 'react';
 import { useUiStore } from '@/stores/ui';
 import { ensureMonacoConfigured, languageFromPath } from './monacoSetup';
 
 ensureMonacoConfigured();
+
+const AURORA_THEME = 'laconic-aurora';
+
+/** Dark editor theme matching the app's aurora palette (violet keywords, cyan types, mint strings). */
+function defineAuroraTheme(monaco: Parameters<BeforeMount>[0]) {
+  monaco.editor.defineTheme(AURORA_THEME, {
+    base: 'vs-dark',
+    inherit: true,
+    rules: [
+      { token: 'comment', foreground: '6b7399', fontStyle: 'italic' },
+      { token: 'keyword', foreground: 'b4a5ff' },
+      { token: 'string', foreground: '7ee8c0' },
+      { token: 'number', foreground: 'ffb38a' },
+      { token: 'type', foreground: '67e3f9' },
+      { token: 'type.identifier', foreground: '67e3f9' },
+      { token: 'function', foreground: '8fb8ff' },
+      { token: 'delimiter', foreground: '9aa3c7' },
+      { token: 'tag', foreground: 'b4a5ff' },
+      { token: 'attribute.name', foreground: '67e3f9' },
+    ],
+    colors: {
+      'editor.background': '#080a17',
+      'editor.foreground': '#e6e9ff',
+      'editorLineNumber.foreground': '#3b4170',
+      'editorLineNumber.activeForeground': '#b4a5ff',
+      'editor.lineHighlightBackground': '#8b7bff12',
+      'editor.lineHighlightBorder': '#00000000',
+      'editor.selectionBackground': '#7c5cff55',
+      'editor.inactiveSelectionBackground': '#7c5cff2a',
+      'editorCursor.foreground': '#67e3f9',
+      'editorIndentGuide.background1': '#1a1e3a',
+      'editorIndentGuide.activeBackground1': '#3b4170',
+      'editorGutter.background': '#080a17',
+      'editorWidget.background': '#0e1124',
+      'editorWidget.border': '#2a2f55',
+      'scrollbarSlider.background': '#7c5cff33',
+      'scrollbarSlider.hoverBackground': '#7c5cff55',
+      'diffEditor.insertedTextBackground': '#34d39926',
+      'diffEditor.removedTextBackground': '#fb4d6d26',
+    },
+  });
+}
 
 export interface MonacoCodeEditorProps {
   path: string;
@@ -30,7 +72,7 @@ export function MonacoCodeEditor({
     onSaveRef.current = onSave;
   }, [onSave]);
 
-  const monacoTheme = theme === 'light' ? 'vs' : 'vs-dark';
+  const monacoTheme = theme === 'light' ? 'vs' : AURORA_THEME;
   const language = languageFromPath(path);
 
   const handleMount: OnMount = (editor, monacoInstance) => {
@@ -61,6 +103,7 @@ export function MonacoCodeEditor({
       language={language}
       value={value}
       theme={monacoTheme}
+      beforeMount={defineAuroraTheme}
       onChange={(v) => onChange(v ?? '')}
       onMount={handleMount}
       options={{
@@ -85,7 +128,7 @@ export interface MonacoDiffViewProps {
 
 export function MonacoDiffView({ original, modified, path }: MonacoDiffViewProps) {
   const theme = useUiStore((s) => s.theme);
-  const monacoTheme = theme === 'light' ? 'vs' : 'vs-dark';
+  const monacoTheme = theme === 'light' ? 'vs' : AURORA_THEME;
   const language = languageFromPath(path);
 
   return (
@@ -95,6 +138,7 @@ export function MonacoDiffView({ original, modified, path }: MonacoDiffViewProps
       modified={modified}
       language={language}
       theme={monacoTheme}
+      beforeMount={defineAuroraTheme}
       options={{
         readOnly: true,
         renderSideBySide: true,

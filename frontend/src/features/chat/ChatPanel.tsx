@@ -35,7 +35,7 @@ import { Input } from '@/components/ui/input';
 import { SelectNative } from '@/components/ui/select-native';
 import { Textarea } from '@/components/ui/textarea';
 import { ApprovalDialog } from '@/features/approvals/ApprovalDialog';
-import { formatEstimatedUsd } from '@/lib/utils';
+import { cn, formatEstimatedUsd } from '@/lib/utils';
 import { AgentSocket } from '@/realtime/agentSocket';
 import { FakeAgentWebSocket, RECORDED_FIXTURES } from '@/realtime/fakeAgentSocket';
 import type { FileChangedData } from '@/realtime/types';
@@ -531,7 +531,7 @@ export function ChatPanel({
 
       {/* Active session controls bar */}
       {activeSessionId && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-2.5 py-1.5 text-xs">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-muted px-2.5 py-1.5 text-xs">
           <div className="flex items-center gap-1.5">
             <StatusBadge status={effectiveStatus} />
             {pendingApprovalsList.length > 0 && (
@@ -673,7 +673,10 @@ export function ChatPanel({
 
       {/* Composer */}
       {activeSessionId && (
-        <div className="shrink-0 border-t border-border bg-card p-2.5">
+        <div className={cn('relative shrink-0 border-t border-border bg-[color-mix(in_srgb,var(--background)_50%,transparent)] p-2.5 backdrop-blur-xl transition-shadow duration-500', isRunning && 'shadow-[0_-12px_40px_-20px_var(--aurora-2)]')}>
+          {isRunning && (
+            <div aria-hidden="true" className="absolute inset-x-0 -top-px h-px bg-[linear-gradient(90deg,transparent,var(--aurora-1),var(--aurora-2),var(--aurora-3),transparent)] bg-[length:200%_100%] animate-shimmer" />
+          )}
           {isWaitingApproval && (
             <div className="mb-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
               Resolve the pending tool approval before sending another message.

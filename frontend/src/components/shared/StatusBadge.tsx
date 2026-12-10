@@ -25,6 +25,8 @@ const STATUS_VARIANT: Record<string, BadgeProps['variant']> = {
   NONE: 'danger',
 };
 
+const LIVE = new Set(['RUNNING', 'INITIALIZING', 'WAITING_FOR_APPROVAL', 'PENDING']);
+
 export interface StatusBadgeProps {
   status: string;
   className?: string;
@@ -36,6 +38,12 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
   const label = status.replace(/_/g, ' ');
   return (
     <Badge variant={variant} className={className}>
+      {LIVE.has(key) && (
+        <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-60" />
+          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-current" />
+        </span>
+      )}
       {label}
     </Badge>
   );
