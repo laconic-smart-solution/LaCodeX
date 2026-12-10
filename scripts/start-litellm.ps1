@@ -43,18 +43,29 @@ $cliArgs = @('--config', $Config, '--host', '127.0.0.1', '--port', "$Port", '--n
 if ($Foreground) { & $litellm @cliArgs; exit $LASTEXITCODE }
 
 $log = Join-Path $LogDir 'litellm.log'
-$proc = Start-Process -FilePath $litellm -ArgumentList $cliArgs -WorkingDirectory $LiteLLMDir -WindowStyle Hidden `
-    -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru
-Set-Content -Path (Get-PidFile 'litellm') -Value $proc.Id
-Write-Host "LiteLLM starting (pid $($proc.Id)) on http://127.0.0.1:$Port - logs: $log"
-for ($i = 0; $i -lt 210; $i++) {
-    Start-Sleep -Seconds 2
-    try {
-        $r = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/health/liveliness" -TimeoutSec 3
-        if ($r.StatusCode -eq 200) { Write-Host 'LiteLLM is ready'; exit 0 }
-    } catch { }
-    if ($proc.HasExited) { throw "LiteLLM exited with code $($proc.ExitCode); see $log.err" }
+# LiteLLM sometimes fails at startup when its Prisma query engine cannot be reached (it then
+# shuts itself down). That is intermittent, so retry a few times before giving up.
+$maxAttempts = 3
+for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+    $proc = Start-Process -FilePath $litellm -ArgumentList $cliArgs -WorkingDirectory $LiteLLMDir -WindowStyle Hidden `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru
+    $null = $proc.Handle  # keep the handle so ExitCode is available after exit
+    Set-Content -Path (Get-PidFile 'litellm') -Value $proc.Id
+    Write-Host "LiteLLM starting (pid $($proc.Id), attempt $attempt of $maxAttempts) on http://127.0.0.1:$Port - logs: $log"
+    $exited = $false
+    for ($i = 0; $i -lt 210; $i++) {
+        Start-Sleep -Seconds 2
+        try {
+            $r = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/health/liveliness" -TimeoutSec 3
+            if ($r.StatusCode -eq 200) { Write-Host 'LiteLLM is ready'; exit 0 }
+        } catch { }
+        if ($proc.HasExited) { $exited = $true; break }
+    }
+    if (-not $exited) {
+        & taskkill.exe /PID $proc.Id /T /F | Out-Null
+        throw "LiteLLM did not become ready in time; see $log.err"
+    }
+    Copy-Item "$log.err" "$log.err.attempt$attempt" -Force
+    Write-Warning "LiteLLM exited during startup (code $($proc.ExitCode)); log kept as $log.err.attempt$attempt"
 }
-throw 'LiteLLM did not become ready in time'
-
-
+throw "LiteLLM failed to start $maxAttempts times; see $log.err.attempt1 .. attempt$maxAttempts"
