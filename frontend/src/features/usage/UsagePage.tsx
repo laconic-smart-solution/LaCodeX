@@ -113,10 +113,10 @@ export function UsagePage() {
   const budgetPct = data ? Math.min(100, data.budget.used_ratio * 100) : 0;
 
   return (
-    <div className="stagger mx-auto max-w-7xl space-y-6 p-6 lg:p-8">
+    <div className="mx-auto max-w-[1440px] space-y-6 p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-4xl font-bold tracking-tight"><span className="text-aurora">My Usage</span></h1>
+          <h1 className="font-display text-[28px] font-semibold tracking-tight">My Usage</h1>
           <p className="text-sm text-muted-foreground">
             Token counts, monthly budget progress, and estimated costs.
           </p>
@@ -230,12 +230,12 @@ export function UsagePage() {
                       />
                       <Tooltip />
                       <Legend />
-                      <Bar yAxisId="left" dataKey="tokens" name="Tokens" fill="#7c5cff" radius={[6, 6, 0, 0]} />
+                      <Bar yAxisId="left" dataKey="tokens" name="Tokens" fill="#8f80ff" radius={[6, 6, 0, 0]} />
                       <Bar
                         yAxisId="right"
                         dataKey="estimatedUsd"
                         name="Estimated USD"
-                        fill="#22d3ee"
+                        fill="#4b4e5c"
                     radius={[6, 6, 0, 0]}
                       />
                     </BarChart>

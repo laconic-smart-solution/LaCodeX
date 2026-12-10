@@ -40,7 +40,7 @@ import { ToolCard } from './ToolCard';
 function ThinkingBlock({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="rounded-lg border border-border bg-muted text-xs backdrop-blur-md transition-colors hover:border-[color-mix(in_srgb,var(--aurora-2)_40%,transparent)]">
+    <div className="rounded-lg border border-border bg-muted text-xs transition-colors duration-150 hover:border-input">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -78,14 +78,14 @@ export function ChatEventItem({ item, onOpenFile }: ChatEventItemProps) {
   if (item.kind === 'streaming') {
     return (
       <div className="flex gap-2.5">
-        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-aurora text-white shadow-[0_0_16px_-4px_var(--aurora-1)]">
+        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
           <Bot className="h-3.5 w-3.5" />
         </div>
-        <div className="border-beam min-w-0 flex-1 rounded-xl border border-border bg-card p-3 backdrop-blur-md animate-fade-in">
+        <div className="min-w-0 flex-1 rounded-xl rounded-tl-sm border border-primary/30 bg-card p-3">
           <MarkdownMessage content={item.text} />
           <span
             aria-label="Streaming response"
-            className="mt-1 inline-block h-3.5 w-1.5 animate-blink bg-aurora-2 align-middle shadow-[0_0_8px_var(--aurora-2)]"
+            className="mt-1 inline-block h-3.5 w-1.5 animate-blink bg-primary align-middle"
           />
         </div>
       </div>
@@ -99,7 +99,7 @@ export function ChatEventItem({ item, onOpenFile }: ChatEventItemProps) {
       const d = event.data as unknown as UserMessageData;
       return (
         <div className="flex justify-end gap-2.5">
-          <div className="max-w-[88%] rounded-2xl rounded-tr-sm bg-aurora px-3.5 py-2.5 text-sm text-white shadow-[0_10px_30px_-12px_var(--aurora-1)] animate-scale-in">
+          <div className="max-w-[88%] rounded-xl rounded-tr-sm bg-primary px-3.5 py-2.5 text-sm text-primary-foreground animate-fade-up">
             <div className="whitespace-pre-wrap break-words">{d.content}</div>
             <div className="mt-1 text-right text-[10px] opacity-75">
               {formatShortDate(event.created_at)}
@@ -116,10 +116,10 @@ export function ChatEventItem({ item, onOpenFile }: ChatEventItemProps) {
       const d = event.data as unknown as AssistantMessageData;
       return (
         <div className="flex gap-2.5">
-          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-aurora text-white shadow-[0_0_16px_-4px_var(--aurora-1)]">
+          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
             <Bot className="h-3.5 w-3.5" />
           </div>
-          <div className="spotlight min-w-0 flex-1 rounded-xl rounded-tl-sm border border-border bg-card p-3 backdrop-blur-md animate-fade-up">
+          <div className="min-w-0 flex-1 rounded-xl rounded-tl-sm border border-border bg-card p-3 animate-fade-up">
             <MarkdownMessage content={d.content ?? ''} />
             <div className="mt-1.5 flex items-center gap-2 text-[10px] text-muted-foreground">
               {d.model && <span className="font-mono">{d.model}</span>}

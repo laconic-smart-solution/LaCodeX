@@ -39,9 +39,9 @@
   --font-display: "Space Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --animate-fade-up: fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-fade-up: fade-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-fade-in: fade-in 0.4s ease-out both;
-  --animate-scale-in: scale-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-scale-in: scale-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-aurora: aurora-drift 22s ease-in-out infinite alternate;
   --animate-gradient-x: gradient-x 6s ease infinite;
   --animate-float: float 6s ease-in-out infinite;
@@ -51,15 +51,15 @@
   --animate-blink: blink 1.05s step-end infinite;
 
   @keyframes fade-up {
-    from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
-    to { opacity: 1; transform: none; filter: none; }
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
   }
   @keyframes fade-in {
     from { opacity: 0; }
     to { opacity: 1; }
   }
   @keyframes scale-in {
-    from { opacity: 0; transform: scale(0.94) translateY(6px); }
+    from { opacity: 0; transform: scale(0.98) translateY(4px); }
     to { opacity: 1; transform: none; }
   }
   @keyframes aurora-drift {
@@ -94,72 +94,80 @@
   inherits: false;
 }
 @keyframes toast-in {
-  from { opacity: 0; transform: translateX(40px) scale(0.96); filter: blur(4px); }
-  to { opacity: 1; transform: none; filter: none; }
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes border-spin {
   to { --angle: 360deg; }
 }
 
+/* One tinted neutral ramp + a single violet accent. The aurora colours are reserved for the
+   sign-in screen, the product's one "moment". */
 :root {
-  --radius: 0.75rem;
-  --background: #f5f7fb;
-  --foreground: #0b1020;
-  --card: rgb(255 255 255 / 0.72);
-  --card-foreground: #0b1020;
-  --popover: rgb(255 255 255 / 0.92);
-  --popover-foreground: #0b1020;
-  --primary: #6d4aff;
+  --radius: 0.625rem;
+  --background: #f6f6f8;
+  --foreground: #16161d;
+  --card: #ffffff;
+  --card-foreground: #16161d;
+  --popover: #ffffff;
+  --popover-foreground: #16161d;
+  --primary: #6247e8;
   --primary-foreground: #ffffff;
-  --secondary: rgb(15 23 42 / 0.05);
-  --secondary-foreground: #0b1020;
-  --muted: rgb(15 23 42 / 0.05);
-  --muted-foreground: #4b5568;
-  --accent: rgb(109 74 255 / 0.08);
-  --accent-foreground: #0b1020;
-  --destructive: #e11d48;
+  --secondary: #eeeef2;
+  --secondary-foreground: #16161d;
+  --muted: #f0f0f4;
+  --muted-foreground: #5c5d6b;
+  --accent: #ececf1;
+  --accent-foreground: #16161d;
+  --destructive: #d92d4a;
   --destructive-foreground: #ffffff;
-  --border: rgb(15 23 42 / 0.1);
-  --input: rgb(15 23 42 / 0.16);
-  --ring: #6d4aff;
-  --sidebar: rgb(255 255 255 / 0.6);
-  --sidebar-foreground: #0b1020;
+  --border: rgb(22 22 29 / 0.09);
+  --input: rgb(22 22 29 / 0.14);
+  --ring: #6247e8;
+  --sidebar: #fbfbfc;
+  --sidebar-foreground: #16161d;
+  --surface-raised: #ffffff;
   --aurora-1: #8b5cf6;
   --aurora-2: #06b6d4;
   --aurora-3: #10b981;
-  --glow: #8b5cf6;
-  --grid-line: rgb(15 23 42 / 0.05);
+  --glow: #6247e8;
+  --grid-line: rgb(22 22 29 / 0.05);
   --glass-highlight: rgb(255 255 255 / 0.7);
+  --spot: rgb(22 22 29 / 0.035);
+  --spot-edge: rgb(22 22 29 / 0.16);
 }
 
 .dark {
-  --background: #05060d;
-  --foreground: #eef1ff;
-  --card: rgb(17 20 38 / 0.55);
-  --card-foreground: #eef1ff;
-  --popover: rgb(14 16 32 / 0.92);
-  --popover-foreground: #eef1ff;
-  --primary: #8b7bff;
-  --primary-foreground: #ffffff;
-  --secondary: rgb(255 255 255 / 0.06);
-  --secondary-foreground: #eef1ff;
-  --muted: rgb(255 255 255 / 0.05);
-  --muted-foreground: #9aa3c7;
-  --accent: rgb(139 123 255 / 0.12);
+  --background: #0b0c10;
+  --foreground: #ececf1;
+  --card: #121318;
+  --card-foreground: #ececf1;
+  --popover: #15161c;
+  --popover-foreground: #ececf1;
+  --primary: #8f80ff;
+  --primary-foreground: #0b0c10;
+  --secondary: #1a1b22;
+  --secondary-foreground: #ececf1;
+  --muted: #16171d;
+  --muted-foreground: #9a9cab;
+  --accent: #1c1d25;
   --accent-foreground: #ffffff;
-  --destructive: #fb4d6d;
-  --destructive-foreground: #ffffff;
+  --destructive: #f2556f;
+  --destructive-foreground: #0b0c10;
   --border: rgb(255 255 255 / 0.08);
-  --input: rgb(255 255 255 / 0.14);
-  --ring: #a99dff;
-  --sidebar: rgb(9 11 24 / 0.55);
-  --sidebar-foreground: #eef1ff;
+  --input: rgb(255 255 255 / 0.12);
+  --ring: #8f80ff;
+  --sidebar: #0e0f13;
+  --sidebar-foreground: #ececf1;
+  --surface-raised: #17181f;
   --aurora-1: #7c5cff;
   --aurora-2: #22d3ee;
   --aurora-3: #34d399;
-  --glow: #8b7bff;
+  --glow: #8f80ff;
   --grid-line: rgb(255 255 255 / 0.035);
-  --glass-highlight: rgb(255 255 255 / 0.09);
+  --glass-highlight: rgb(255 255 255 / 0.06);
+  --spot: rgb(255 255 255 / 0.035);
+  --spot-edge: rgb(255 255 255 / 0.2);
 }
 
 * {
@@ -175,13 +183,12 @@ body,
 
 body {
   font-family: var(--font-sans);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01";
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01", "tnum";
   background: var(--background);
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--aurora-1) 45%, transparent);
-  color: #fff;
+  background: color-mix(in srgb, var(--primary) 35%, transparent);
 }
 
 h1, h2, .font-display {
@@ -194,7 +201,6 @@ h1, h2, .font-display {
 :where(a, button, [role="button"], input, textarea, select, [tabindex]):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
-  box-shadow: 0 0 0 6px color-mix(in srgb, var(--ring) 22%, transparent);
 }
 
 }
@@ -210,15 +216,14 @@ h1, h2, .font-display {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(var(--aurora-1), var(--aurora-2));
-  opacity: 0.4;
+  background: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
   border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(var(--aurora-2), var(--aurora-3));
+  background: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
   background-clip: padding-box;
 }
 
@@ -267,11 +272,10 @@ h1, h2, .font-display {
   pointer-events: none;
   z-index: -1;
   opacity: 0;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.25s var(--ease-out-quint, cubic-bezier(0.22, 1, 0.36, 1));
   background: radial-gradient(
-    420px circle at var(--mx, 50%) var(--my, 50%),
-    color-mix(in srgb, var(--aurora-1) 16%, transparent),
-    color-mix(in srgb, var(--aurora-2) 6%, transparent) 40%,
+    380px circle at var(--mx, 50%) var(--my, 50%),
+    var(--spot),
     transparent 70%
   );
 }
@@ -283,11 +287,10 @@ h1, h2, .font-display {
   pointer-events: none;
   padding: 1px;
   opacity: 0;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.25s var(--ease-out-quint, cubic-bezier(0.22, 1, 0.36, 1));
   background: radial-gradient(
-    260px circle at var(--mx, 50%) var(--my, 50%),
-    color-mix(in srgb, var(--aurora-2) 85%, transparent),
-    color-mix(in srgb, var(--aurora-1) 50%, transparent) 40%,
+    220px circle at var(--mx, 50%) var(--my, 50%),
+    var(--spot-edge),
     transparent 75%
   );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -355,18 +358,8 @@ h1, h2, .font-display {
   animation: var(--animate-shimmer);
 }
 
-/* Staggered entrance for children of .stagger */
-.stagger > * {
-  animation: var(--animate-fade-up);
-}
-.stagger > *:nth-child(1) { animation-delay: 0.02s; }
-.stagger > *:nth-child(2) { animation-delay: 0.08s; }
-.stagger > *:nth-child(3) { animation-delay: 0.14s; }
-.stagger > *:nth-child(4) { animation-delay: 0.2s; }
-.stagger > *:nth-child(5) { animation-delay: 0.26s; }
-.stagger > *:nth-child(6) { animation-delay: 0.32s; }
-.stagger > *:nth-child(n + 7) { animation-delay: 0.38s; }
-
+/* Kept as a no-op hook: pages fade in once as a whole. */
+.stagger > * {}
 }
 
 /* Respect users who ask for less motion */

@@ -38,10 +38,10 @@ export function AdminDashboardPage() {
   const notIsolated = d.runtime.isolation_level !== 'isolated';
 
   return (
-    <div className="stagger mx-auto max-w-7xl space-y-6 p-6 lg:p-8">
+    <div className="mx-auto max-w-[1440px] space-y-6 p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-4xl font-bold tracking-tight"><span className="text-aurora">Platform Overview</span></h1>
+          <h1 className="font-display text-[28px] font-semibold tracking-tight">Platform Overview</h1>
           <p className="text-sm text-muted-foreground">
             Organization-wide health, runtime isolation status, and estimated usage.
           </p>

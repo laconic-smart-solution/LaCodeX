@@ -45,7 +45,7 @@ export function TerminalPanel({ sessionId, onCreateSession }: TerminalPanelProps
       fontSize: 12,
       fontFamily: '"JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", ui-monospace, monospace',
       theme: {
-        background: '#070913',
+        background: '#0b0c10',
         foreground: '#e6e9ff',
         cursor: '#67e3f9',
         selectionBackground: '#7c5cff55',

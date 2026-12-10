@@ -32,7 +32,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { AmbientBackground } from '@/components/immersive/AmbientBackground';
 import { CommandPalette } from '@/components/immersive/CommandPalette';
 import { cn } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui';
@@ -88,7 +87,7 @@ function SocketStatusPill() {
       role="status"
       aria-live="polite"
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium backdrop-blur-md',
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium',
         hasError && 'border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400',
         isReconnecting && 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
         allConnected &&
@@ -97,12 +96,9 @@ function SocketStatusPill() {
       )}
     >
       {allConnected ? (
-        <span className="relative flex h-2 w-2" aria-hidden="true">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgb(52_211_153)]" />
-        </span>
+        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
       ) : isReconnecting ? (
-        <Wifi className="h-3 w-3 animate-pulse" />
+        <Wifi className="h-3 w-3" />
       ) : (
         <WifiOff className="h-3 w-3" />
       )}
@@ -127,10 +123,10 @@ function ToastViewport() {
           key={t.id}
           role={t.variant === 'error' ? 'alert' : 'status'}
           className={cn(
-            'glass pointer-events-auto flex items-start justify-between gap-2 rounded-xl border border-border p-3.5 text-card-foreground animate-[toast-in_0.45s_cubic-bezier(0.16,1,0.3,1)_both]',
-            t.variant === 'error' && 'border-destructive/50 shadow-[0_0_30px_-10px_var(--destructive)]',
-            t.variant === 'warning' && 'border-amber-400/50 shadow-[0_0_30px_-10px_rgb(251_191_36)]',
-            t.variant === 'success' && 'border-emerald-400/50 shadow-[0_0_30px_-10px_rgb(52_211_153)]',
+            'pointer-events-auto flex items-start justify-between gap-2 rounded-xl border border-border bg-popover p-3.5 text-popover-foreground shadow-[0_16px_40px_-16px_rgb(0_0_0/0.5)] animate-[toast-in_0.24s_cubic-bezier(0.22,1,0.36,1)_both]',
+            t.variant === 'error' && 'border-destructive/40',
+            t.variant === 'warning' && 'border-amber-500/40',
+            t.variant === 'success' && 'border-emerald-500/40',
           )}
         >
           <div className="min-w-0 flex-1 space-y-0.5 text-xs">
@@ -165,9 +161,9 @@ function NavItemLink({ item, collapsed }: { item: NavItem; collapsed: boolean })
       title={collapsed ? item.label : undefined}
       className={({ isActive }) =>
         cn(
-          'group relative flex items-center gap-2.5 overflow-hidden rounded-lg px-2.5 py-2 text-sm font-medium transition-all duration-200',
+          'group relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors duration-150',
           isActive
-            ? 'bg-[linear-gradient(100deg,color-mix(in_srgb,var(--aurora-1)_24%,transparent),color-mix(in_srgb,var(--aurora-2)_8%,transparent))] text-foreground shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--aurora-1)_30%,transparent)]'
+            ? 'bg-accent text-foreground shadow-[inset_0_0_0_1px_var(--border)]'
             : 'text-muted-foreground hover:bg-accent hover:text-foreground',
         )
       }
@@ -177,19 +173,19 @@ function NavItemLink({ item, collapsed }: { item: NavItem; collapsed: boolean })
           <span
             aria-hidden="true"
             className={cn(
-              'absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-aurora transition-all duration-300',
-              isActive ? 'opacity-100 shadow-[0_0_12px_var(--aurora-2)]' : 'h-0 opacity-0',
+              'absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-r-full bg-primary transition-opacity duration-150',
+              isActive ? 'opacity-100' : 'opacity-0',
             )}
           />
           <Icon
             className={cn(
-              'h-4 w-4 shrink-0 transition-transform duration-300 group-hover:scale-110',
-              isActive ? 'text-primary drop-shadow-[0_0_6px_var(--aurora-1)]' : 'group-hover:-rotate-6',
+              'h-4 w-4 shrink-0',
+              isActive && 'text-primary',
             )}
             aria-hidden="true"
           />
           {!collapsed && (
-            <span className="truncate transition-transform duration-200 group-hover:translate-x-0.5">
+            <span className="truncate">
               {item.label}
             </span>
           )}
@@ -255,38 +251,28 @@ export function AppShell() {
   const isIde = /^\/projects\/[^/]+/.test(location.pathname);
 
   return (
-    <div className="relative flex h-screen w-screen overflow-hidden text-foreground">
-      <AmbientBackground intensity={isIde ? 'calm' : 'full'} />
-
+    <div className="relative flex h-screen w-screen overflow-hidden bg-background text-foreground">
       {/* Left Sidebar */}
       <aside
         aria-label="Main navigation"
         className={cn(
-          'relative z-10 flex shrink-0 flex-col border-r border-border bg-sidebar text-sidebar-foreground backdrop-blur-2xl transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+          'relative z-10 flex shrink-0 flex-col border-r border-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]',
           sidebarCollapsed ? 'w-16' : 'w-60',
         )}
       >
         <div className="flex h-14 items-center gap-2.5 border-b border-border px-3.5">
-          <div className="relative flex h-8 w-8 shrink-0 items-center justify-center">
-            <span className="absolute inset-0 rounded-lg bg-aurora opacity-70 blur-md animate-pulse" aria-hidden="true" />
-            <span className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-aurora text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]">
-              <Terminal className="h-4 w-4" />
-            </span>
-          </div>
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <Terminal className="h-4 w-4" />
+          </span>
           {!sidebarCollapsed && (
-            <div className="min-w-0 leading-tight">
-              <span className="block truncate font-display text-[15px] font-bold tracking-tight">Laconic AI</span>
-              <span className="block truncate text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-                Workspace
-              </span>
-            </div>
+            <span className="truncate font-display text-[15px] font-semibold tracking-tight">Laconic AI</span>
           )}
         </div>
 
         <nav className="flex-1 space-y-6 overflow-y-auto p-2.5">
           <div className="space-y-1">
             {!sidebarCollapsed && (
-              <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              <div className="px-2.5 pb-1 text-xs font-medium text-muted-foreground">
                 Workspace
               </div>
             )}
@@ -298,7 +284,7 @@ export function AppShell() {
           {visibleAdmin.length > 0 && (
             <div className="space-y-1">
               {!sidebarCollapsed && (
-                <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                <div className="px-2.5 pb-1 text-xs font-medium text-muted-foreground">
                   Administration
                 </div>
               )}
@@ -310,14 +296,9 @@ export function AppShell() {
         </nav>
 
         {!sidebarCollapsed && (
-          <div className="m-2.5 rounded-xl border border-border bg-[linear-gradient(135deg,color-mix(in_srgb,var(--aurora-1)_16%,transparent),color-mix(in_srgb,var(--aurora-3)_8%,transparent))] p-3 text-[11px] text-muted-foreground">
-            <div className="mb-1 flex items-center gap-1.5 font-semibold text-foreground">
-              <span className="h-1.5 w-1.5 rounded-full bg-aurora-3 shadow-[0_0_8px_var(--aurora-3)]" aria-hidden="true" />
-              Powered by Claude Code
-            </div>
-            Press{' '}
-            <kbd className="rounded border border-border bg-muted px-1 font-mono text-[10px] text-foreground">Ctrl K</kbd>{' '}
-            to jump anywhere.
+          <div className="m-2.5 flex items-center justify-between rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground">
+            Jump to anything
+            <kbd className="rounded border border-border bg-muted px-1.5 font-mono text-[10px] text-foreground">Ctrl K</kbd>
           </div>
         )}
       </aside>
@@ -325,7 +306,7 @@ export function AppShell() {
       {/* Main Column */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top Bar */}
-        <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-[color-mix(in_srgb,var(--background)_55%,transparent)] px-4 backdrop-blur-2xl">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-4">
           <div className="flex min-w-0 items-center gap-2">
             <Button
               variant="ghost"
@@ -339,10 +320,10 @@ export function AppShell() {
               type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label="Open command palette"
-              className="spotlight group hidden h-9 w-72 items-center gap-2 rounded-lg border border-border bg-muted px-3 text-left text-xs text-muted-foreground transition-all duration-200 hover:text-foreground md:flex cursor-pointer"
+              className="hidden h-9 w-72 items-center gap-2 rounded-lg border border-border bg-muted px-3 text-left text-xs text-muted-foreground transition-colors duration-150 hover:border-input hover:text-foreground md:flex cursor-pointer"
             >
-              <Search className="h-3.5 w-3.5 transition-transform group-hover:scale-110" aria-hidden="true" />
-              <span className="flex-1">Search pages, projects, actions…</span>
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="flex-1">Search</span>
               <kbd className="rounded border border-border bg-background/50 px-1.5 font-mono text-[10px]">Ctrl K</kbd>
             </button>
             <SocketStatusPill />
@@ -354,13 +335,8 @@ export function AppShell() {
               size="icon"
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="group"
             >
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4 transition-transform duration-500 group-hover:rotate-90" />
-              ) : (
-                <Moon className="h-4 w-4 transition-transform duration-500 group-hover:-rotate-12" />
-              )}
+              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
 
             {user && (
@@ -368,7 +344,7 @@ export function AppShell() {
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" size="sm" className="gap-2 pl-1">
                     <span
-                      className="flex h-6 w-6 items-center justify-center rounded-md bg-aurora text-[10px] font-bold text-white"
+                      className="flex h-6 w-6 items-center justify-center rounded-md bg-secondary text-[10px] font-semibold text-foreground"
                       aria-hidden="true"
                     >
                       {initials(user.display_name)}
@@ -413,10 +389,10 @@ export function AppShell() {
         {serviceBanner && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-3 border-b border-amber-400/40 bg-amber-500/15 px-4 py-2 text-xs text-amber-900 backdrop-blur-md animate-fade-in dark:text-amber-200"
+            className="flex items-center justify-between gap-3 border-b border-amber-400/40 bg-amber-500/15 px-4 py-2 text-xs text-amber-900 animate-fade-in dark:text-amber-200"
           >
             <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0 animate-pulse" />
+              <AlertTriangle className="h-4 w-4 shrink-0" />
               <span className="font-semibold">Service unavailable ({serviceBanner.code}):</span>
               <span>{serviceBanner.message}</span>
               {serviceBanner.requestId && <CopyId id={serviceBanner.requestId} />}

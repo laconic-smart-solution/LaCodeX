@@ -71,14 +71,14 @@ export function CommandPalette({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#03040a]/60 backdrop-blur-md animate-fade-in" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 animate-fade-in" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             inputRef.current?.focus();
           }}
-          className="border-beam fixed left-1/2 top-[14vh] z-50 w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-[0_40px_120px_-20px_rgb(0_0_0/0.8),0_0_80px_-30px_var(--aurora-1)] backdrop-blur-2xl animate-scale-in focus:outline-none"
+          className="fixed left-1/2 top-[14vh] z-50 w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-[0_32px_80px_-24px_rgb(0_0_0/0.6)] animate-scale-in focus:outline-none"
         >
           <DialogPrimitive.Title className="sr-only">Command palette</DialogPrimitive.Title>
           <PaletteBody
@@ -245,7 +245,7 @@ function PaletteBody({
           return (
             <div key={cmd.id}>
               {header && (
-                <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                <div className="px-3 pb-1 pt-3 text-xs font-medium text-muted-foreground">
                   {header}
                 </div>
               )}
@@ -264,16 +264,16 @@ function PaletteBody({
                   }
                 }}
                 className={cn(
-                  'group flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-150',
+                  'flex h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-100',
                   isActive
-                    ? 'bg-[linear-gradient(100deg,color-mix(in_srgb,var(--aurora-1)_26%,transparent),color-mix(in_srgb,var(--aurora-2)_12%,transparent))] text-foreground shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--aurora-1)_40%,transparent)]'
+                    ? 'bg-accent text-foreground shadow-[inset_0_0_0_1px_var(--border)]'
                     : 'text-muted-foreground',
                 )}
               >
                 <span
                   className={cn(
-                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted transition-all',
-                    isActive && 'border-transparent bg-aurora text-white shadow-[0_0_18px_-4px_var(--aurora-1)]',
+                    'flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-muted transition-colors',
+                    isActive && 'border-transparent bg-primary text-primary-foreground',
                   )}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
@@ -281,7 +281,7 @@ function PaletteBody({
                 <span className="min-w-0 flex-1 truncate font-medium">{cmd.label}</span>
                 {cmd.hint && <span className="truncate font-mono text-[11px] opacity-60">{cmd.hint}</span>}
                 <ArrowRight
-                  className={cn('h-4 w-4 shrink-0 transition-all', isActive ? 'translate-x-0 opacity-100' : '-translate-x-1 opacity-0')}
+                  className={cn('h-4 w-4 shrink-0 transition-[opacity,transform] duration-150', isActive ? 'translate-x-0 opacity-100' : '-translate-x-1 opacity-0')}
                   aria-hidden="true"
                 />
               </div>
@@ -301,7 +301,7 @@ function PaletteBody({
             <CornerDownLeft className="h-3 w-3" aria-hidden="true" /> open
           </span>
         </span>
-        <span className="text-aurora font-semibold">Laconic AI</span>
+        <span>Ctrl K to close</span>
       </div>
     </div>
   );

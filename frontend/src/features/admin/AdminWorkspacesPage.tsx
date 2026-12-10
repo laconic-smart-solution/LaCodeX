@@ -204,10 +204,10 @@ export function AdminWorkspacesPage() {
   ];
 
   return (
-    <div className="stagger mx-auto max-w-7xl space-y-6 p-6 lg:p-8">
+    <div className="mx-auto max-w-[1440px] space-y-6 p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-4xl font-bold tracking-tight"><span className="text-aurora">Workspaces</span></h1>
+          <h1 className="font-display text-[28px] font-semibold tracking-tight">Workspaces</h1>
           <p className="text-sm text-muted-foreground">
             Inspect quotas, resource limits, and manage workspace backups.
           </p>

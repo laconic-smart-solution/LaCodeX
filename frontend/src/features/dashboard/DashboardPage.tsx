@@ -35,17 +35,8 @@ import {
   formatNumber,
   formatRelativeTime,
 } from '@/lib/utils';
-import { useCountUp, useTilt } from '@/lib/motion';
-import { cn } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui';
 
-function greeting(): string {
-  const h = new Date().getHours();
-  if (h < 5) return 'Burning the midnight oil';
-  if (h < 12) return 'Good morning';
-  if (h < 18) return 'Good afternoon';
-  return 'Good evening';
-}
 
 interface StatTileProps {
   icon: LucideIcon;
@@ -53,35 +44,23 @@ interface StatTileProps {
   value: number;
   format: (n: number) => string;
   sub?: string;
-  accent: string;
 }
 
-function StatTile({ icon: Icon, label, value, format, sub, accent }: StatTileProps) {
-  const shown = useCountUp(value);
-  const tilt = useTilt<HTMLDivElement>();
+function StatTile({ icon: Icon, label, value, format, sub }: StatTileProps) {
   return (
-    <div
-      {...tilt}
-      className="spotlight glass group relative overflow-hidden rounded-xl border border-border p-4 transition-[transform,box-shadow] duration-300 ease-out will-change-transform hover:shadow-[0_20px_50px_-20px_var(--aurora-1)]"
-    >
-      <div
-        aria-hidden="true"
-        className={cn('absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-25 blur-2xl transition-opacity duration-500 group-hover:opacity-50', accent)}
-      />
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-muted-foreground">{label}</span>
-        <span className={cn('flex h-8 w-8 items-center justify-center rounded-lg text-white shadow-lg transition-transform duration-300 group-hover:rotate-6 group-hover:scale-110', accent)}>
-          <Icon className="h-4 w-4" aria-hidden="true" />
-        </span>
+    <div className="spotlight rounded-xl border border-border bg-card p-5">
+      <div className="flex items-center justify-between text-muted-foreground">
+        <span className="text-xs font-medium">{label}</span>
+        <Icon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
       </div>
-      <div className="mt-3 font-display text-3xl font-bold tabular-nums tracking-tight">{format(shown)}</div>
-      {sub && <div className="mt-1 truncate text-[11px] text-muted-foreground">{sub}</div>}
+      <div className="mt-3 font-display text-[26px] font-semibold leading-none tracking-tight">{format(value)}</div>
+      {sub && <div className="mt-2 truncate text-xs text-muted-foreground">{sub}</div>}
     </div>
   );
 }
 
 export function DashboardPage() {
-  const { can, user } = useAuth();
+  const { can } = useAuth();
   const queryClient = useQueryClient();
   const addToast = useUiStore((s) => s.addToast);
 
@@ -189,21 +168,10 @@ export function DashboardPage() {
   const budgetPct = budget ? Math.min(100, budget.used_ratio * 100) : 0;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-6 lg:p-8">
-      <div className="relative flex flex-wrap items-end justify-between gap-4 pt-2">
-        <div className="space-y-1.5">
-          <p className="text-sm font-medium text-muted-foreground animate-fade-in">
-            {greeting()}
-            {user ? (
-              <>
-                , <span className="text-aurora font-semibold">{user.display_name.split(' ')[0]}</span>
-              </>
-            ) : null}{' '}
-            <span className="inline-block origin-[70%_70%] animate-[float_2.5s_ease-in-out_infinite]" aria-hidden="true">
-              ✦
-            </span>
-          </p>
-          <h1 className="font-display text-4xl font-bold tracking-tight md:text-5xl">Workspace</h1>
+    <div className="mx-auto max-w-[1440px] space-y-6 p-6 lg:p-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="font-display text-[28px] font-semibold tracking-tight">Workspace</h1>
           <p className="text-sm text-muted-foreground">
             Your personal development environment, projects, sessions, and usage.
           </p>
@@ -248,14 +216,13 @@ export function DashboardPage() {
       )}
 
       {/* Live KPI strip */}
-      <div className="stagger grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatTile
           icon={Activity}
           label="Active sessions"
           value={ws?.active_sessions ?? 0}
           format={(n) => Math.round(n).toString()}
           sub={ws ? `Workspace ${ws.status.toLowerCase()}` : 'Loading…'}
-          accent="bg-gradient-to-br from-violet-500 to-fuchsia-500"
         />
         <StatTile
           icon={FolderKanban}
@@ -263,7 +230,6 @@ export function DashboardPage() {
           value={projectsQuery.data?.total ?? projectsQuery.data?.items.length ?? 0}
           format={(n) => Math.round(n).toString()}
           sub="Open one to start coding"
-          accent="bg-gradient-to-br from-cyan-400 to-blue-500"
         />
         <StatTile
           icon={Coins}
@@ -271,7 +237,6 @@ export function DashboardPage() {
           value={Number(usageQuery.data?.month_to_date.estimated_cost_usd ?? 0)}
           format={(n) => `$${n.toFixed(2)}`}
           sub={budget ? `${(budget.used_ratio * 100).toFixed(1)}% of monthly budget` : 'Loading…'}
-          accent="bg-gradient-to-br from-emerald-400 to-teal-500"
         />
         <StatTile
           icon={HardDrive}
@@ -279,12 +244,11 @@ export function DashboardPage() {
           value={storagePct}
           format={(n) => `${n.toFixed(1)}%`}
           sub={ws ? `${formatBytes(ws.storage_used_bytes)} of ${formatBytes(ws.storage_quota_bytes)}` : 'Loading…'}
-          accent="bg-gradient-to-br from-amber-400 to-rose-500"
         />
       </div>
 
       {/* Top Row: Workspace Status + Monthly Usage */}
-      <div className="stagger grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-start justify-between space-y-0">
             <div>
@@ -416,9 +380,9 @@ export function DashboardPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-lg border border-border bg-muted p-3 transition-colors hover:border-[color-mix(in_srgb,var(--aurora-2)_40%,transparent)]">
+                  <div className="rounded-lg border border-border bg-muted p-3 transition-colors hover:border-input">
                     <div className="text-muted-foreground">Today (est.)</div>
-                    <div className="mt-0.5 font-display text-xl font-bold">
+                    <div className="mt-0.5 font-display text-xl font-semibold">
                       {formatEstimatedUsd(usageQuery.data.today.estimated_cost_usd)}
                     </div>
                     <div className="text-[11px] text-muted-foreground">
@@ -428,9 +392,9 @@ export function DashboardPage() {
                       tokens · {usageQuery.data.today.api_requests} req
                     </div>
                   </div>
-                  <div className="rounded-lg border border-border bg-muted p-3 transition-colors hover:border-[color-mix(in_srgb,var(--aurora-2)_40%,transparent)]">
+                  <div className="rounded-lg border border-border bg-muted p-3 transition-colors hover:border-input">
                     <div className="text-muted-foreground">Month to date (est.)</div>
-                    <div className="mt-0.5 font-display text-xl font-bold">
+                    <div className="mt-0.5 font-display text-xl font-semibold">
                       {formatEstimatedUsd(usageQuery.data.month_to_date.estimated_cost_usd)}
                     </div>
                     <div className="text-[11px] text-muted-foreground">
@@ -449,7 +413,7 @@ export function DashboardPage() {
       </div>
 
       {/* Middle Row: Recent Projects & Recent Sessions */}
-      <div className="stagger grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <div>
@@ -484,7 +448,7 @@ export function DashboardPage() {
                   <Link
                     key={project.id}
                     to={`/projects/${project.id}`}
-                    className="group -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 transition-all duration-200 hover:translate-x-1 hover:bg-accent"
+                    className="group -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 transition-colors duration-150 hover:bg-accent"
                   >
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium text-foreground">
@@ -497,7 +461,7 @@ export function DashboardPage() {
                     <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                       {formatRelativeTime(project.updated_at)}
                       <ArrowUpRight
-                        className="h-3.5 w-3.5 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100 group-hover:text-primary"
+                        className="h-3.5 w-3.5 -translate-x-1 opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0 group-hover:opacity-100"
                         aria-hidden="true"
                       />
                     </span>
@@ -532,7 +496,7 @@ export function DashboardPage() {
                   <Link
                     key={session.id}
                     to={`/projects/${session.project_id}?session=${session.id}`}
-                    className="group -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 transition-all duration-200 hover:translate-x-1 hover:bg-accent"
+                    className="group -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 transition-colors duration-150 hover:bg-accent"
                   >
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium text-foreground">

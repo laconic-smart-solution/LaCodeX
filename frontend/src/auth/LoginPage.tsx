@@ -24,9 +24,9 @@ import { prefersReducedMotion } from '@/lib/motion';
 import { useAuth } from './AuthProvider';
 
 const DEV_PRESET_USERS = [
-  { username: 'alice', role: 'Developer', hue: 'from-violet-500 to-cyan-400' },
-  { username: 'admin', role: 'Super Admin', hue: 'from-fuchsia-500 to-violet-500' },
-  { username: 'audrey', role: 'Auditor', hue: 'from-emerald-400 to-cyan-500' },
+  { username: 'alice', role: 'Developer' },
+  { username: 'admin', role: 'Super Admin' },
+  { username: 'audrey', role: 'Auditor' },
 ];
 
 const DEMO_LINES: { kind: 'prompt' | 'tool' | 'ok' | 'say'; text: string }[] = [
@@ -69,7 +69,7 @@ function TerminalDemo() {
   return (
     <div
       aria-hidden="true"
-      className="glass relative w-full max-w-xl overflow-hidden rounded-2xl border border-border font-mono text-[12.5px] leading-relaxed animate-float"
+      className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-[color-mix(in_srgb,var(--card)_85%,transparent)] font-mono text-[12.5px] leading-relaxed shadow-[0_40px_100px_-40px_rgb(0_0_0/0.8)] backdrop-blur-xl"
     >
       <div className="flex items-center gap-1.5 border-b border-border px-4 py-2.5">
         <span className="h-2.5 w-2.5 rounded-full bg-rose-400/80" />
@@ -77,7 +77,7 @@ function TerminalDemo() {
         <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
         <span className="ml-3 text-[11px] text-muted-foreground">claude · session</span>
         <span className="ml-auto flex items-center gap-1.5 text-[10px] text-emerald-400">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_8px_rgb(52_211_153)]" />
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
           live
         </span>
       </div>
@@ -89,7 +89,7 @@ function TerminalDemo() {
             <div key={i} className="animate-fade-in">
               {l.kind === 'prompt' && (
                 <span>
-                  <span className="text-aurora font-bold">❯ </span>
+                  <span className="font-semibold text-primary">❯ </span>
                   <span className="text-foreground">{text}</span>
                 </span>
               )}
@@ -101,7 +101,7 @@ function TerminalDemo() {
               )}
               {l.kind === 'ok' && <span className="text-emerald-300">  ✓ {text}</span>}
               {l.kind === 'say' && <span className="text-foreground/90">{text}</span>}
-              {typing && <span className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 bg-cyan-300 animate-blink" />}
+              {typing && <span className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 bg-foreground/80 animate-blink" />}
             </div>
           );
         })}
@@ -114,7 +114,7 @@ const FEATURES = [
   { icon: Bot, label: 'Claude Code agent' },
   { icon: ShieldCheck, label: 'Approvals for risky actions' },
   { icon: GitBranch, label: 'Git & GitHub built in' },
-  { icon: Zap, label: 'Live streaming' },
+  { icon: Zap, label: 'Streams as it works' },
 ];
 
 export function LoginPage() {
@@ -137,7 +137,7 @@ export function LoginPage() {
     return (
       <div className="relative flex min-h-screen items-center justify-center p-4">
         <AmbientBackground />
-        <Card className="border-beam w-full max-w-md animate-scale-in">
+        <Card className="w-full max-w-md animate-scale-in">
           <CardHeader>
             <div className="mb-2 flex items-center gap-2 text-amber-500">
               <ShieldAlert className="h-5 w-5" />
@@ -196,15 +196,10 @@ export function LoginPage() {
 
       {/* Hero */}
       <section className="relative hidden flex-1 flex-col justify-center gap-10 px-12 py-16 lg:flex xl:px-20">
-        <div className="stagger space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-muted px-3 py-1 text-xs text-muted-foreground backdrop-blur-md">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-aurora-3 shadow-[0_0_8px_var(--aurora-3)]" />
-            Internal AI coding platform
-          </div>
-          <h2 className="font-display text-6xl font-bold leading-[1.02] tracking-tight xl:text-7xl">
-            Code at the
-            <br />
-            <span className="text-aurora">speed of thought.</span>
+        <div className="space-y-6">
+          <p className="text-sm font-medium text-muted-foreground">Laconic AI Workspace</p>
+          <h2 className="max-w-2xl text-balance font-display text-5xl font-semibold leading-[1.05] tracking-tight xl:text-6xl">
+            Your coding workspace, with <span className="text-primary">Claude Code</span> beside you
           </h2>
           <p className="max-w-lg text-lg text-muted-foreground">
             Your own workspace, an editor, a terminal and Claude Code working beside you. Every
@@ -214,9 +209,9 @@ export function LoginPage() {
             {FEATURES.map(({ icon: Icon, label }) => (
               <span
                 key={label}
-                className="spotlight inline-flex items-center gap-2 rounded-full border border-border bg-muted px-3 py-1.5 text-xs text-foreground/90 backdrop-blur-md transition-transform duration-300 hover:-translate-y-0.5"
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-[color-mix(in_srgb,var(--background)_60%,transparent)] px-3 py-1.5 text-xs text-foreground/90"
               >
-                <Icon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                <Icon className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
                 {label}
               </span>
             ))}
@@ -229,13 +224,10 @@ export function LoginPage() {
       <section className="relative flex w-full items-center justify-center p-6 lg:w-[480px] lg:shrink-0 lg:border-l lg:border-border lg:bg-[color-mix(in_srgb,var(--background)_40%,transparent)] lg:backdrop-blur-xl">
         <div className="w-full max-w-sm space-y-7 animate-scale-in">
           <div className="flex flex-col items-center text-center">
-            <div className="relative mb-4 flex h-14 w-14 items-center justify-center">
-              <span className="absolute inset-0 rounded-2xl bg-aurora opacity-70 blur-xl animate-pulse" aria-hidden="true" />
-              <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-aurora text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.45)]">
-                <Terminal className="h-7 w-7" />
-              </span>
-            </div>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
+            <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+              <Terminal className="h-5 w-5" />
+            </span>
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
               Laconic AI Workspace
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -243,7 +235,7 @@ export function LoginPage() {
             </p>
           </div>
 
-          <Card className="border-beam rounded-2xl">
+          <Card className="rounded-2xl">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle>Sign in</CardTitle>
@@ -267,7 +259,7 @@ export function LoginPage() {
                     placeholder="e.g. alice"
                     autoComplete="username"
                     disabled={submitting}
-                    className="h-11"
+                    className="h-10"
                   />
                 </div>
 
@@ -295,7 +287,7 @@ export function LoginPage() {
                   </div>
                 )}
 
-                <Button type="submit" size="lg" className="group h-11 w-full text-[15px]" disabled={submitting}>
+                <Button type="submit" size="lg" className="group h-10 w-full" disabled={submitting}>
                   {submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -304,7 +296,7 @@ export function LoginPage() {
                   ) : (
                     <>
                       Sign in
-                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                      <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
                     </>
                   )}
                 </Button>
@@ -320,21 +312,19 @@ export function LoginPage() {
                       onClick={() => setUsername(preset.username)}
                       aria-pressed={username === preset.username}
                       className={cn(
-                        'spotlight group flex flex-col items-center gap-1.5 rounded-xl border border-border bg-muted px-2 py-2.5 text-xs transition-all duration-200 hover:-translate-y-0.5 cursor-pointer',
-                        username === preset.username &&
-                          'border-[color-mix(in_srgb,var(--aurora-1)_60%,transparent)] shadow-[0_0_24px_-8px_var(--aurora-1)]',
+                        'spotlight flex flex-col items-center gap-1.5 rounded-xl border border-border bg-muted px-2 py-2.5 text-xs transition-colors duration-150 hover:border-input cursor-pointer',
+                        username === preset.username && 'border-primary bg-accent',
                       )}
                     >
                       <span
                         className={cn(
-                          'flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br text-[11px] font-bold uppercase text-white transition-transform duration-300 group-hover:scale-110',
-                          preset.hue,
+                          'flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-[11px] font-semibold uppercase text-foreground',
                         )}
                         aria-hidden="true"
                       >
                         {preset.username.slice(0, 2)}
                       </span>
-                      <span className="font-semibold text-foreground">{preset.username}</span>
+                      <span className="font-medium text-foreground">{preset.username}</span>
                       <span className="text-[10px] text-muted-foreground">({preset.role})</span>
                     </button>
                   ))}

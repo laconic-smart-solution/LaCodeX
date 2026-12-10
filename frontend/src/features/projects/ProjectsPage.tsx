@@ -54,10 +54,10 @@ export function ProjectsPage() {
   });
 
   return (
-    <div className="stagger mx-auto max-w-7xl space-y-6 p-6 lg:p-8">
+    <div className="mx-auto max-w-[1440px] space-y-6 p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-4xl font-bold tracking-tight"><span className="text-aurora">Projects</span></h1>
+          <h1 className="font-display text-[28px] font-semibold tracking-tight">Projects</h1>
           <p className="text-sm text-muted-foreground">
             Manage your workspace projects and open them in the IDE.
           </p>

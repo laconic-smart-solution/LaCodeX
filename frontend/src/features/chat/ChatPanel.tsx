@@ -35,7 +35,7 @@ import { Input } from '@/components/ui/input';
 import { SelectNative } from '@/components/ui/select-native';
 import { Textarea } from '@/components/ui/textarea';
 import { ApprovalDialog } from '@/features/approvals/ApprovalDialog';
-import { cn, formatEstimatedUsd } from '@/lib/utils';
+import { formatEstimatedUsd } from '@/lib/utils';
 import { AgentSocket } from '@/realtime/agentSocket';
 import { FakeAgentWebSocket, RECORDED_FIXTURES } from '@/realtime/fakeAgentSocket';
 import type { FileChangedData } from '@/realtime/types';
@@ -673,9 +673,9 @@ export function ChatPanel({
 
       {/* Composer */}
       {activeSessionId && (
-        <div className={cn('relative shrink-0 border-t border-border bg-[color-mix(in_srgb,var(--background)_50%,transparent)] p-2.5 backdrop-blur-xl transition-shadow duration-500', isRunning && 'shadow-[0_-12px_40px_-20px_var(--aurora-2)]')}>
+        <div className="relative shrink-0 border-t border-border bg-background p-2.5">
           {isRunning && (
-            <div aria-hidden="true" className="absolute inset-x-0 -top-px h-px bg-[linear-gradient(90deg,transparent,var(--aurora-1),var(--aurora-2),var(--aurora-3),transparent)] bg-[length:200%_100%] animate-shimmer" />
+            <div aria-hidden="true" className="absolute inset-x-0 -top-px h-px bg-primary/70" />
           )}
           {isWaitingApproval && (
             <div className="mb-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
