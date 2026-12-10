@@ -122,3 +122,18 @@ def test_agent_environment_scrubs_server_secrets(tmp_path, monkeypatch):
     assert merged["CLAUDE_CONFIG_DIR"] == str(layout.claude_config)
     assert merged["USERPROFILE"] == str(layout.home)
     assert merged.get("PATH")
+
+
+def test_log_lines_never_contain_access_tokens():
+    import logging
+
+    from app.core.logging import SecretScrubFilter
+
+    record = logging.LogRecord("uvicorn.error", logging.INFO, "", 0, '%s - "WebSocket %s" [accepted]',
+                               ("127.0.0.1:1", "/api/v1/agent/x?access_token=eyJabc.def.ghi&after_sequence=0"), None)
+    SecretScrubFilter().filter(record)
+    line = record.getMessage()
+    assert "eyJabc" not in line and "access_token=[REDACTED]&after_sequence=0" in line
+    plain = logging.LogRecord("x", logging.INFO, "", 0, "count %d", (5,), None)
+    SecretScrubFilter().filter(plain)
+    assert plain.getMessage() == "count 5"

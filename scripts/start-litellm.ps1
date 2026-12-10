@@ -35,6 +35,10 @@ if ($MigrateOnly) {
 if (-not $env:ANTHROPIC_API_KEY -and -not $env:ANTHROPIC_API_BASE) {
     Write-Warning 'ANTHROPIC_API_KEY is empty: the gateway will start but model calls will fail.'
 }
+try {
+    $alive = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/health/liveliness" -TimeoutSec 3
+    if ($alive.StatusCode -eq 200) { Write-Host "LiteLLM is already running on http://127.0.0.1:$Port"; exit 0 }
+} catch { }
 $cliArgs = @('--config', $Config, '--host', '127.0.0.1', '--port', "$Port", '--num_workers', '1')
 if ($Foreground) { & $litellm @cliArgs; exit $LASTEXITCODE }
 

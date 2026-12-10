@@ -3,7 +3,7 @@ setlocal EnableExtensions
 REM ===========================================================================
 REM  Laconic AI Workspace - install what is missing, then run (native Windows)
 REM
-REM    run.bat            install if needed, start LiteLLM (new window) + backend (this window)
+REM    run.bat            install if needed, start LiteLLM (background, logged) + backend (this window)
 REM    run.bat backend    backend only (LiteLLM not needed, or already running)
 REM    run.bat install    install / update everything, then exit
 REM    run.bat help       show this help
@@ -125,14 +125,19 @@ if /i "%MODE%"=="install" (
 echo.
 echo === [4/4] Starting services
 if /i "%MODE%"=="all" (
-    echo     LiteLLM gateway: new window "LiteLLM gateway", http://127.0.0.1:4000 - ready after 1-3 minutes
-    start "LiteLLM gateway" powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\scripts\start-litellm.ps1" -Foreground
+    echo     LiteLLM gateway: starting in the background, http://127.0.0.1:4000 - waits until ready, 1-4 minutes
+    echo     LiteLLM logs: var\logs\litellm.log and var\logs\litellm.log.err
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\scripts\start-litellm.ps1"
+    if errorlevel 1 (
+        echo [ERROR] LiteLLM did not start. See var\logs\litellm.log.err
+        exit /b 1
+    )
 )
 REM The API reads .env itself; never pass the operator's own Anthropic settings to it.
 set "ANTHROPIC_API_KEY="
 set "ANTHROPIC_BASE_URL="
 set "ANTHROPIC_AUTH_TOKEN="
-echo     Backend API: http://127.0.0.1:8000/api/v1/docs   - press Ctrl+C to stop
+echo     Backend API: http://127.0.0.1:8000/api/v1/docs   - Ctrl+C stops the backend; scripts\stop.ps1 stops LiteLLM too
 echo.
 cd /d "%ROOT%\backend"
 ".venv\Scripts\python.exe" run.py
@@ -146,7 +151,7 @@ exit /b 1
 :help
 echo.
 echo Usage:
-echo   run.bat            install if needed, then start LiteLLM (new window) and the backend
+echo   run.bat            install if needed, then start LiteLLM in the background and the backend
 echo   run.bat backend    backend only
 echo   run.bat install    install / update only
 echo   run.bat help       this help

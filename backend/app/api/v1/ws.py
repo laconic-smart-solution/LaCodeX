@@ -157,8 +157,11 @@ async def agent_stream(ws: WebSocket, session_id: uuid.UUID) -> None:
             except ValueError:
                 await send({"type": "ws.error", "data": {"code": "BAD_FRAME", "message": "Invalid identifier"}})
 
-    await send({"type": "ws.connected", "data": {"session_id": str(session_id), "status": session.status,
-                                                 "after_sequence": after}})
+    try:
+        await send({"type": "ws.connected", "data": {"session_id": str(session_id), "status": session.status,
+                                                     "after_sequence": after}})
+    except WebSocketDisconnect:
+        return  # client went away right after connecting (e.g. React dev mode remounts)
     tasks = [asyncio.create_task(pump_events()), asyncio.create_task(handle_client())]
     try:
         done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
@@ -203,8 +206,11 @@ async def terminal(ws: WebSocket, session_id: uuid.UUID) -> None:
 
     running: asyncio.Task | None = None
     stdin: asyncio.Queue = asyncio.Queue()
-    await send({"type": "ready", "data": {"cwd": project.slug, "allowed_programs":
-                                          sorted(container.terminal.policy.terminal_executables)}})
+    try:
+        await send({"type": "ready", "data": {"cwd": project.slug, "allowed_programs":
+                                              sorted(container.terminal.policy.terminal_executables)}})
+    except WebSocketDisconnect:
+        return
     try:
         while True:
             msg = await ws.receive_json()
