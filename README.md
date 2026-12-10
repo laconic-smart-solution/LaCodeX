@@ -20,28 +20,76 @@ limits. Built for **native Windows** with the existing PostgreSQL, Redis/Memurai
 | `docs/` | Requirements, architecture, database, API, security, runtime, deployment, developer and frontend guides |
 | `.env.example` | All configuration keys with placeholders |
 
-## Quick start
+## How to run (step by step, Windows)
+
+You need: Python 3.12+ on `PATH` (3.14 tested), access to the existing PostgreSQL and Redis servers,
+and Git. Everything else is installed by `run.bat` into project folders (`backend\.venv`,
+`litellm\.venv`). Nothing is installed system-wide.
+
+**Step 1: get the code** (skip if you already have it)
 
 ```powershell
-Copy-Item .env.example .env       # then fill in DB, Redis, keys (see comments in the file)
+git clone https://github.com/laconic-smart-solution/LaCodeX.git
 ```
 
 ```powershell
-.\scripts\setup.ps1 -Dev          # venvs, dependencies, Prisma client, migrations
+cd LaCodeX
 ```
+
+**Step 2: create `.env`.** The first run of `run.bat` copies `.env.example` to `.env` and stops.
+Open `.env` and fill in:
+
+| Key | Value |
+|---|---|
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Your PostgreSQL server |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Your Redis / Memurai server |
+| `AUTH_SECRET_KEY` | Output of `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `SECRETS_ENCRYPTION_KEY` | Output of `python -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"` |
+| `LITELLM_MASTER_KEY` | `sk-` followed by a long random string |
+| `LITELLM_DATABASE_URL` | Same database with `?schema=litellm`; URL-encode special characters in the password (`@` becomes `%40`) |
+| `ANTHROPIC_API_KEY` | Your Anthropic key. Only LiteLLM reads it. Without it everything starts, but agent turns fail |
 
 ```powershell
-cd backend; .venv\Scripts\python -m app.cli create-user --username admin --email admin@example.com --role SUPER_ADMIN; cd ..
+.\run.bat
 ```
+
+**Step 3: install** (first time only, takes several minutes). This installs packages, creates the
+database tables and applies LiteLLM's schema. Later runs skip it unless a requirements file changed.
 
 ```powershell
-.\scripts\start.ps1 -WithLiteLLM  # LiteLLM on 127.0.0.1:4000 (takes 1-3 min), API on 127.0.0.1:8000
+.\run.bat install
 ```
 
-Open http://127.0.0.1:8000/api/v1/docs. In dev mode get a token with
-`POST /api/v1/auth/dev-token {"username": "admin"}`.
+**Step 4: create the first administrator** (once)
 
-Model calls need `ANTHROPIC_API_KEY` in `.env`; it is passed only to the LiteLLM process.
+```powershell
+backend\.venv\Scripts\python -m app.cli create-user --username admin --email admin@example.com --role SUPER_ADMIN
+```
+
+Run it from the repository folder; add developers the same way with `--role DEVELOPER`, or later
+through the API.
+
+**Step 5: start**
+
+```powershell
+.\run.bat
+```
+
+* A second window titled **LiteLLM gateway** opens on http://127.0.0.1:4000. It is ready after 1–3 minutes.
+* The backend runs in the current window on http://127.0.0.1:8000. Press **Ctrl+C** to stop it,
+  and close the LiteLLM window to stop the gateway.
+* Use `.\run.bat backend` to start only the backend (for example when LiteLLM is already running).
+
+**Step 6: check**
+
+* Open http://127.0.0.1:8000/api/v1/docs (Swagger UI).
+* Open http://127.0.0.1:8000/api/v1/health/ready. Every check should report `"ok": true` once LiteLLM is up.
+* In Swagger, call `POST /api/v1/auth/dev-token` with `{"username": "admin"}`, click **Authorize** and
+  paste the token. Then try `GET /api/v1/users/me`.
+
+From `cmd.exe` the commands are the same without the leading `.\`. The PowerShell scripts in
+`scripts\` (`start.ps1`, `stop.ps1`, `backup.ps1`, …) remain available for background operation;
+see [docs/deployment.md](docs/deployment.md).
 
 ## Tests
 
