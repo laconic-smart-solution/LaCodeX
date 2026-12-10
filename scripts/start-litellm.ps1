@@ -1,0 +1,56 @@
+<#
+.SYNOPSIS
+  Start the LiteLLM gateway (separate process, own venv) on 127.0.0.1:4000.
+.PARAMETER MigrateOnly
+  Apply LiteLLM's database migrations (schema "litellm") and exit.
+.PARAMETER Foreground
+  Run in the current console instead of in the background.
+#>
+param([switch]$MigrateOnly, [switch]$Foreground, [int]$Port = 4000, [string]$Config)
+. (Join-Path $PSScriptRoot 'common.ps1')
+
+$envValues = Read-DotEnv
+# Only the variables LiteLLM needs. The provider key exists ONLY in this process.
+Set-ProcessEnv $envValues @('LITELLM_MASTER_KEY', 'LITELLM_DATABASE_URL', 'ANTHROPIC_API_KEY', 'ANTHROPIC_API_BASE')
+if (-not $env:LITELLM_MASTER_KEY) { throw 'LITELLM_MASTER_KEY is not set in .env' }
+if (-not $env:LITELLM_DATABASE_URL) { throw 'LITELLM_DATABASE_URL is not set in .env' }
+$env:DATABASE_URL = $env:LITELLM_DATABASE_URL
+$env:LITELLM_LOG = 'INFO'
+$env:PYTHONIOENCODING = 'utf-8'
+$env:PYTHONUTF8 = '1'
+# Migrations are applied explicitly with -MigrateOnly; at startup only a (bounded) diff check runs.
+if (-not $MigrateOnly) { $env:DISABLE_SCHEMA_UPDATE = 'true'; $env:LITELLM_PRISMA_COMMAND_TIMEOUT = '20' }
+# Never inherit a base URL from the operator's shell (e.g. a Claude Code session).
+Remove-Item Env:ANTHROPIC_BASE_URL -ErrorAction SilentlyContinue
+Remove-Item Env:ANTHROPIC_AUTH_TOKEN -ErrorAction SilentlyContinue
+
+$litellm = Join-Path $LiteLLMDir '.venv\Scripts\litellm.exe'
+if (-not (Test-Path $litellm)) { throw "LiteLLM is not installed: python -m venv litellm\.venv; litellm\.venv\Scripts\pip install -r litellm\requirements.txt" }
+if (-not $Config) { $Config = Join-Path $LiteLLMDir 'config.yaml' }
+
+if ($MigrateOnly) {
+    & $litellm --config $Config --skip_server_startup
+    exit $LASTEXITCODE
+}
+if (-not $env:ANTHROPIC_API_KEY -and -not $env:ANTHROPIC_API_BASE) {
+    Write-Warning 'ANTHROPIC_API_KEY is empty: the gateway will start but model calls will fail.'
+}
+$cliArgs = @('--config', $Config, '--host', '127.0.0.1', '--port', "$Port", '--num_workers', '1')
+if ($Foreground) { & $litellm @cliArgs; exit $LASTEXITCODE }
+
+$log = Join-Path $LogDir 'litellm.log'
+$proc = Start-Process -FilePath $litellm -ArgumentList $cliArgs -WorkingDirectory $LiteLLMDir -WindowStyle Hidden `
+    -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru
+Set-Content -Path (Get-PidFile 'litellm') -Value $proc.Id
+Write-Host "LiteLLM starting (pid $($proc.Id)) on http://127.0.0.1:$Port - logs: $log"
+for ($i = 0; $i -lt 210; $i++) {
+    Start-Sleep -Seconds 2
+    try {
+        $r = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/health/liveliness" -TimeoutSec 3
+        if ($r.StatusCode -eq 200) { Write-Host 'LiteLLM is ready'; exit 0 }
+    } catch { }
+    if ($proc.HasExited) { throw "LiteLLM exited with code $($proc.ExitCode); see $log.err" }
+}
+throw 'LiteLLM did not become ready in time'
+
+

@@ -1,0 +1,42 @@
+# LiteLLM gateway for Laconic AI Workspace.
+# Holds the ONLY copy of the Anthropic provider key (ANTHROPIC_API_KEY env var of this process).
+# Claude Code reaches it through ANTHROPIC_BASE_URL with a per-user LiteLLM virtual key.
+#
+# Start: scripts\start-litellm.ps1   (reads ..\.env)
+
+model_list:
+  - model_name: claude-sonnet-5-5
+    litellm_params:
+      model: anthropic/claude-sonnet-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+  - model_name: claude-opus-5-5
+    litellm_params:
+      model: anthropic/claude-opus-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+  - model_name: claude-haiku-5-5
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+litellm_settings:
+  request_timeout: 600
+  num_retries: 2
+  # Do not persist prompt/response bodies in LiteLLM logs or spend tables.
+  turn_off_message_logging: true
+  # Claude Code sends Anthropic-specific parameters; never silently drop them.
+  drop_params: false
+
+router_settings:
+  routing_strategy: simple-shuffle
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  # Separate schema in the existing PostgreSQL database (see .env LITELLM_DATABASE_URL ?schema=litellm).
+  database_url: os.environ/LITELLM_DATABASE_URL
+  store_model_in_db: false
+  # Only keys issued by the backend (or the master key) may call models.
+  allow_requests_on_db_unavailable: false
+  disable_master_key_return: true
+  # Keep request content out of spend logs (token counts and spend are still recorded).
+  disable_spend_logs: false
+  store_prompts_in_spend_logs: false

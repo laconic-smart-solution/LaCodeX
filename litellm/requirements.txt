@@ -1,0 +1,3 @@
+# LiteLLM gateway (separate venv: litellm\.venv)
+litellm[proxy]==1.113.1
+prisma==0.15.0

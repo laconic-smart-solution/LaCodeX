@@ -1,0 +1,31 @@
+[project]
+name = "laconic-ai-workspace"
+version = "1.0.0"
+description = "Laconic AI Workspace backend: browser-based Claude Code for company developers"
+requires-python = ">=3.12"
+readme = "../README.md"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+markers = [
+    "integration: needs the real PostgreSQL / Redis services from .env",
+    "live: needs LiteLLM running with a real Anthropic key (opt-in: LACONIC_LIVE_TESTS=1)",
+    "e2e: starts the real Claude Code runtime against a local fake model server",
+    "performance: load/concurrency tests",
+]
+filterwarnings = ["ignore::DeprecationWarning:websockets.*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "S"]
+ignore = ["B008", "B904", "S101", "S104", "S603", "S607", "S311", "E501", "ASYNC109", "ASYNC230", "ASYNC240"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "ASYNC"]
+"migrations/*" = ["E", "W", "I", "UP"]
