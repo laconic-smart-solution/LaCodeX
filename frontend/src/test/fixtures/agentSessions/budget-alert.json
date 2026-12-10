@@ -1,0 +1,72 @@
+[
+  {
+    "event_id": "evt-ba-01",
+    "session_id": "mock-session-budget",
+    "sequence": 1,
+    "type": "user_message",
+    "data": { "content": "Summarize all unit test files", "command_id": "cmd-ba-1" },
+    "created_at": "2026-12-10T09:25:00.000Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-ba-02",
+    "session_id": "mock-session-budget",
+    "sequence": 2,
+    "type": "system",
+    "data": {
+      "subtype": "budget_alert",
+      "threshold": 0.8,
+      "message": "You have reached 80% of your monthly estimated AI budget ($40.00 / $50.00)."
+    },
+    "created_at": "2026-12-10T09:25:00.200Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-ba-03",
+    "session_id": "mock-session-budget",
+    "sequence": 3,
+    "type": "error",
+    "data": {
+      "code": "BUDGET_ALERT",
+      "message": "Estimated monthly spend crossed the 80% threshold. Contact an administrator to adjust your limit."
+    },
+    "created_at": "2026-12-10T09:25:00.300Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-ba-04",
+    "session_id": "mock-session-budget",
+    "sequence": 4,
+    "type": "assistant_message",
+    "data": {
+      "content": "Found 4 test modules covering auth, files, sessions, and policies.",
+      "message_id": "msg-ba-1",
+      "model": "claude-haiku-5-5"
+    },
+    "created_at": "2026-12-10T09:25:01.000Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-ba-05",
+    "session_id": "mock-session-budget",
+    "sequence": 5,
+    "type": "usage",
+    "data": {
+      "input_tokens": 1200,
+      "output_tokens": 45,
+      "estimated_cost_usd": "0.0014",
+      "cost_source": "claude_code_estimate"
+    },
+    "created_at": "2026-12-10T09:25:01.200Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-ba-06",
+    "session_id": "mock-session-budget",
+    "sequence": 6,
+    "type": "session_status",
+    "data": { "status": "COMPLETED", "previous": "RUNNING" },
+    "created_at": "2026-12-10T09:25:01.300Z",
+    "ephemeral": false
+  }
+]

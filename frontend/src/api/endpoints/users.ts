@@ -1,0 +1,52 @@
+import { apiFetch } from '../client';
+import type {
+  DepartmentCreate,
+  DepartmentOut,
+  MeOut,
+  Page,
+  ProfileUpdate,
+  UserCreate,
+  UserOut,
+  UserUpdate,
+} from '../types';
+
+export const usersApi = {
+  me() {
+    return apiFetch<MeOut>('/users/me', { suppressGlobalError: true });
+  },
+  updateMe(body: ProfileUpdate) {
+    return apiFetch<MeOut>('/users/me', { method: 'PATCH', body });
+  },
+  list(params?: {
+    search?: string;
+    department?: string;
+    active?: boolean | null;
+    limit?: number;
+    offset?: number;
+  }) {
+    return apiFetch<Page<UserOut>>('/users', {
+      query: {
+        search: params?.search,
+        department: params?.department,
+        active: params?.active ?? undefined,
+        limit: params?.limit ?? 50,
+        offset: params?.offset ?? 0,
+      },
+    });
+  },
+  get(userId: string) {
+    return apiFetch<UserOut>(`/users/${userId}`);
+  },
+  create(body: UserCreate) {
+    return apiFetch<UserOut>('/users', { method: 'POST', body });
+  },
+  update(userId: string, body: UserUpdate) {
+    return apiFetch<UserOut>(`/users/${userId}`, { method: 'PATCH', body });
+  },
+  listDepartments() {
+    return apiFetch<DepartmentOut[]>('/departments');
+  },
+  createDepartment(body: DepartmentCreate) {
+    return apiFetch<DepartmentOut>('/departments', { method: 'POST', body });
+  },
+};

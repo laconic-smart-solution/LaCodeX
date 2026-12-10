@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      Strict Content Security Policy (production build):
+      - default-src 'self': block all third-party resources and analytics
+      - script-src 'self': no inline scripts, no eval (Monaco bundled locally via monaco-editor)
+      - worker-src 'self' blob:: Monaco editor language web workers created via Vite blob URLs
+      - style-src 'self' 'unsafe-inline': required by Monaco Editor, xterm.js, and Recharts inline styles
+      - font-src 'self' data:: Monaco codicon embedded fonts
+      - img-src 'self' data: blob:: local icons and canvas/SVG exports
+      - connect-src 'self' ws: wss:: same-origin REST API (/api/v1) and agent/terminal WebSockets
+      - object-src 'none'; base-uri 'self'; form-action 'self'
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Laconic AI Workspace</title>
+  </head>
+  <body class="bg-background text-foreground antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

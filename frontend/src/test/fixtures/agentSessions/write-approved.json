@@ -1,0 +1,141 @@
+[
+  {
+    "event_id": "evt-wa-01",
+    "session_id": "mock-session-write",
+    "sequence": 1,
+    "type": "user_message",
+    "data": { "content": "Create hello.py that prints Hello Laconic!", "command_id": "cmd-wa-1" },
+    "created_at": "2026-12-10T09:05:00.000Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-wa-02",
+    "session_id": "mock-session-write",
+    "sequence": 2,
+    "type": "session_status",
+    "data": { "status": "RUNNING", "previous": "INITIALIZING" },
+    "created_at": "2026-12-10T09:05:00.200Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-wa-03",
+    "session_id": "mock-session-write",
+    "sequence": 3,
+    "type": "tool_call",
+    "data": {
+      "tool_use_id": "tu-write-1",
+      "name": "Write",
+      "input": { "file_path": "hello.py", "content": "print('Hello Laconic!')\n" },
+      "parent_tool_use_id": null
+    },
+    "created_at": "2026-12-10T09:05:00.600Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-wa-04",
+    "session_id": "mock-session-write",
+    "sequence": 4,
+    "type": "tool_status",
+    "data": { "tool_use_id": "tu-write-1", "name": "Write", "status": "running" },
+    "created_at": "2026-12-10T09:05:00.700Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-wa-05",
+    "session_id": "mock-session-write",
+    "sequence": 5,
+    "type": "permission_request",
+    "data": {
+      "approval_id": "appr-write-1",
+      "tool_name": "Write",
+      "tool_use_id": "tu-write-1",
+      "tool_input": { "file_path": "hello.py", "content": "print('Hello Laconic!')\n" },
+      "risk_level": "medium",
+      "reason": "File writes require approval in default permission mode",
+      "expires_at": "2099-01-01T00:00:00.000Z"
+    },
+    "created_at": "2026-12-10T09:05:00.800Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-wa-06",
+    "session_id": "mock-session-write",
+    "sequence": 6,
+    "type": "session_status",
+    "data": { "status": "WAITING_FOR_APPROVAL", "previous": "RUNNING" },
+    "created_at": "2026-12-10T09:05:00.900Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-wa-07",
+    "session_id": "mock-session-write",
+    "sequence": 7,
+    "type": "permission_resolved",
+    "data": { "approval_id": "appr-write-1", "status": "APPROVED", "decided_by": "alice" },
+    "created_at": "2026-12-10T09:05:03.000Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-wa-08",
+    "session_id": "mock-session-write",
+    "sequence": 8,
+    "type": "session_status",
+    "data": { "status": "RUNNING", "previous": "WAITING_FOR_APPROVAL" },
+    "created_at": "2026-12-10T09:05:03.100Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-wa-09",
+    "session_id": "mock-session-write",
+    "sequence": 9,
+    "type": "tool_result",
+    "data": { "tool_use_id": "tu-write-1", "name": "Write", "is_error": false, "content": "Wrote 24 bytes to hello.py" },
+    "created_at": "2026-12-10T09:05:03.400Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-wa-10",
+    "session_id": "mock-session-write",
+    "sequence": 10,
+    "type": "tool_status",
+    "data": { "tool_use_id": "tu-write-1", "name": "Write", "status": "completed" },
+    "created_at": "2026-12-10T09:05:03.500Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-wa-11",
+    "session_id": "mock-session-write",
+    "sequence": 11,
+    "type": "file_changed",
+    "data": { "path": "hello.py", "tool": "Write", "change": "created" },
+    "created_at": "2026-12-10T09:05:03.600Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-wa-12",
+    "session_id": "mock-session-write",
+    "sequence": 12,
+    "type": "assistant_message",
+    "data": { "content": "Created `hello.py` with the greeting script.", "message_id": "msg-wa-1", "model": "claude-sonnet-5-5" },
+    "created_at": "2026-12-10T09:05:04.000Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-wa-13",
+    "session_id": "mock-session-write",
+    "sequence": 13,
+    "type": "session_completed",
+    "data": { "subtype": "success", "is_error": false, "num_turns": 2, "duration_ms": 4000, "estimated_cost_usd": "0.0042" },
+    "created_at": "2026-12-10T09:05:04.100Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-wa-14",
+    "session_id": "mock-session-write",
+    "sequence": 14,
+    "type": "session_status",
+    "data": { "status": "COMPLETED", "previous": "RUNNING" },
+    "created_at": "2026-12-10T09:05:04.200Z",
+    "ephemeral": false
+  }
+]

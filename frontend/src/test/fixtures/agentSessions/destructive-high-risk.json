@@ -1,0 +1,60 @@
+[
+  {
+    "event_id": "evt-dh-01",
+    "session_id": "mock-session-high-risk",
+    "sequence": 1,
+    "type": "user_message",
+    "data": { "content": "Clean the build artifacts and force push the feature branch", "command_id": "cmd-dh-1" },
+    "created_at": "2026-12-10T09:15:00.000Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-dh-02",
+    "session_id": "mock-session-high-risk",
+    "sequence": 2,
+    "type": "session_status",
+    "data": { "status": "RUNNING", "previous": "CREATED" },
+    "created_at": "2026-12-10T09:15:00.100Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-dh-03",
+    "session_id": "mock-session-high-risk",
+    "sequence": 3,
+    "type": "tool_call",
+    "data": {
+      "tool_use_id": "tu-dh-1",
+      "name": "Bash",
+      "input": { "command": "rm -rf dist/ && git push --force origin feat/refactor" },
+      "parent_tool_use_id": null
+    },
+    "created_at": "2026-12-10T09:15:00.300Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-dh-04",
+    "session_id": "mock-session-high-risk",
+    "sequence": 4,
+    "type": "permission_request",
+    "data": {
+      "approval_id": "appr-dh-1",
+      "tool_name": "Bash",
+      "tool_use_id": "tu-dh-1",
+      "tool_input": { "command": "rm -rf dist/ && git push --force origin feat/refactor" },
+      "risk_level": "high",
+      "reason": "Destructive command detected: recursive delete and force push require explicit approval",
+      "expires_at": "2099-01-01T00:00:00.000Z"
+    },
+    "created_at": "2026-12-10T09:15:00.400Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-dh-05",
+    "session_id": "mock-session-high-risk",
+    "sequence": 5,
+    "type": "session_status",
+    "data": { "status": "WAITING_FOR_APPROVAL", "previous": "RUNNING" },
+    "created_at": "2026-12-10T09:15:00.500Z",
+    "ephemeral": false
+  }
+]

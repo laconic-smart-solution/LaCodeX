@@ -63,11 +63,13 @@ database tables and applies LiteLLM's schema. Later runs skip it unless a requir
 **Step 4: create the first administrator** (once)
 
 ```powershell
-backend\.venv\Scripts\python -m app.cli create-user --username admin --email admin@example.com --role SUPER_ADMIN
+cd backend
+.venv\Scripts\python -m app.cli create-user --username admin --email admin@example.com --role SUPER_ADMIN
+cd ..
 ```
 
-Run it from the repository folder; add developers the same way with `--role DEVELOPER`, or later
-through the API.
+It must run inside `backend\`. Add developers the same way with `--role DEVELOPER` (or later through
+the API); `.venv\Scripts\python -m app.cli list-users` shows who exists.
 
 **Step 5: start**
 

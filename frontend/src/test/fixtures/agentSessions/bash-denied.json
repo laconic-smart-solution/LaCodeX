@@ -1,0 +1,105 @@
+[
+  {
+    "event_id": "evt-bd-01",
+    "session_id": "mock-session-bash-denied",
+    "sequence": 1,
+    "type": "user_message",
+    "data": { "content": "Run database migration script", "command_id": "cmd-bd-1" },
+    "created_at": "2026-12-10T09:10:00.000Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-bd-02",
+    "session_id": "mock-session-bash-denied",
+    "sequence": 2,
+    "type": "session_status",
+    "data": { "status": "RUNNING", "previous": "CREATED" },
+    "created_at": "2026-12-10T09:10:00.100Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-bd-03",
+    "session_id": "mock-session-bash-denied",
+    "sequence": 3,
+    "type": "tool_call",
+    "data": {
+      "tool_use_id": "tu-bash-1",
+      "name": "Bash",
+      "input": { "command": "python scripts/migrate.py --apply" },
+      "parent_tool_use_id": null
+    },
+    "created_at": "2026-12-10T09:10:00.300Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-bd-04",
+    "session_id": "mock-session-bash-denied",
+    "sequence": 4,
+    "type": "permission_request",
+    "data": {
+      "approval_id": "appr-bash-1",
+      "tool_name": "Bash",
+      "tool_use_id": "tu-bash-1",
+      "tool_input": { "command": "python scripts/migrate.py --apply" },
+      "risk_level": "medium",
+      "reason": "Shell execution requires approval",
+      "expires_at": "2099-01-01T00:00:00.000Z"
+    },
+    "created_at": "2026-12-10T09:10:00.400Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-bd-05",
+    "session_id": "mock-session-bash-denied",
+    "sequence": 5,
+    "type": "session_status",
+    "data": { "status": "WAITING_FOR_APPROVAL", "previous": "RUNNING" },
+    "created_at": "2026-12-10T09:10:00.500Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-bd-06",
+    "session_id": "mock-session-bash-denied",
+    "sequence": 6,
+    "type": "permission_resolved",
+    "data": { "approval_id": "appr-bash-1", "status": "DENIED", "decided_by": "alice" },
+    "created_at": "2026-12-10T09:10:02.000Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-bd-07",
+    "session_id": "mock-session-bash-denied",
+    "sequence": 7,
+    "type": "tool_result",
+    "data": { "tool_use_id": "tu-bash-1", "name": "Bash", "is_error": true, "content": "Permission denied by developer: wait for staging backup" },
+    "created_at": "2026-12-10T09:10:02.200Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-bd-08",
+    "session_id": "mock-session-bash-denied",
+    "sequence": 8,
+    "type": "tool_status",
+    "data": { "tool_use_id": "tu-bash-1", "name": "Bash", "status": "failed" },
+    "created_at": "2026-12-10T09:10:02.300Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-bd-09",
+    "session_id": "mock-session-bash-denied",
+    "sequence": 9,
+    "type": "assistant_message",
+    "data": { "content": "Understood — I did not run the migration script. Let me know once the staging backup is ready.", "message_id": "msg-bd-1", "model": "claude-sonnet-5-5" },
+    "created_at": "2026-12-10T09:10:03.000Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-bd-10",
+    "session_id": "mock-session-bash-denied",
+    "sequence": 10,
+    "type": "session_status",
+    "data": { "status": "COMPLETED", "previous": "RUNNING" },
+    "created_at": "2026-12-10T09:10:03.200Z",
+    "ephemeral": false
+  }
+]

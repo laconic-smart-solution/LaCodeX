@@ -1,0 +1,416 @@
+import { create } from 'zustand';
+import type { ApprovalOut, SessionStatus } from '@/api/types';
+import type {
+  AssistantMessageData,
+  PermissionRequestData,
+  PermissionResolvedData,
+  SessionEventEnvelope,
+  SessionStatusData,
+  SystemEventData,
+  TextDeltaData,
+  ToolCallData,
+  ToolResultData,
+  ToolStatusData,
+  UsageEventData,
+} from '@/realtime/types';
+
+export interface PendingApproval {
+  approval_id: string;
+  session_id: string;
+  tool_name: string;
+  tool_use_id?: string | null;
+  tool_input: Record<string, unknown>;
+  risk_level: string;
+  reason?: string | null;
+  expires_at: string;
+}
+
+export interface SessionInitInfo {
+  model?: string;
+  tools?: string[];
+  permission_mode?: string;
+}
+
+export interface SessionStreamState {
+  sessionId: string;
+  events: SessionEventEnvelope[];
+  lastSequence: number;
+  streamingBuffers: Record<string, string>;
+  status: SessionStatus | null;
+  pendingApprovals: Record<string, PendingApproval>;
+  initInfo: SessionInitInfo | null;
+  replayComplete: boolean;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  totalEstimatedCostUsd: number;
+}
+
+function createEmptySession(sessionId: string): SessionStreamState {
+  return {
+    sessionId,
+    events: [],
+    lastSequence: 0,
+    streamingBuffers: {},
+    status: null,
+    pendingApprovals: {},
+    initInfo: null,
+    replayComplete: false,
+    totalInputTokens: 0,
+    totalOutputTokens: 0,
+    totalEstimatedCostUsd: 0,
+  };
+}
+
+const ROOT_STREAM_KEY = '__root__';
+
+interface SessionEventsStore {
+  sessions: Record<string, SessionStreamState>;
+  ensureSession: (sessionId: string, initialStatus?: SessionStatus) => void;
+  onSocketConnected: (sessionId: string, status: SessionStatus) => void;
+  onReplayComplete: (sessionId: string, lastSequence: number) => void;
+  ingestEvent: (event: SessionEventEnvelope) => boolean;
+  hydratePendingApprovals: (sessionId: string, approvals: ApprovalOut[]) => void;
+  resolveApprovalLocally: (sessionId: string, approvalId: string) => void;
+  resetSession: (sessionId: string) => void;
+}
+
+export const useSessionEventsStore = create<SessionEventsStore>((set) => ({
+  sessions: {},
+
+  ensureSession(sessionId, initialStatus) {
+    set((state) => {
+      if (state.sessions[sessionId]) return state;
+      const next = createEmptySession(sessionId);
+      if (initialStatus) next.status = initialStatus;
+      return { sessions: { ...state.sessions, [sessionId]: next } };
+    });
+  },
+
+  onSocketConnected(sessionId, status) {
+    set((state) => {
+      const existing = state.sessions[sessionId] ?? createEmptySession(sessionId);
+      // Drop partial streaming text on connect/reconnect; persisted assistant_message replaces it
+      return {
+        sessions: {
+          ...state.sessions,
+          [sessionId]: {
+            ...existing,
+            status,
+            streamingBuffers: {},
+            replayComplete: false,
+          },
+        },
+      };
+    });
+  },
+
+  onReplayComplete(sessionId, lastSequence) {
+    set((state) => {
+      const existing = state.sessions[sessionId] ?? createEmptySession(sessionId);
+      return {
+        sessions: {
+          ...state.sessions,
+          [sessionId]: {
+            ...existing,
+            lastSequence: Math.max(existing.lastSequence, lastSequence),
+            replayComplete: true,
+          },
+        },
+      };
+    });
+  },
+
+  ingestEvent(event) {
+    let accepted = false;
+    set((state) => {
+      const sid = event.session_id;
+      const existing = state.sessions[sid] ?? createEmptySession(sid);
+
+      // Ephemeral text_delta (sequence === null)
+      if (event.type === 'text_delta' || event.ephemeral || event.sequence === null) {
+        if (event.type === 'text_delta') {
+          const d = event.data as unknown as TextDeltaData;
+          const key = d.parent_tool_use_id || ROOT_STREAM_KEY;
+          const prevText = existing.streamingBuffers[key] ?? '';
+          accepted = true;
+          return {
+            sessions: {
+              ...state.sessions,
+              [sid]: {
+                ...existing,
+                streamingBuffers: {
+                  ...existing.streamingBuffers,
+                  [key]: prevText + (d.text ?? ''),
+                },
+              },
+            },
+          };
+        }
+        return state;
+      }
+
+      // Persisted event: de-duplicate by sequence
+      if (event.sequence <= existing.lastSequence) {
+        return state;
+      }
+
+      accepted = true;
+      const nextEvents = [...existing.events, event];
+      // Guarantee monotonic sequence order if out-of-order arrived
+      if (
+        nextEvents.length > 1 &&
+        (nextEvents[nextEvents.length - 2]?.sequence ?? 0) > event.sequence
+      ) {
+        nextEvents.sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0));
+      }
+
+      const nextBuffers = { ...existing.streamingBuffers };
+      let nextStatus = existing.status;
+      const nextApprovals = { ...existing.pendingApprovals };
+      let nextInitInfo = existing.initInfo;
+      let nextInputTokens = existing.totalInputTokens;
+      let nextOutputTokens = existing.totalOutputTokens;
+      let nextCost = existing.totalEstimatedCostUsd;
+
+      if (event.type === 'assistant_message') {
+        const d = event.data as unknown as AssistantMessageData;
+        const key = d.parent_tool_use_id || ROOT_STREAM_KEY;
+        delete nextBuffers[key];
+      } else if (event.type === 'session_status') {
+        const d = event.data as unknown as SessionStatusData;
+        if (d.status) nextStatus = d.status;
+      } else if (event.type === 'system') {
+        const d = event.data as unknown as SystemEventData;
+        if (d.subtype === 'init') {
+          nextInitInfo = {
+            model: d.model,
+            tools: d.tools,
+            permission_mode: d.permission_mode,
+          };
+        }
+      } else if (event.type === 'permission_request') {
+        const d = event.data as unknown as PermissionRequestData;
+        if (d.approval_id) {
+          nextApprovals[d.approval_id] = {
+            approval_id: d.approval_id,
+            session_id: sid,
+            tool_name: d.tool_name,
+            tool_use_id: d.tool_use_id,
+            tool_input: d.tool_input ?? {},
+            risk_level: d.risk_level ?? 'medium',
+            reason: d.reason,
+            expires_at: d.expires_at,
+          };
+        }
+      } else if (event.type === 'permission_resolved') {
+        const d = event.data as unknown as PermissionResolvedData;
+        if (d.approval_id) {
+          delete nextApprovals[d.approval_id];
+        }
+      } else if (event.type === 'usage') {
+        const d = event.data as unknown as UsageEventData;
+        nextInputTokens += Number(d.input_tokens ?? 0);
+        nextOutputTokens += Number(d.output_tokens ?? 0);
+        nextCost += Number(d.estimated_cost_usd ?? 0);
+      }
+
+      return {
+        sessions: {
+          ...state.sessions,
+          [sid]: {
+            ...existing,
+            events: nextEvents,
+            lastSequence: Math.max(existing.lastSequence, event.sequence),
+            streamingBuffers: nextBuffers,
+            status: nextStatus,
+            pendingApprovals: nextApprovals,
+            initInfo: nextInitInfo,
+            totalInputTokens: nextInputTokens,
+            totalOutputTokens: nextOutputTokens,
+            totalEstimatedCostUsd: nextCost,
+          },
+        },
+      };
+    });
+    return accepted;
+  },
+
+  hydratePendingApprovals(sessionId, approvals) {
+    set((state) => {
+      const existing = state.sessions[sessionId] ?? createEmptySession(sessionId);
+      const nextApprovals = { ...existing.pendingApprovals };
+      for (const a of approvals) {
+        if (a.status === 'PENDING') {
+          nextApprovals[a.id] = {
+            approval_id: a.id,
+            session_id: a.session_id,
+            tool_name: a.tool_name,
+            tool_use_id: a.tool_use_id,
+            tool_input: a.tool_input ?? {},
+            risk_level: a.risk_level,
+            reason: a.reason,
+            expires_at: a.expires_at,
+          };
+        } else {
+          delete nextApprovals[a.id];
+        }
+      }
+      return {
+        sessions: {
+          ...state.sessions,
+          [sessionId]: { ...existing, pendingApprovals: nextApprovals },
+        },
+      };
+    });
+  },
+
+  resolveApprovalLocally(sessionId, approvalId) {
+    set((state) => {
+      const existing = state.sessions[sessionId];
+      if (!existing) return state;
+      const nextApprovals = { ...existing.pendingApprovals };
+      delete nextApprovals[approvalId];
+      return {
+        sessions: {
+          ...state.sessions,
+          [sessionId]: { ...existing, pendingApprovals: nextApprovals },
+        },
+      };
+    });
+  },
+
+  resetSession(sessionId) {
+    set((state) => {
+      const next = { ...state.sessions };
+      delete next[sessionId];
+      return { sessions: next };
+    });
+  },
+}));
+
+// ---- Derived timeline items (merges tool_call + tool_status + tool_result & nests sub-agents) ----
+
+export interface MergedToolItem {
+  kind: 'tool';
+  key: string;
+  tool_use_id: string;
+  name: string;
+  input: Record<string, unknown>;
+  status: 'running' | 'completed' | 'failed';
+  result?: string;
+  isError?: boolean;
+  createdAt: string;
+  parentToolUseId?: string | null;
+  children: TimelineItem[];
+}
+
+export interface EventTimelineItem {
+  kind: 'event';
+  key: string;
+  event: SessionEventEnvelope;
+}
+
+export interface StreamingTimelineItem {
+  kind: 'streaming';
+  key: string;
+  text: string;
+  parentToolUseId?: string | null;
+}
+
+export type TimelineItem = MergedToolItem | EventTimelineItem | StreamingTimelineItem;
+
+export function buildTimeline(
+  events: SessionEventEnvelope[],
+  streamingBuffers: Record<string, string>,
+): TimelineItem[] {
+  const rootItems: TimelineItem[] = [];
+  const toolMap = new Map<string, MergedToolItem>();
+
+  const appendToTarget = (item: TimelineItem, parentId?: string | null) => {
+    if (parentId && toolMap.has(parentId)) {
+      toolMap.get(parentId)!.children.push(item);
+    } else {
+      rootItems.push(item);
+    }
+  };
+
+  for (const ev of events) {
+    if (ev.type === 'tool_call') {
+      const d = ev.data as unknown as ToolCallData;
+      const existing = toolMap.get(d.tool_use_id);
+      if (existing) {
+        existing.name = d.name || existing.name;
+        existing.input = d.input ?? existing.input;
+      } else {
+        const toolItem: MergedToolItem = {
+          kind: 'tool',
+          key: `tool-${d.tool_use_id}`,
+          tool_use_id: d.tool_use_id,
+          name: d.name,
+          input: d.input ?? {},
+          status: 'running',
+          createdAt: ev.created_at,
+          parentToolUseId: d.parent_tool_use_id,
+          children: [],
+        };
+        toolMap.set(d.tool_use_id, toolItem);
+        appendToTarget(toolItem, d.parent_tool_use_id);
+      }
+      continue;
+    }
+
+    if (ev.type === 'tool_status') {
+      const d = ev.data as unknown as ToolStatusData;
+      const toolItem = toolMap.get(d.tool_use_id);
+      if (toolItem) {
+        toolItem.status = d.status;
+      }
+      continue;
+    }
+
+    if (ev.type === 'tool_result') {
+      const d = ev.data as unknown as ToolResultData;
+      let toolItem = toolMap.get(d.tool_use_id);
+      if (!toolItem) {
+        toolItem = {
+          kind: 'tool',
+          key: `tool-${d.tool_use_id}`,
+          tool_use_id: d.tool_use_id,
+          name: d.name ?? 'Tool',
+          input: {},
+          status: d.is_error ? 'failed' : 'completed',
+          createdAt: ev.created_at,
+          parentToolUseId: d.parent_tool_use_id,
+          children: [],
+        };
+        toolMap.set(d.tool_use_id, toolItem);
+        appendToTarget(toolItem, d.parent_tool_use_id);
+      }
+      toolItem.result = d.content;
+      toolItem.isError = Boolean(d.is_error);
+      if (d.is_error) {
+        toolItem.status = 'failed';
+      } else if (toolItem.status === 'running') {
+        toolItem.status = 'completed';
+      }
+      continue;
+    }
+
+    // Hide file_changed from cluttering chat (it triggers editor refresh); keep all others
+    if (ev.type === 'file_changed') continue;
+
+    const parentId = (ev.data as { parent_tool_use_id?: string | null }).parent_tool_use_id;
+    appendToTarget({ kind: 'event', key: ev.event_id, event: ev }, parentId);
+  }
+
+  for (const [key, text] of Object.entries(streamingBuffers)) {
+    if (!text) continue;
+    const parentId = key === ROOT_STREAM_KEY ? null : key;
+    appendToTarget(
+      { kind: 'streaming', key: `stream-${key}`, text, parentToolUseId: parentId },
+      parentId,
+    );
+  }
+
+  return rootItems;
+}

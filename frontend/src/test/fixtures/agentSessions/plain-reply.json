@@ -1,0 +1,126 @@
+[
+  {
+    "event_id": "evt-pr-01",
+    "session_id": "mock-session-plain",
+    "sequence": 1,
+    "type": "user_message",
+    "data": { "content": "Explain how FastAPI dependency injection works in 3 bullets.", "command_id": "cmd-pr-1" },
+    "created_at": "2026-12-10T09:00:00.000Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-pr-02",
+    "session_id": "mock-session-plain",
+    "sequence": 2,
+    "type": "session_status",
+    "data": { "status": "INITIALIZING", "previous": "CREATED" },
+    "created_at": "2026-12-10T09:00:00.200Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-pr-03",
+    "session_id": "mock-session-plain",
+    "sequence": 3,
+    "type": "system",
+    "data": {
+      "subtype": "init",
+      "model": "claude-sonnet-5-5",
+      "tools": ["Read", "Write", "Edit", "Bash", "Grep", "Glob", "Task"],
+      "permission_mode": "default"
+    },
+    "created_at": "2026-12-10T09:00:00.400Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-pr-04",
+    "session_id": "mock-session-plain",
+    "sequence": 4,
+    "type": "session_status",
+    "data": { "status": "RUNNING", "previous": "INITIALIZING" },
+    "created_at": "2026-12-10T09:00:00.500Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-pr-05",
+    "session_id": "mock-session-plain",
+    "sequence": 5,
+    "type": "thinking",
+    "data": { "text": "The user wants a concise 3-bullet summary of FastAPI Depends()." },
+    "created_at": "2026-12-10T09:00:00.800Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-pr-d1",
+    "session_id": "mock-session-plain",
+    "sequence": null,
+    "type": "text_delta",
+    "data": { "text": "Here is how **FastAPI** dependency injection works:\n\n- **Declarative**: ", "index": 0, "parent_tool_use_id": null },
+    "created_at": "2026-12-10T09:00:01.000Z",
+    "ephemeral": true
+  },
+  {
+    "event_id": "evt-pr-d2",
+    "session_id": "mock-session-plain",
+    "sequence": null,
+    "type": "text_delta",
+    "data": { "text": "declare dependencies with `Depends(fn)` in endpoint signatures.\n- **Cached per request**: ", "index": 1, "parent_tool_use_id": null },
+    "created_at": "2026-12-10T09:00:01.200Z",
+    "ephemeral": true
+  },
+  {
+    "event_id": "evt-pr-06",
+    "session_id": "mock-session-plain",
+    "sequence": 6,
+    "type": "assistant_message",
+    "data": {
+      "content": "Here is how **FastAPI** dependency injection works:\n\n- **Declarative**: declare dependencies with `Depends(fn)` in endpoint signatures.\n- **Cached per request**: shared sub-dependencies run once per request by default.\n- **Composable & testable**: override any dependency via `app.dependency_overrides`.\n\n```python\nfrom fastapi import Depends\n\ndef get_db():\n    return \"session\"\n```",
+      "message_id": "msg-pr-1",
+      "model": "claude-sonnet-5-5",
+      "parent_tool_use_id": null
+    },
+    "created_at": "2026-12-10T09:00:01.500Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-pr-07",
+    "session_id": "mock-session-plain",
+    "sequence": 7,
+    "type": "usage",
+    "data": {
+      "input_tokens": 420,
+      "output_tokens": 118,
+      "cache_read_tokens": 0,
+      "cache_creation_tokens": 0,
+      "estimated_cost_usd": "0.0031",
+      "cost_source": "claude_code_estimate",
+      "models": ["claude-sonnet-5-5"]
+    },
+    "created_at": "2026-12-10T09:00:01.700Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-pr-08",
+    "session_id": "mock-session-plain",
+    "sequence": 8,
+    "type": "session_completed",
+    "data": {
+      "subtype": "success",
+      "is_error": false,
+      "num_turns": 1,
+      "duration_ms": 1700,
+      "stop_reason": "end_turn",
+      "estimated_cost_usd": "0.0031"
+    },
+    "created_at": "2026-12-10T09:00:01.800Z",
+    "ephemeral": false
+  },
+  {
+    "event_id": "evt-pr-09",
+    "session_id": "mock-session-plain",
+    "sequence": 9,
+    "type": "session_status",
+    "data": { "status": "COMPLETED", "previous": "RUNNING" },
+    "created_at": "2026-12-10T09:00:01.900Z",
+    "ephemeral": false
+  }
+]
