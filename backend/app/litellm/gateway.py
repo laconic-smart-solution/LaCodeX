@@ -108,7 +108,13 @@ class LiteLLMGateway(ModelGateway):
             )
         )
         if identity and identity.secret_ref:
-            return GatewayCredential(self.settings.litellm_base_url, self.secrets.get(identity.secret_ref), identity.id)
+            try:
+                return GatewayCredential(self.settings.litellm_base_url, self.secrets.get(identity.secret_ref), identity.id)
+            except ServiceUnavailableError:
+                # The key's encrypted file is not on this server (another machine created it, or
+                # var\secrets was lost) or cannot be decrypted with this SECRETS_ENCRYPTION_KEY.
+                # The raw key is unrecoverable: retire it and issue a new one.
+                await self._retire_unreadable(db, identity)
 
         await self.ensure_user(user)
         alias = f"laconic-{user.username}-{uuid.uuid4().hex[:8]}"
@@ -140,6 +146,18 @@ class LiteLLMGateway(ModelGateway):
         db.add(identity)
         await db.flush()
         return GatewayCredential(self.settings.litellm_base_url, raw_key, identity.id)
+
+    async def _retire_unreadable(self, db: AsyncSession, identity: ApiIdentity) -> None:
+        log.warning("litellm virtual key secret unreadable on this server; issuing a new key",
+                    extra={"identity_id": str(identity.id), "key_alias": identity.key_alias})
+        if identity.key_alias:
+            try:  # best effort: block the old key in LiteLLM too
+                await self._admin("POST", "/key/delete", json={"key_aliases": [identity.key_alias]})
+            except ServiceUnavailableError:
+                log.warning("could not delete the old litellm key", extra={"key_alias": identity.key_alias})
+        identity.status = "REVOKED"
+        identity.secret_ref = None
+        await db.flush()  # before the new ACTIVE identity is inserted
 
     async def revoke_user(self, db: AsyncSession, user: User) -> None:
         identities = (await db.scalars(select(ApiIdentity).where(

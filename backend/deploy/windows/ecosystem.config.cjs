@@ -1,7 +1,7 @@
 // PM2 process file for the backend and the LiteLLM gateway. run.bat uses it.
 // Both read their settings from the repository's .env, not from PM2:
 //   - the API reads .env itself (HOST, PORT, DB_*, REDIS_*, LITELLM_*, ...);
-//   - start-litellm.ps1 passes LiteLLM only the variables it needs, so the
+//   - scripts/litellm-pm2.cjs passes LiteLLM only the variables it needs, so the
 //     Anthropic key exists only in the LiteLLM process.
 const path = require('path')
 
@@ -12,23 +12,16 @@ module.exports = {
   apps: [
     {
       name: 'laconic-ai-litellm',
-      script: 'powershell.exe',
-      args: [
-        '-NoProfile',
-        '-ExecutionPolicy', 'Bypass',
-        '-File', path.join(root, 'scripts', 'start-litellm.ps1'),
-        '-Foreground',
-      ],
+      // Node launcher: reads .env at start (keys stay out of PM2's saved list) and runs litellm.exe.
+      script: path.join(root, 'scripts', 'litellm-pm2.cjs'),
       cwd: path.join(root, 'litellm'),
-      interpreter: 'none',
       instances: 1,
+      exec_mode: 'fork',
       autorestart: true,
       watch: false,
       // LiteLLM can exit during startup when Prisma is slow; wait between retries.
       restart_delay: 10000,
       exp_backoff_restart_delay: 2000,
-      // The script exits 0 when a gateway is already running on the port: don't loop on that.
-      stop_exit_codes: [0],
       kill_timeout: 15000,
       max_memory_restart: '1G',
     },

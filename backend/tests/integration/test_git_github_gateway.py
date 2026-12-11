@@ -170,6 +170,38 @@ async def test_litellm_virtual_key_lifecycle(container, api):
     assert (await gw.health())["reachable"] is True
 
 
+async def test_litellm_key_reissued_when_secret_missing_on_this_server(container, api):
+    deleted = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/user/new":
+            return httpx.Response(200, json={"user_id": "x"})
+        if request.url.path == "/key/generate":
+            n = sum(1 for _ in deleted) + 1
+            return httpx.Response(200, json={"key": f"sk-virtual-{n}", "token": f"token-{n}"})
+        if request.url.path == "/key/delete":
+            deleted.append(json.loads(request.content))
+            return httpx.Response(200, json={"deleted_keys": ["x"]})
+        return httpx.Response(404)
+
+    settings = container.settings.model_copy(update={"litellm_master_key": SecretStr("sk-master")})
+    secrets = InMemorySecretStore()
+    gw = LiteLLMGateway(settings, secrets, transport=httpx.MockTransport(handler))
+    u = await api.create_user("lostsecret")
+    async with container.database.session() as db:
+        user = await db.get(User, uuid.UUID(u["id"]))
+        first = await gw.credential_for(db, user)
+        old = (await db.scalars(select(ApiIdentity).where(ApiIdentity.user_id == user.id))).one()
+        secrets.data.clear()  # e.g. the key was created by another server sharing this database
+        second = await gw.credential_for(db, user)
+        assert second.token == "sk-virtual-2" and second.token != first.token
+        assert old.status == "REVOKED" and old.secret_ref is None
+        assert deleted == [{"key_aliases": [old.key_alias]}]
+        active = (await db.scalars(select(ApiIdentity).where(
+            ApiIdentity.user_id == user.id, ApiIdentity.status == "ACTIVE"))).all()
+        assert len(active) == 1 and active[0].id == second.identity_id
+
+
 async def test_gateway_unavailable_has_no_fallback(container, api):
     def down(request):
         raise httpx.ConnectError("refused")
