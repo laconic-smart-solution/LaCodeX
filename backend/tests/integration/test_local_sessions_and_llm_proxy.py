@@ -165,6 +165,16 @@ async def test_local_session_device_token_and_streaming_proxy(proxy_env, caplog)
     assert r.status_code == 201, r.text
     device_id = r.json()["id"]
 
+    # Re-registering the same fingerprint updates metadata and returns 201 without MissingGreenlet
+    r_reuse = await client.post(
+        "/devices",
+        headers=headers,
+        json={"name": "Alice Laptop", "platform": "win32", "fingerprint": "fp-alice-laptop-001", "app_version": "0.3.1"},
+    )
+    assert r_reuse.status_code == 201, r_reuse.text
+    assert r_reuse.json()["id"] == device_id
+    assert r_reuse.json()["updated_at"] is not None
+
     # Create local session ("On this computer") without requiring a server project_id
     r = await client.post(
         "/sessions",

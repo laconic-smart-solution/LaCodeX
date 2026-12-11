@@ -9,6 +9,6 @@ export const devicesApi = {
     return apiFetch<DeviceOut>('/devices', { method: 'POST', body });
   },
   revoke(deviceId: string) {
-    return apiFetch<DeviceOut>(`/devices/${deviceId}`, { method: 'DELETE' });
+    return apiFetch<void>(`/devices/${deviceId}`, { method: 'DELETE' });
   },
 };

@@ -93,6 +93,7 @@ class DeviceService:
             if existing.revoked_at is not None:
                 existing.revoked_at = None
             await self.db.flush()
+            await self.db.refresh(existing)
             await record_audit(
                 self.db,
                 "device.register",
@@ -114,6 +115,7 @@ class DeviceService:
         )
         self.db.add(device)
         await self.db.flush()
+        await self.db.refresh(device)
         await record_audit(
             self.db,
             "device.register",
@@ -153,6 +155,7 @@ class DeviceService:
             context=ctx,
         )
         await self.db.flush()
+        await self.db.refresh(device)
         return device
 
     async def revoke_all_for_user(self, user_id: uuid.UUID) -> int:

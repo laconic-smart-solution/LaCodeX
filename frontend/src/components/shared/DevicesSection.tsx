@@ -21,13 +21,13 @@ export function DevicesSection() {
   });
 
   const revokeMutation = useMutation({
-    mutationFn: (deviceId: string) => devicesApi.revoke(deviceId),
-    onSuccess: (revoked) => {
+    mutationFn: (device: { id: string; name: string }) => devicesApi.revoke(device.id),
+    onSuccess: (_res, device) => {
       setConfirmId(null);
       void queryClient.invalidateQueries({ queryKey: queryKeys.devices });
       addToast({
         title: 'Device revoked',
-        description: `${revoked.name} can no longer access the Laconic LLM proxy.`,
+        description: `${device.name} can no longer access the Laconic LLM proxy.`,
         variant: 'default',
       });
     },
@@ -102,7 +102,7 @@ export function DevicesSection() {
                           size="xs"
                           variant="destructive"
                           disabled={revokeMutation.isPending}
-                          onClick={() => revokeMutation.mutate(d.id)}
+                          onClick={() => revokeMutation.mutate({ id: d.id, name: d.name })}
                         >
                           Confirm
                         </Button>

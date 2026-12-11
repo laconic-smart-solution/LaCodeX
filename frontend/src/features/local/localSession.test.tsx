@@ -212,16 +212,7 @@ describe('Local Claude Code UI (NewLocalSessionDialog & DevicesSection)', () => 
       ),
       http.delete('/api/v1/devices/dev-1', () => {
         revoked = true;
-        return HttpResponse.json({
-          id: 'dev-1',
-          user_id: 'user-dev-1',
-          name: 'WORKSTATION-01',
-          platform: 'win32',
-          app_version: '0.2.0',
-          last_seen_at: '2026-12-11T09:00:00Z',
-          revoked_at: '2026-12-11T10:00:00Z',
-          created_at: '2026-12-10T00:00:00Z',
-        });
+        return new HttpResponse(null, { status: 204 });
       }),
     );
 
