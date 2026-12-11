@@ -50,6 +50,7 @@
     "recharts": "^3.11.3",
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1",
+    "serve": "^14.2.8",
     "shiki": "^4.6.1",
     "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7",
