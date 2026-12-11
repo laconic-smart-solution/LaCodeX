@@ -85,6 +85,11 @@ function startServer() {
     app = await launch();
     let page = await app.firstWindow();
     await page.waitForURL('app://laconic/__setup');
+    // CI screens are small; LACONIC_SMOKE_WIDTH reproduces that here.
+    const width = Number(process.env.LACONIC_SMOKE_WIDTH);
+    if (width) {
+      await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setSize(w, 700), width);
+    }
     await page.fill('#server', 'http://192.0.2.1');
     await page.click('#submit');
     await page.getByText('This address is not encrypted.').waitFor();
@@ -160,6 +165,10 @@ function startServer() {
     step('projects page renders');
 
     await open(`/projects/${project.id}`);
+    // Below 1024px the panel starts closed, as on the website.
+    const showPanel = page.getByRole('button', { name: 'Show panel' });
+    await page.getByRole('heading', { name: project.name }).waitFor();
+    if (await showPanel.isVisible()) await showPanel.click();
     await page.getByText('hello.py').first().click();
     await page.locator('.monaco-editor .view-lines').filter({ hasText: 'from the server' }).waitFor();
     if (process.env.LACONIC_SHOT) await page.screenshot({ path: process.env.LACONIC_SHOT });
