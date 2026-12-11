@@ -75,7 +75,7 @@ frontend/
       shared/                   AppShell, DataTable, ConfirmDialog, CodeBlock, StatusBadge, etc.
     features/
       dashboard/                Workspace status, storage bar, backups, recent items
-      projects/                 Projects CRUD + 3-pane IDE workspace page
+      projects/                 Projects CRUD + session window (chat with tabbed side panel)
       files/                    Lazy file tree, context menu, upload/download, search
       editor/                   Lazy local Monaco editor, diff editor, ETag conflict dialog
       chat/                     Agent transcript, Markdown (sanitized), ToolCard, Composer

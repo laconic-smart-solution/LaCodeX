@@ -27,6 +27,35 @@ export interface ServiceBannerState {
 }
 
 const THEME_STORAGE_KEY = 'laconic_ui_theme';
+const DOCK_STORAGE_KEY = 'laconic_ui_dock';
+export const DOCK_MIN_WIDTH = 320;
+export const DOCK_MAX_WIDTH = 1200;
+
+type DockState = { open: boolean; width: number };
+
+function loadDock(): DockState {
+  const wide = typeof window === 'undefined' || window.innerWidth >= 1024;
+  const fallback = { open: wide, width: 520 };
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(DOCK_STORAGE_KEY) ?? 'null') as {
+      open?: unknown;
+      width?: unknown;
+    } | null;
+    return {
+      open: typeof saved?.open === 'boolean' ? saved.open : fallback.open,
+      width: typeof saved?.width === 'number' ? saved.width : fallback.width,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveDock(dock: DockState): void {
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(DOCK_STORAGE_KEY, JSON.stringify(dock));
+  }
+}
 
 function loadInitialTheme(): ThemeMode {
   if (typeof window === 'undefined') return 'dark';
@@ -46,12 +75,15 @@ export function applyThemeToDom(mode: ThemeMode): void {
 interface UiState {
   theme: ThemeMode;
   sidebarCollapsed: boolean;
+  dock: DockState;
   toasts: ToastItem[];
   sockets: Record<string, SocketConnectionState>;
   serviceBanner: ServiceBannerState | null;
 
   setTheme: (mode: ThemeMode) => void;
   toggleSidebar: () => void;
+  setDockOpen: (open: boolean) => void;
+  setDockWidth: (width: number) => void;
   addToast: (toast: Omit<ToastItem, 'id' | 'createdAt' | 'variant'> & { variant?: ToastVariant }) => string;
   dismissToast: (id: string) => void;
   setSocketState: (key: string, state: SocketConnectionState) => void;
@@ -63,7 +95,8 @@ let toastSeq = 0;
 
 export const useUiStore = create<UiState>((set) => ({
   theme: loadInitialTheme(),
-  sidebarCollapsed: false,
+  sidebarCollapsed: typeof window !== 'undefined' && window.innerWidth < 768,
+  dock: loadDock(),
   toasts: [],
   sockets: {},
   serviceBanner: null,
@@ -78,6 +111,25 @@ export const useUiStore = create<UiState>((set) => ({
 
   toggleSidebar() {
     set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed }));
+  },
+
+  setDockOpen(open) {
+    set((s) => {
+      const dock = { ...s.dock, open };
+      saveDock(dock);
+      return { dock };
+    });
+  },
+
+  setDockWidth(width) {
+    set((s) => {
+      const dock = {
+        ...s.dock,
+        width: Math.min(DOCK_MAX_WIDTH, Math.max(DOCK_MIN_WIDTH, Math.round(width))),
+      };
+      saveDock(dock);
+      return { dock };
+    });
   },
 
   addToast(toast) {

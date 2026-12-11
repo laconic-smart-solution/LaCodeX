@@ -141,6 +141,12 @@ export function TerminalPanel({ sessionId, onCreateSession }: TerminalPanelProps
     };
   }, [sessionId, logout, setSocketState, removeSocketState]);
 
+  const clearScreen = () => {
+    xtermRef.current?.clear();
+    setRecentOutput([]);
+    setLastError(null);
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const sock = socketRef.current;
@@ -155,6 +161,12 @@ export function TerminalPanel({ sessionId, onCreateSession }: TerminalPanelProps
 
     const cmd = commandInput.trim();
     if (!cmd) return;
+    // Not programs on the server: clearing is a screen action, so do it here.
+    if (/^(clear|cls)$/i.test(cmd)) {
+      clearScreen();
+      setCommandInput('');
+      return;
+    }
     setLastError(null);
     setHistory((prev) => [cmd, ...prev.filter((c) => c !== cmd)].slice(0, 100));
     setHistoryIdx(-1);
@@ -204,7 +216,7 @@ export function TerminalPanel({ sessionId, onCreateSession }: TerminalPanelProps
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#0d1117] text-slate-100">
+    <div className="flex h-full min-h-0 flex-col bg-[#0b0c10] text-slate-100">
       {/* Header / hints */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/90 px-3 py-1.5 text-[11px]">
         <div className="flex min-w-0 items-center gap-2">
@@ -248,11 +260,7 @@ export function TerminalPanel({ sessionId, onCreateSession }: TerminalPanelProps
             size="xs"
             variant="ghost"
             className="h-6 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
-            onClick={() => {
-              xtermRef.current?.clear();
-              setRecentOutput([]);
-              setLastError(null);
-            }}
+            onClick={clearScreen}
             aria-label="Clear terminal"
           >
             <Trash2 className="h-3 w-3" />

@@ -71,7 +71,8 @@ test.describe('Laconic AI Workspace E2E', () => {
     await page.getByRole('button', { name: /reload server version/i }).click();
     await expect(page.getByText('Save conflict detected')).toHaveCount(0);
 
-    // 5. Rename the file
+    // 5. Rename the file (the tree lives in the Files panel tab)
+    await page.getByRole('tab', { name: /^Files/ }).click();
     await page.getByRole('button', { name: 'Actions for hello.py' }).click({ force: true });
     await page.getByRole('menuitem', { name: /rename/i }).click();
     const renameInput = page.getByLabel('New path');
@@ -88,6 +89,7 @@ test.describe('Laconic AI Workspace E2E', () => {
     await expect(page.getByText(/Live connected/i)).toBeVisible({ timeout: 15_000 });
 
     // 7. Terminal: run `python --version` and then a blocked/disallowed command
+    await page.getByRole('tab', { name: /^Terminal/ }).click();
     const termInput = page.getByLabel(/terminal command/i);
     await expect(termInput).toBeVisible({ timeout: 10_000 });
     await termInput.fill('python --version');

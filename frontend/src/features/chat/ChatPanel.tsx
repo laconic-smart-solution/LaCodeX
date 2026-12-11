@@ -35,7 +35,7 @@ import { Input } from '@/components/ui/input';
 import { SelectNative } from '@/components/ui/select-native';
 import { Textarea } from '@/components/ui/textarea';
 import { ApprovalDialog } from '@/features/approvals/ApprovalDialog';
-import { formatEstimatedUsd } from '@/lib/utils';
+import { cn, formatEstimatedUsd } from '@/lib/utils';
 import { AgentSocket } from '@/realtime/agentSocket';
 import { FakeAgentWebSocket, RECORDED_FIXTURES } from '@/realtime/fakeAgentSocket';
 import type { FileChangedData } from '@/realtime/types';
@@ -85,7 +85,7 @@ export function ChatPanel({
 }: ChatPanelProps) {
   const queryClient = useQueryClient();
   const { logout } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isMockMode = searchParams.get('mock') === '1';
 
   const addToast = useUiStore((s) => s.addToast);
@@ -96,6 +96,21 @@ export function ChatPanel({
   const [mockRunNonce, setMockRunNonce] = useState(0);
 
   const [newDialogOpen, setNewDialogOpen] = useState(false);
+  // The sidebar and terminal ask for a new session with ?new=1.
+  const newRequested = searchParams.get('new') === '1';
+  const closeNewDialog = () => {
+    setNewDialogOpen(false);
+    if (newRequested) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('new');
+          return next;
+        },
+        { replace: true },
+      );
+    }
+  };
   const [newTitle, setNewTitle] = useState('');
   const [newModel, setNewModel] = useState(DEFAULT_MODELS[0]!);
   const [newPermMode, setNewPermMode] = useState<'default' | 'acceptEdits' | 'plan'>('default');
@@ -121,11 +136,12 @@ export function ChatPanel({
 
   // Auto-select most recent session if none selected
   useEffect(() => {
-    if (isMockMode) return;
+    // Not while ?new=1 is pending: selecting would drop it and close the dialog.
+    if (isMockMode || newRequested) return;
     if (!selectedSessionId && sessionsQuery.data?.items.length) {
       onSelectSession(sessionsQuery.data.items[0]!.id);
     }
-  }, [isMockMode, selectedSessionId, sessionsQuery.data, onSelectSession]);
+  }, [isMockMode, newRequested, selectedSessionId, sessionsQuery.data, onSelectSession]);
 
   const activeSessionId = isMockMode ? `mock-${mockFixtureId}` : selectedSessionId;
 
@@ -208,7 +224,7 @@ export function ChatPanel({
           if (accepted && (event.type === 'session_status' || event.type === 'session_completed')) {
             if (!isMockMode) {
               void queryClient.invalidateQueries({ queryKey: queryKeys.session(activeSessionId) });
-              void queryClient.invalidateQueries({ queryKey: queryKeys.sessions({ projectId }) });
+              void queryClient.invalidateQueries({ queryKey: ['sessions'] });
             }
           }
         },
@@ -303,9 +319,10 @@ export function ChatPanel({
         permission_mode: newPermMode,
       }),
     onSuccess: (created) => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.sessions({ projectId }) });
-      onSelectSession(created.id);
+      void queryClient.invalidateQueries({ queryKey: ['sessions'] });
       setNewDialogOpen(false);
+      // Selects the new session and drops ?new=1 in one navigation.
+      onSelectSession(created.id);
       setNewTitle('');
       addToast({ title: 'Session created', description: created.title, variant: 'success' });
     },
@@ -325,7 +342,7 @@ export function ChatPanel({
     onSuccess: () => {
       if (activeSessionId) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.session(activeSessionId) });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.sessions({ projectId }) });
+        void queryClient.invalidateQueries({ queryKey: ['sessions'] });
       }
       addToast({ title: 'Permission mode updated', variant: 'success' });
     },
@@ -354,7 +371,7 @@ export function ChatPanel({
     onSuccess: () => {
       if (!isMockMode && activeSessionId) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.session(activeSessionId) });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.sessions({ projectId }) });
+        void queryClient.invalidateQueries({ queryKey: ['sessions'] });
       }
       addToast({ title: 'Session stopped', variant: 'default' });
     },
@@ -365,7 +382,7 @@ export function ChatPanel({
     onSuccess: () => {
       if (activeSessionId) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.session(activeSessionId) });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.sessions({ projectId }) });
+        void queryClient.invalidateQueries({ queryKey: ['sessions'] });
       }
       addToast({ title: 'Session resumed', variant: 'success' });
     },
@@ -489,123 +506,6 @@ export function ChatPanel({
         </div>
       )}
 
-      {/* Session bar */}
-      {!isMockMode && (
-        <div className="flex shrink-0 items-center gap-1.5 border-b border-border p-2">
-          <SelectNative
-            aria-label="Select coding session"
-            value={activeSessionId ?? ''}
-            onChange={(e) => onSelectSession(e.target.value)}
-            className="h-8 flex-1 text-xs"
-            disabled={!sessionsQuery.data?.items.length}
-          >
-            {!sessionsQuery.data?.items.length ? (
-              <option value="">No sessions yet</option>
-            ) : (
-              sessionsQuery.data.items.map((s) => {
-                const pendingCount = Object.keys(
-                  allSessionsState[s.id]?.pendingApprovals ?? {},
-                ).length;
-                const badge =
-                  pendingCount > 0 || s.status === 'WAITING_FOR_APPROVAL' ? ' [APPROVAL]' : '';
-                return (
-                  <option key={s.id} value={s.id}>
-                    {s.title || 'Untitled'} ({s.status}){badge}
-                  </option>
-                );
-              })
-            )}
-          </SelectNative>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-8 shrink-0 px-2.5"
-            onClick={() => setNewDialogOpen(true)}
-            aria-label="New session"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New
-          </Button>
-        </div>
-      )}
-
-      {/* Active session controls bar */}
-      {activeSessionId && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-muted px-2.5 py-1.5 text-xs">
-          <div className="flex items-center gap-1.5">
-            <StatusBadge status={effectiveStatus} />
-            {pendingApprovalsList.length > 0 && (
-              <Badge variant="warning" className="gap-1">
-                <ShieldAlert className="h-3 w-3" />
-                {pendingApprovalsList.length} pending
-              </Badge>
-            )}
-            {(stream?.totalEstimatedCostUsd ?? 0) > 0 && (
-              <span className="text-[11px] text-muted-foreground">
-                {formatEstimatedUsd(stream?.totalEstimatedCostUsd)} est.
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1">
-            {!isMockMode && (
-              <SelectNative
-                aria-label="Permission mode"
-                value={effectivePermMode}
-                onChange={(e) =>
-                  updatePermMutation.mutate(
-                    e.target.value as 'default' | 'acceptEdits' | 'plan',
-                  )
-                }
-                disabled={updatePermMutation.isPending}
-                className="h-7 w-32 text-[11px]"
-                title={PERMISSION_MODES.find((m) => m.value === effectivePermMode)?.help}
-              >
-                {PERMISSION_MODES.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.value}
-                  </option>
-                ))}
-              </SelectNative>
-            )}
-            {isRunning && (
-              <Button
-                size="xs"
-                variant="outline"
-                onClick={() => interruptMutation.mutate()}
-                title="Interrupt current turn"
-              >
-                <Pause className="h-3 w-3" />
-                Interrupt
-              </Button>
-            )}
-            {canResume ? (
-              <Button
-                size="xs"
-                variant="default"
-                disabled={resumeMutation.isPending}
-                onClick={() => resumeMutation.mutate()}
-              >
-                <Play className="h-3 w-3" />
-                Resume
-              </Button>
-            ) : (
-              effectiveStatus !== 'STOPPED' && (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  onClick={() => stopMutation.mutate()}
-                  title="Stop session runtime"
-                >
-                  <Square className="h-3 w-3" />
-                  Stop
-                </Button>
-              )
-            )}
-          </div>
-        </div>
-      )}
-
       {/* Transcript area */}
       <div className="relative min-h-0 flex-1">
         {!isMockMode && sessionsQuery.isPending ? (
@@ -633,9 +533,10 @@ export function ChatPanel({
             <div
               ref={scrollRef}
               onScroll={handleScroll}
-              className="h-full space-y-3 overflow-y-auto p-3"
+              className="h-full overflow-y-auto px-4 py-5"
               aria-label="Chat transcript"
             >
+              <div className="mx-auto w-full max-w-3xl space-y-3">
               {fatalSocketMsg && (
                 <div
                   role="alert"
@@ -654,6 +555,7 @@ export function ChatPanel({
                   <ChatEventItem key={item.key} item={item} onOpenFile={onOpenFile} />
                 ))
               )}
+              </div>
             </div>
 
             {!isAtBottom && (
@@ -673,56 +575,126 @@ export function ChatPanel({
 
       {/* Composer */}
       {activeSessionId && (
-        <div className="relative shrink-0 border-t border-border bg-background p-2.5">
-          {isRunning && (
-            <div aria-hidden="true" className="absolute inset-x-0 -top-px h-px bg-primary/70" />
-          )}
-          {isWaitingApproval && (
-            <div className="mb-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-              Resolve the pending tool approval before sending another message.
-            </div>
-          )}
-          {isRunning && !isWaitingApproval && (
-            <div className="mb-1.5 text-[11px] text-sky-600 dark:text-sky-400">
-              Turn in progress — additional prompts will be queued in order.
-            </div>
-          )}
-          <div className="flex items-end gap-2">
-            <Textarea
-              aria-label="Prompt message"
-              rows={2}
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              onKeyDown={handleComposerKeyDown}
-              disabled={isWaitingApproval || effectiveStatus === 'STOPPED'}
-              placeholder={
-                effectiveStatus === 'STOPPED'
-                  ? 'Session is stopped — click Resume to continue'
-                  : 'Ask Claude Code… (Enter to send, Shift+Enter for newline)'
-              }
-              className="min-h-[56px] max-h-40 resize-y text-xs"
-            />
-            <Button
-              size="icon"
-              className="h-9 w-9 shrink-0"
-              aria-label="Send message"
-              disabled={
-                !prompt.trim() ||
-                isWaitingApproval ||
-                effectiveStatus === 'STOPPED'
-              }
-              onClick={() => void handleSendPrompt()}
+        <div className="shrink-0 px-4 pb-4">
+          <div className="mx-auto w-full max-w-3xl">
+            {isWaitingApproval && (
+              <div className="mb-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                Resolve the pending tool approval before sending another message.
+              </div>
+            )}
+            {isRunning && !isWaitingApproval && (
+              <div className="mb-1.5 text-[11px] text-sky-600 dark:text-sky-400">
+                Turn in progress — additional prompts will be queued in order.
+              </div>
+            )}
+            <div
+              className={cn(
+                'rounded-2xl border bg-card p-2 transition-colors focus-within:border-ring',
+                isRunning ? 'border-primary/50' : 'border-border',
+              )}
             >
-              <Send className="h-4 w-4" />
-            </Button>
-          </div>
-          <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
-            <span>
-              Mode: <code className="font-mono">{effectivePermMode}</code>
-            </span>
-            <span>
-              {prompt.length.toLocaleString()} / {MAX_PROMPT_LENGTH.toLocaleString()}
-            </span>
+              <Textarea
+                aria-label="Prompt message"
+                rows={2}
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={handleComposerKeyDown}
+                disabled={isWaitingApproval || effectiveStatus === 'STOPPED'}
+                placeholder={
+                  effectiveStatus === 'STOPPED'
+                    ? 'Session is stopped — click Resume to continue'
+                    : 'Ask Claude Code… (Enter to send, Shift+Enter for newline)'
+                }
+                className="min-h-[52px] max-h-48 resize-none border-0 bg-transparent px-2 text-sm shadow-none focus-visible:shadow-none focus-visible:outline-none"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 pl-1">
+                <div className="flex max-w-full items-center gap-2 text-[11px] text-muted-foreground">
+                  {!isMockMode && (
+                    <SelectNative
+                      aria-label="Permission mode"
+                      value={effectivePermMode}
+                      onChange={(e) =>
+                        updatePermMutation.mutate(
+                          e.target.value as 'default' | 'acceptEdits' | 'plan',
+                        )
+                      }
+                      disabled={updatePermMutation.isPending}
+                      className="h-7 w-32 text-[11px]"
+                      title={PERMISSION_MODES.find((m) => m.value === effectivePermMode)?.help}
+                    >
+                      {PERMISSION_MODES.map((m) => (
+                        <option key={m.value} value={m.value}>
+                          {m.value}
+                        </option>
+                      ))}
+                    </SelectNative>
+                  )}
+                  <span className="truncate">{metaModel ?? initModel}</span>
+                  {prompt.length > MAX_PROMPT_LENGTH * 0.9 && (
+                    <span>
+                      {prompt.length.toLocaleString()} / {MAX_PROMPT_LENGTH.toLocaleString()}
+                    </span>
+                  )}
+                </div>
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+                  {(stream?.totalEstimatedCostUsd ?? 0) > 0 && (
+                    <span className="hidden text-[11px] text-muted-foreground sm:inline">
+                      {formatEstimatedUsd(stream?.totalEstimatedCostUsd)} est.
+                    </span>
+                  )}
+                  {pendingApprovalsList.length > 0 && (
+                    <Badge variant="warning" className="gap-1">
+                      <ShieldAlert className="h-3 w-3" />
+                      {pendingApprovalsList.length} pending
+                    </Badge>
+                  )}
+                  <StatusBadge status={effectiveStatus} />
+                  {isRunning && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() => interruptMutation.mutate()}
+                      title="Interrupt current turn"
+                    >
+                      <Pause className="h-3 w-3" />
+                      Interrupt
+                    </Button>
+                  )}
+                  {canResume ? (
+                    <Button
+                      size="xs"
+                      variant="default"
+                      disabled={resumeMutation.isPending}
+                      onClick={() => resumeMutation.mutate()}
+                    >
+                      <Play className="h-3 w-3" />
+                      Resume
+                    </Button>
+                  ) : (
+                    effectiveStatus !== 'STOPPED' && (
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => stopMutation.mutate()}
+                        title="Stop session runtime"
+                      >
+                        <Square className="h-3 w-3" />
+                        Stop
+                      </Button>
+                    )
+                  )}
+                  <Button
+                    size="icon"
+                    className="h-8 w-8 shrink-0"
+                    aria-label="Send message"
+                    disabled={!prompt.trim() || isWaitingApproval || effectiveStatus === 'STOPPED'}
+                    onClick={() => void handleSendPrompt()}
+                  >
+                    <Send className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -735,7 +707,10 @@ export function ChatPanel({
       />
 
       {/* New Session Dialog */}
-      <Dialog open={newDialogOpen} onOpenChange={setNewDialogOpen}>
+      <Dialog
+        open={newDialogOpen || newRequested}
+        onOpenChange={(open) => (open ? setNewDialogOpen(true) : closeNewDialog())}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>New coding session</DialogTitle>
@@ -796,7 +771,7 @@ export function ChatPanel({
             </div>
 
             <DialogFooter>
-              <Button variant="outline" onClick={() => setNewDialogOpen(false)}>
+              <Button variant="outline" onClick={closeNewDialog}>
                 Cancel
               </Button>
               <Button type="submit" disabled={createSessionMutation.isPending}>

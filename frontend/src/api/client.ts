@@ -239,11 +239,11 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   return JSON.parse(text) as T;
 }
 
-export async function apiDownload(
+/** Authenticated GET that returns the raw bytes and the response headers. */
+export async function apiBlob(
   path: string,
   query?: Record<string, string | number | boolean | null | undefined>,
-  fallbackFileName = 'download',
-): Promise<void> {
+): Promise<{ blob: Blob; headers: Headers }> {
   const url = buildApiUrl(path, query);
   const headers = new Headers();
   if (getAuthMode() === 'dev') {
@@ -269,8 +269,16 @@ export async function apiDownload(
     throw new ApiError({ status: response.status, code, message, requestId });
   }
 
-  const blob = await response.blob();
-  const cd = response.headers.get('Content-Disposition') ?? '';
+  return { blob: await response.blob(), headers: response.headers };
+}
+
+export async function apiDownload(
+  path: string,
+  query?: Record<string, string | number | boolean | null | undefined>,
+  fallbackFileName = 'download',
+): Promise<void> {
+  const { blob, headers: responseHeaders } = await apiBlob(path, query);
+  const cd = responseHeaders.get('Content-Disposition') ?? '';
   const match = /filename\*?=(?:UTF-8''|")?([^";\r\n"]+)/i.exec(cd);
   const filename = match?.[1] ? decodeURIComponent(match[1]) : fallbackFileName;
 

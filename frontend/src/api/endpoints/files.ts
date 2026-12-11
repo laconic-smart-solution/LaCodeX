@@ -1,4 +1,4 @@
-import { apiDownload, apiFetch } from '../client';
+import { apiBlob, apiDownload, apiFetch } from '../client';
 import type {
   FileContentResponse,
   FileCreate,
@@ -65,6 +65,16 @@ export const filesApi = {
   download(projectId: string, path: string) {
     const fallback = path.split('/').pop() || 'file';
     return apiDownload('/files/download', { project_id: projectId, path }, fallback);
+  },
+  /** File bytes as a data: URL (the page's CSP allows data: and blob: images). */
+  async dataUrl(projectId: string, path: string, mimeType: string): Promise<string> {
+    const { blob } = await apiBlob('/files/download', { project_id: projectId, path });
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('Could not read the file'));
+      reader.readAsDataURL(new Blob([blob], { type: mimeType }));
+    });
   },
   search(params: {
     projectId: string;

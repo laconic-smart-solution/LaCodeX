@@ -1,31 +1,28 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  FolderTree,
-  GitBranch,
-  MessageSquare,
-  Search,
-  Terminal as TerminalIcon,
-} from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useBlocker, useParams, useSearchParams } from 'react-router';
+import { PanelRightOpen } from 'lucide-react';
+import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useState } from 'react';
+import { type BlockerFunction, useBlocker, useParams, useSearchParams } from 'react-router';
 import { isApiError } from '@/api/client';
-import { filesApi, projectsApi } from '@/api/endpoints';
+import { filesApi, projectsApi, sessionsApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { LoadingState } from '@/components/shared/LoadingState';
 import { NotFoundPage } from '@/components/shared/NotFoundPage';
+import { SocketStatusPill } from '@/components/shared/SocketStatusPill';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChatPanel } from '@/features/chat/ChatPanel';
 import { type EditorTab, EditorTabsPane } from '@/features/editor/EditorTabsPane';
 import { EtagConflictDialog } from '@/features/editor/EtagConflictDialog';
+import { imageMimeType } from '@/features/editor/fileTypes';
 import { FileSearchPane } from '@/features/files/FileSearchPane';
 import { FileTreePane } from '@/features/files/FileTreePane';
 import { GitPanel } from '@/features/git/GitPanel';
 import { TerminalPanel } from '@/features/terminal/TerminalPanel';
+import { cn } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui';
+import { DockTabStrip } from './DockTabStrip';
+import { isToolId, type ToolId } from './tools';
 
 export function ProjectIdePage() {
   const { projectId = '' } = useParams();
@@ -34,7 +31,20 @@ export function ProjectIdePage() {
   const addToast = useUiStore((s) => s.addToast);
 
   const [tabs, setTabs] = useState<EditorTab[]>([]);
-  const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  // The right panel's active tab: a tool id or an editor tab id.
+  const [activeTabId, setActiveTabId] = useState<string | null>('files');
+  const [tools, setTools] = useState<ToolId[]>(['files', 'changes', 'terminal']);
+  // A panel loads when first shown, then stays mounted (hidden) so its folders, commit
+  // text and terminal output survive tab switches.
+  const [loaded, setLoaded] = useState<ToolId[]>(['files']);
+  const markLoaded = useCallback((id: string) => {
+    if (!isToolId(id)) return;
+    setLoaded((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  }, []);
+  const [maximized, setMaximized] = useState(false);
+  const dock = useUiStore((s) => s.dock);
+  const setDockOpen = useUiStore((s) => s.setDockOpen);
+  const setDockWidth = useUiStore((s) => s.setDockWidth);
   const [savingTabId, setSavingTabId] = useState<string | null>(null);
   const [closingDirtyTab, setClosingDirtyTab] = useState<EditorTab | null>(null);
   const [conflictState, setConflictState] = useState<{
@@ -44,10 +54,6 @@ export function ProjectIdePage() {
   } | null>(null);
   const [conflictBusy, setConflictBusy] = useState(false);
 
-  const [leftTab, setLeftTab] = useState<'files' | 'search'>('files');
-  const [rightTab, setRightTab] = useState<'chat' | 'git'>('chat');
-  const [terminalOpen, setTerminalOpen] = useState(true);
-
   const selectedSessionId = searchParams.get('session');
   const handleSelectSession = useCallback(
     (sessionId: string) => {
@@ -55,6 +61,7 @@ export function ProjectIdePage() {
         (prev) => {
           const next = new URLSearchParams(prev);
           next.set('session', sessionId);
+          next.delete('new');
           return next;
         },
         { replace: true },
@@ -83,12 +90,32 @@ export function ProjectIdePage() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [hasDirtyTabs]);
 
-  // Warn before in-app route navigation if dirty tabs exist
-  const blocker = useBlocker(hasDirtyTabs);
+  const sessionQuery = useQuery({
+    queryKey: queryKeys.session(selectedSessionId ?? ''),
+    queryFn: () => sessionsApi.get(selectedSessionId!),
+    enabled: Boolean(selectedSessionId) && searchParams.get('mock') !== '1',
+  });
+
+  // Warn before leaving the project with unsaved edits; switching sessions keeps them.
+  const blocker = useBlocker(
+    useCallback(
+      ({ currentLocation, nextLocation }: Parameters<BlockerFunction>[0]) =>
+        hasDirtyTabs && currentLocation.pathname !== nextLocation.pathname,
+      [hasDirtyTabs],
+    ),
+  );
+
+  const showTool = (tool: ToolId) => {
+    setTools((prev) => (prev.includes(tool) ? prev : [...prev, tool]));
+    setActiveTabId(tool);
+    markLoaded(tool);
+    setDockOpen(true);
+  };
 
   const openFile = useCallback(
     async (path: string, line?: number | null) => {
       const tabId = `file:${path}`;
+      setDockOpen(true);
       const existing = tabs.find((t) => t.id === tabId);
       if (existing) {
         setActiveTabId(tabId);
@@ -99,6 +126,23 @@ export function ProjectIdePage() {
       }
 
       const title = path.split('/').pop() || path;
+      if (imageMimeType(path)) {
+        setTabs((prev) => [
+          ...prev,
+          {
+            id: tabId,
+            kind: 'image',
+            path,
+            title,
+            content: '',
+            savedContent: '',
+            etag: null,
+            dirty: false,
+          },
+        ]);
+        setActiveTabId(tabId);
+        return;
+      }
       setTabs((prev) => [
         ...prev,
         {
@@ -157,7 +201,7 @@ export function ProjectIdePage() {
         );
       }
     },
-    [projectId, tabs],
+    [projectId, tabs, setDockOpen],
   );
 
   const reloadTabFromServer = useCallback(
@@ -287,11 +331,13 @@ export function ProjectIdePage() {
       const next = prev.filter((t) => t.id !== tabId);
       setActiveTabId((cur) => {
         if (cur !== tabId) return cur;
-        return next[Math.max(0, idx - 1)]?.id ?? null;
+        const fallback = next[Math.max(0, idx - 1)]?.id ?? tools[0] ?? null;
+        if (fallback) markLoaded(fallback);
+        return fallback;
       });
       return next;
     });
-  }, []);
+  }, [tools, markLoaded]);
 
   const handleCloseTab = useCallback(
     (tabId: string) => {
@@ -313,6 +359,12 @@ export function ProjectIdePage() {
       const tabId = `file:${changedPath}`;
       const openTab = tabs.find((t) => t.id === tabId);
       if (!openTab) return;
+      if (openTab.kind === 'image') {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.fileContent(projectId, changedPath),
+        });
+        return;
+      }
       if (!openTab.dirty) {
         void reloadTabFromServer(tabId);
       } else {
@@ -341,102 +393,183 @@ export function ProjectIdePage() {
   const project = projectQuery.data;
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? null;
 
+  const selectPanel = (id: string) => {
+    markLoaded(id);
+    setActiveTabId(id);
+  };
+
+  const closePanel = (id: string) => {
+    if (tabs.some((t) => t.id === id)) {
+      handleCloseTab(id);
+      return;
+    }
+    const remaining = tools.filter((t) => t !== id);
+    setTools(remaining);
+    setLoaded((prev) => prev.filter((t) => t !== id));
+    if (activeTabId === id) selectPanel(remaining[0] ?? tabs[0]?.id ?? '');
+  };
+
+  // Drag the divider (or use the arrow keys on it) to resize the right panel.
+  const startResize = (e: ReactPointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = dock.width;
+    const onMove = (move: PointerEvent) => setDockWidth(startWidth + startX - move.clientX);
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      document.body.style.userSelect = '';
+    };
+    document.body.style.userSelect = 'none';
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      {/* Project IDE Subheader */}
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <Button asChild variant="ghost" size="xs">
-            <Link to="/projects">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Projects
-            </Link>
-          </Button>
-          <span className="text-muted-foreground">/</span>
-          <h1 className="truncate font-display text-sm font-semibold">{project.name}</h1>
-          <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
-            ({project.slug})
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <Button
-            size="xs"
-            variant={terminalOpen ? 'secondary' : 'outline'}
-            onClick={() => setTerminalOpen((o) => !o)}
-          >
-            <TerminalIcon className="h-3.5 w-3.5" />
-            Terminal
-          </Button>
-        </div>
-      </div>
-
-      {/* Main 3-Pane IDE + Bottom Terminal */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)_380px] lg:grid-cols-[260px_minmax(0,1fr)_420px] overflow-hidden">
-          {/* Left Pane: Files | Search */}
-          <div className="flex min-h-0 flex-col border-b border-border md:border-b-0 md:border-r bg-sidebar overflow-hidden">
-            <Tabs
-              value={leftTab}
-              onValueChange={(v) => setLeftTab(v as 'files' | 'search')}
-              className="flex h-full min-h-0 flex-col"
-            >
-              <TabsList className="mx-2 mt-2 grid grid-cols-2">
-                <TabsTrigger value="files" className="gap-1">
-                  <FolderTree className="h-3.5 w-3.5" />
-                  Files
-                </TabsTrigger>
-                <TabsTrigger value="search" className="gap-1">
-                  <Search className="h-3.5 w-3.5" />
-                  Search
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="files" className="min-h-0 flex-1 overflow-hidden pt-1">
-                <FileTreePane
-                  projectId={project.id}
-                  activePath={activeTab?.kind === 'file' ? activeTab.path : null}
-                  onOpenFile={(p) => void openFile(p)}
-                  onFileRenamed={(fromPath, toPath) => {
-                    setTabs((prev) =>
-                      prev.map((t) =>
-                        t.path === fromPath
-                          ? {
-                              ...t,
-                              id: t.kind === 'file' ? `file:${toPath}` : t.id,
-                              path: toPath,
-                              title: toPath.split('/').pop() || toPath,
-                            }
-                          : t,
-                      ),
-                    );
-                    if (activeTabId === `file:${fromPath}`) {
-                      setActiveTabId(`file:${toPath}`);
-                    }
-                  }}
-                  onFileDeleted={(deletedPath) => {
-                    const targetId = `file:${deletedPath}`;
-                    closeTabImmediately(targetId);
-                  }}
-                />
-              </TabsContent>
-              <TabsContent value="search" className="min-h-0 flex-1 overflow-hidden pt-1">
-                <FileSearchPane
-                  projectId={project.id}
-                  onSelectResult={(p, line) => void openFile(p, line)}
-                />
-              </TabsContent>
-            </Tabs>
+    <div className="relative flex h-full min-h-0 overflow-hidden">
+      {/* Conversation: the centre of the window */}
+      <section
+        aria-label="Conversation"
+        className={cn(
+          'flex min-w-0 flex-1 flex-col lg:min-w-[360px]',
+          dock.open && maximized && 'lg:hidden',
+        )}
+      >
+        <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
+          <div className="flex min-w-0 items-center gap-2 text-sm">
+            <h1 className="shrink-0 truncate font-display font-semibold">{project.name}</h1>
+            {sessionQuery.data && (
+              <>
+                <span className="text-muted-foreground" aria-hidden="true">
+                  /
+                </span>
+                <span className="truncate text-muted-foreground">
+                  {sessionQuery.data.title || 'Untitled'}
+                </span>
+              </>
+            )}
           </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <SocketStatusPill />
+            {!dock.open && (
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Show panel"
+                onClick={() => setDockOpen(true)}
+              >
+                <PanelRightOpen className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+        </header>
+        <div className="min-h-0 flex-1">
+          <ChatPanel
+            projectId={project.id}
+            selectedSessionId={selectedSessionId}
+            onSelectSession={handleSelectSession}
+            onOpenFile={(p) => void openFile(p)}
+            onFileChanged={handleAgentFileChanged}
+          />
+        </div>
+      </section>
 
-          {/* Centre Pane: Monaco Editor & Diff Tabs */}
-          <div className="min-h-0 min-w-0 overflow-hidden bg-background">
+      {/* Right panel: files, changes, terminal and open files as tabs. Hidden, not
+          unmounted, so the terminal keeps its connection and output. */}
+      <button
+        type="button"
+        aria-label="Resize panel"
+        onPointerDown={startResize}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft') setDockWidth(dock.width + 40);
+          if (e.key === 'ArrowRight') setDockWidth(dock.width - 40);
+        }}
+        className={cn(
+          'w-1 shrink-0 cursor-col-resize border-l border-border bg-transparent transition-colors hover:bg-primary/50 max-lg:hidden',
+          (maximized || !dock.open) && 'hidden',
+        )}
+      />
+      <section
+        aria-label="Workspace panel"
+        style={{ width: maximized ? '100%' : dock.width }}
+        className={cn(
+          'flex min-h-0 min-w-0 flex-col bg-background max-lg:absolute max-lg:inset-0 max-lg:z-20 max-lg:!w-full',
+          !dock.open && 'hidden',
+        )}
+      >
+        <DockTabStrip
+          tools={tools}
+          editorTabs={tabs}
+          activeId={activeTabId}
+          maximized={maximized}
+          onSelect={selectPanel}
+          onClose={closePanel}
+          onAddTool={showTool}
+          onToggleMaximized={() => setMaximized((m) => !m)}
+          onHide={() => setDockOpen(false)}
+        />
+        <div className="min-h-0 flex-1 overflow-hidden">
+          {loaded.includes('files') && (
+            <div className={cn('h-full', activeTabId !== 'files' && 'hidden')}>
+              <FileTreePane
+                projectId={project.id}
+                activePath={null}
+                onOpenFile={(p) => void openFile(p)}
+                onFileRenamed={(fromPath, toPath) => {
+                  setTabs((prev) =>
+                    prev.map((t) =>
+                      t.path === fromPath
+                        ? {
+                            ...t,
+                            id: t.kind === 'diff' ? t.id : `file:${toPath}`,
+                            path: toPath,
+                            title: toPath.split('/').pop() || toPath,
+                          }
+                        : t,
+                    ),
+                  );
+                }}
+                onFileDeleted={(deletedPath) => closeTabImmediately(`file:${deletedPath}`)}
+              />
+            </div>
+          )}
+          {activeTabId === 'search' && tools.includes('search') && (
+            <FileSearchPane
+              projectId={project.id}
+              onSelectResult={(p, line) => void openFile(p, line)}
+            />
+          )}
+          {loaded.includes('changes') && (
+            <div className={cn('h-full', activeTabId !== 'changes' && 'hidden')}>
+              <GitPanel
+                project={project}
+                onOpenFile={(p) => void openFile(p)}
+                onRefreshTree={() =>
+                  void queryClient.invalidateQueries({ queryKey: ['files', 'tree', project.id] })
+                }
+              />
+            </div>
+          )}
+          {loaded.includes('terminal') && (
+            <div className={cn('h-full', activeTabId !== 'terminal' && 'hidden')}>
+              <TerminalPanel
+                sessionId={selectedSessionId}
+                onCreateSession={() =>
+                  setSearchParams((prev) => {
+                    const next = new URLSearchParams(prev);
+                    next.set('new', '1');
+                    return next;
+                  })
+                }
+              />
+            </div>
+          )}
+          {activeTab && (
             <EditorTabsPane
               projectId={project.id}
               tabs={tabs}
               activeTabId={activeTabId}
               savingTabId={savingTabId}
-              onSelectTab={setActiveTabId}
-              onCloseTab={handleCloseTab}
               onChangeContent={(id, content) =>
                 setTabs((prev) =>
                   prev.map((t) =>
@@ -448,57 +581,14 @@ export function ProjectIdePage() {
               onReloadFromServer={(id) => void reloadTabFromServer(id)}
               onCompareWithServer={(id) => void compareTabWithServer(id)}
             />
-          </div>
-
-          {/* Right Pane: Chat | Git */}
-          <div className="flex min-h-0 flex-col border-t border-border md:border-l md:border-t-0 bg-sidebar overflow-hidden">
-            <Tabs
-              value={rightTab}
-              onValueChange={(v) => setRightTab(v as 'chat' | 'git')}
-              className="flex h-full min-h-0 flex-col"
-            >
-              <TabsList className="mx-2 mt-2 grid grid-cols-2">
-                <TabsTrigger value="chat" className="gap-1">
-                  <MessageSquare className="h-3.5 w-3.5" />
-                  Chat
-                </TabsTrigger>
-                <TabsTrigger value="git" className="gap-1">
-                  <GitBranch className="h-3.5 w-3.5" />
-                  Git
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="chat" className="min-h-0 flex-1 overflow-hidden pt-1">
-                <ChatPanel
-                  projectId={project.id}
-                  selectedSessionId={selectedSessionId}
-                  onSelectSession={handleSelectSession}
-                  onOpenFile={(p) => void openFile(p)}
-                  onFileChanged={handleAgentFileChanged}
-                />
-              </TabsContent>
-              <TabsContent value="git" className="min-h-0 flex-1 overflow-hidden pt-1">
-                <GitPanel
-                  project={project}
-                  onOpenFile={(p) => void openFile(p)}
-                  onRefreshTree={() =>
-                    void queryClient.invalidateQueries({ queryKey: ['files', 'tree', project.id] })
-                  }
-                />
-              </TabsContent>
-            </Tabs>
-          </div>
+          )}
+          {tools.length === 0 && tabs.length === 0 && (
+            <p className="p-6 text-center text-xs text-muted-foreground">
+              Use + to open files, changes or a terminal.
+            </p>
+          )}
         </div>
-
-        {/* Bottom Panel: Toggleable Terminal */}
-        {terminalOpen && (
-          <div className="h-56 shrink-0 border-t border-border">
-            <TerminalPanel
-              sessionId={selectedSessionId}
-              onCreateSession={() => setRightTab('chat')}
-            />
-          </div>
-        )}
-      </div>
+      </section>
 
       {/* ETag Conflict Dialog */}
       <EtagConflictDialog

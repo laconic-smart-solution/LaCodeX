@@ -1,17 +1,17 @@
 import {
   AlertTriangle,
   Download,
-  FileCode,
+  Eye,
   FileDiff,
+  Pencil,
   RefreshCw,
   Save,
-  X,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { filesApi } from '@/api/endpoints';
 import { LoadingState } from '@/components/shared/LoadingState';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { ImagePreview } from './ImagePreview';
 
 const MonacoCodeEditor = lazy(() =>
   import('./MonacoPane').then((m) => ({ default: m.MonacoCodeEditor })),
@@ -22,7 +22,7 @@ const MonacoDiffView = lazy(() =>
 
 export interface EditorTab {
   id: string;
-  kind: 'file' | 'diff';
+  kind: 'file' | 'diff' | 'image';
   path: string;
   title: string;
   content: string;
@@ -46,8 +46,6 @@ export interface EditorTabsPaneProps {
   tabs: EditorTab[];
   activeTabId: string | null;
   savingTabId: string | null;
-  onSelectTab: (id: string) => void;
-  onCloseTab: (id: string) => void;
   onChangeContent: (id: string, content: string) => void;
   onSaveTab: (id: string) => void;
   onReloadFromServer: (id: string) => void;
@@ -59,14 +57,15 @@ export function EditorTabsPane({
   tabs,
   activeTabId,
   savingTabId,
-  onSelectTab,
-  onCloseTab,
   onChangeContent,
   onSaveTab,
   onReloadFromServer,
   onCompareWithServer,
 }: EditorTabsPaneProps) {
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? null;
+  const [previewing, setPreviewing] = useState<Record<string, boolean>>({});
+  const canPreview = activeTab?.kind === 'file' && /\.(html?|svg)$/i.test(activeTab.path);
+  const showPreview = Boolean(activeTab && canPreview && previewing[activeTab.id]);
 
   // Global Ctrl+S fallback when focus isn't inside Monaco
   useEffect(() => {
@@ -82,78 +81,10 @@ export function EditorTabsPane({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeTab, onSaveTab]);
 
-  if (tabs.length === 0) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center p-6 text-center text-muted-foreground">
-        <FileCode className="mb-3 h-10 w-10 opacity-40" />
-        <p className="text-sm font-medium text-foreground">No file open</p>
-        <p className="mt-1 max-w-xs text-xs">
-          Select a file from the explorer on the left, create a new file, or open a search result.
-        </p>
-      </div>
-    );
-  }
+  if (!activeTab) return null;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Tab strip */}
-      <div
-        role="tablist"
-        aria-label="Open files"
-        className="flex h-9 shrink-0 items-center overflow-x-auto border-b border-border bg-muted/40"
-      >
-        {tabs.map((tab) => {
-          const isActive = tab.id === activeTabId;
-          return (
-            <div
-              key={tab.id}
-              role="tab"
-              aria-selected={isActive}
-              tabIndex={isActive ? 0 : -1}
-              onClick={() => onSelectTab(tab.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onSelectTab(tab.id);
-                }
-              }}
-              title={tab.path}
-              className={cn(
-                'group flex h-full shrink-0 cursor-pointer items-center gap-1.5 border-r border-border px-3 text-xs transition-colors',
-                isActive
-                  ? 'bg-background font-medium text-foreground'
-                  : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
-              )}
-            >
-              {tab.kind === 'diff' ? (
-                <FileDiff className="h-3.5 w-3.5 text-primary" />
-              ) : (
-                <FileCode className="h-3.5 w-3.5 opacity-70" />
-              )}
-              <span className="max-w-[160px] truncate">{tab.title}</span>
-              {tab.dirty && (
-                <span
-                  aria-label="Unsaved changes"
-                  className="h-2 w-2 rounded-full bg-amber-500"
-                  title="Unsaved changes"
-                />
-              )}
-              <button
-                type="button"
-                aria-label={`Close ${tab.title}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onCloseTab(tab.id);
-                }}
-                className="ml-1 rounded p-0.5 opacity-60 hover:bg-accent hover:opacity-100 cursor-pointer"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </div>
-          );
-        })}
-      </div>
-
       {/* Active tab toolbar */}
       {activeTab && (
         <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 text-xs">
@@ -165,6 +96,19 @@ export function EditorTabsPane({
           </div>
           {activeTab.kind === 'file' && !activeTab.binary && !activeTab.tooLarge && (
             <div className="flex items-center gap-1.5">
+              {canPreview && (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  aria-pressed={showPreview}
+                  onClick={() =>
+                    setPreviewing((prev) => ({ ...prev, [activeTab.id]: !prev[activeTab.id] }))
+                  }
+                >
+                  {showPreview ? <Pencil className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                  {showPreview ? 'Code' : 'Preview'}
+                </Button>
+              )}
               <Button
                 size="xs"
                 variant="ghost"
@@ -245,6 +189,16 @@ export function EditorTabsPane({
               Retry
             </Button>
           </div>
+        ) : activeTab.kind === 'image' ? (
+          <ImagePreview projectId={projectId} path={activeTab.path} />
+        ) : showPreview ? (
+          // sandbox="" = no scripts, no same-origin access: project HTML is untrusted.
+          <iframe
+            title={`Preview of ${activeTab.title}`}
+            sandbox=""
+            srcDoc={activeTab.content}
+            className="h-full w-full border-0 bg-white"
+          />
         ) : activeTab.kind === 'diff' ? (
           <Suspense fallback={<LoadingState label="Loading diff editor…" />}>
             <MonacoDiffView
