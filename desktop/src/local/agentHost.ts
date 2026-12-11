@@ -73,6 +73,36 @@ function readUntrustedClaudeMd(projectFolder: string): string | null {
   }
 }
 
+function resolveClaudeExecutable(): string | undefined {
+  const exeName = process.platform === 'win32' ? 'claude.exe' : 'claude';
+  const pkgName = `@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}`;
+  const candidates: string[] = [];
+  try {
+    const pkgDir = path.dirname(require.resolve(`${pkgName}/package.json`));
+    candidates.push(path.join(pkgDir, exeName));
+  } catch {
+    // Fallback to sibling node_modules lookup below
+  }
+  candidates.push(
+    path.resolve(
+      __dirname,
+      '..',
+      '..',
+      'node_modules',
+      '@anthropic-ai',
+      `claude-agent-sdk-${process.platform}-${process.arch}`,
+      exeName,
+    ),
+  );
+  for (const raw of candidates) {
+    // Electron cannot spawn native binaries from inside app.asar; prefer app.asar.unpacked.
+    const unpacked = raw.replace(/app\.asar([\\/])/i, 'app.asar.unpacked$1');
+    if (fs.existsSync(unpacked)) return unpacked;
+    if (fs.existsSync(raw)) return raw;
+  }
+  return undefined;
+}
+
 function buildScrubbedEnv(cfg: LocalStartConfig): Record<string, string> {
   // Keep essential OS/toolchain vars; strip any personal Anthropic/Claude/LiteLLM credentials.
   const out: Record<string, string> = {};
@@ -166,6 +196,8 @@ async function handlePrompt(content: string, commandId: string): Promise<void> {
     'Respect all path, approval, and safety boundaries.' +
     (claudeMd ?? '');
 
+  const claudeExecutable = resolveClaudeExecutable();
+
   const sdkOptions: Record<string, unknown> = {
     cwd: config.projectFolder,
     model: config.model,
@@ -175,6 +207,7 @@ async function handlePrompt(content: string, commandId: string): Promise<void> {
     forwardSubagentText: true,
     env: buildScrubbedEnv(config),
     abortController,
+    ...(claudeExecutable ? { pathToClaudeCodeExecutable: claudeExecutable } : {}),
     systemPrompt: {
       type: 'preset',
       preset: 'claude_code',

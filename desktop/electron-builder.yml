@@ -10,6 +10,7 @@ files:
   - package.json
 asarUnpack:
   - node_modules/@anthropic-ai/claude-agent-sdk/**
+  - node_modules/@anthropic-ai/claude-agent-sdk-*/**
 extraResources:
   - from: ../frontend/dist
     to: web
