@@ -32,6 +32,9 @@ nsis:
   allowToChangeInstallationDirectory: true
 mac:
   category: public.app-category.developer-tools
+  # Per-arch Claude Code native binaries are already split by directory (darwin-arm64 / darwin-x64),
+  # so @electron/universal must keep them as-is instead of running lipo on identical files.
+  x64ArchFiles: "Contents/Resources/app.asar.unpacked/node_modules/@anthropic-ai/claude-agent-sdk-darwin-*/**"
   # One download for both Apple silicon and Intel Macs.
   target:
     - { target: dmg, arch: [universal] }

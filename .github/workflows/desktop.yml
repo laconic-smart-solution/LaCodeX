@@ -39,6 +39,10 @@ jobs:
         working-directory: frontend
       - run: npm ci
         working-directory: desktop
+      - name: Include Intel macOS Claude Code binary for universal build
+        if: runner.os == 'macOS'
+        run: npm install --no-save --force @anthropic-ai/claude-agent-sdk-darwin-x64@0.3.341
+        working-directory: desktop
       - run: npm test
         working-directory: desktop
       - name: Smoke test
