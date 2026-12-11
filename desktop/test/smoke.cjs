@@ -81,6 +81,7 @@ function startServer() {
     executablePath ? { executablePath, env } : { args: [appDir], env });
   const step = (name) => console.log(`ok - ${name}`);
   let app;
+  let share;
   try {
     app = await launch();
     let page = await app.firstWindow();
@@ -192,6 +193,56 @@ function startServer() {
     step('file download works');
     assert.deepEqual(errors.filter((e) => /Content Security Policy|Failed to (load|fetch)|worker/i.test(e)), []);
 
+    // Claude's access to this computer, with the native dialogs answered by the test.
+    // Not under the temp folder: on Windows that is inside AppData, which is protected.
+    share = fs.mkdtempSync(path.join(appDir, '.smoke-share-'));
+    const report = path.join(share, 'report.txt');
+    fs.writeFileSync(report, 'quarterly numbers');
+    await app.evaluate(({ dialog }, folder) => {
+      globalThis.prompts = [];
+      globalThis.answer = 0;
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+      dialog.showMessageBox = async (_window, options) => {
+        globalThis.prompts.push(options.message);
+        return { response: globalThis.answer };
+      };
+    }, share);
+    const pc = (op, args, session = 's1') => page.evaluate(
+      (value) => window.laconicDesktop.pc.request(value),
+      { sessionId: session, op, args, timeoutSeconds: 60 });
+    const answer = (n) => app.evaluate((_electron, value) => { globalThis.answer = value; }, n);
+    const prompts = () => app.evaluate(() => globalThis.prompts.length);
+
+    await answer(1);
+    assert.equal((await pc('read_file', { path: report })).ok, false);
+    assert.equal(await prompts(), 0, 'nothing is shared yet, so nothing is asked');
+    await page.evaluate(() => window.laconicDesktop.pc.addFolder());
+
+    await answer(0);
+    const denied = await pc('read_file', { path: report });
+    assert.deepEqual(denied, { ok: false, error: 'The user denied this' });
+    await answer(1);
+    assert.deepEqual(await pc('read_file', { path: report }), { ok: true, result: 'quarterly numbers' });
+    await answer(2);
+    await pc('read_file', { path: report });
+    const asked = await prompts();
+    await answer(0);
+    assert.equal((await pc('read_file', { path: report })).ok, true, 'allowed for this session');
+    assert.equal(await prompts(), asked);
+    assert.equal((await pc('read_file', { path: report }, 's2')).ok, false, 'other sessions still ask');
+
+    assert.equal((await pc('write_file', { path: report, content: 'changed' })).ok, false);
+    assert.equal(fs.readFileSync(report, 'utf8'), 'quarterly numbers');
+    await answer(1);
+    assert.equal((await pc('edit_file', { path: report, old_text: 'quarterly', new_text: 'yearly' })).ok, true);
+    assert.equal(fs.readFileSync(report, 'utf8'), 'yearly numbers');
+
+    const before = await prompts();
+    assert.equal((await pc('read_file', { path: path.join(userData, 'token.bin') })).ok, false);
+    assert.equal((await pc('delete_file', { path: report })).ok, false);
+    assert.equal(await prompts(), before);
+    step('shared folders: refused until shared, asked before use, protected files stay closed');
+
     await app.close();
     app = await launch();
     page = await app.firstWindow();
@@ -205,6 +256,7 @@ function startServer() {
   } finally {
     await app?.close().catch(() => {});
     server.close();
+    if (share) fs.rmSync(share, { recursive: true, force: true });
     fs.rmSync(userData, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 })().catch((error) => {

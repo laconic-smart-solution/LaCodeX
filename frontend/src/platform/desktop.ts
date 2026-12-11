@@ -4,7 +4,29 @@ export interface DesktopLink {
   id: string;
 }
 
+export interface PcRequestFrame {
+  request_id: string;
+  op: string;
+  args: Record<string, unknown>;
+  timeout_seconds: number;
+}
+
+/** Folders on this computer that Claude may ask to use; the app asks before each use. */
+export interface DesktopPc {
+  request: (value: {
+    sessionId: string;
+    op: string;
+    args: Record<string, unknown>;
+    timeoutSeconds: number;
+  }) => Promise<{ ok: true; result: string } | { ok: false; error: string }>;
+  folders: () => Promise<string[]>;
+  addFolder: () => Promise<string[]>;
+  removeFolder: (folder: string) => Promise<string[]>;
+}
+
 export interface DesktopBridge {
+  /** Missing in desktop app 0.1. */
+  pc?: DesktopPc;
   platform: string;
   serverUrl: string | null;
   savedToken: { token: string; expiresAt: number } | null;

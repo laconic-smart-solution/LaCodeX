@@ -6,6 +6,7 @@ import logging
 from dataclasses import dataclass
 
 from app.claude.client import AgentClientFactory, SdkAgentClientFactory
+from app.claude.computer import ComputerBridge
 from app.claude.events import ClaudeEventService
 from app.claude.permissions import ClaudePermissionService, ToolPolicy
 from app.claude.runner import RunnerDeps
@@ -39,6 +40,7 @@ class Container:
     runtime_service: ClaudeRuntimeService
     terminal: TerminalManager
     github: GitHubAppClient
+    computer: ComputerBridge
 
     @classmethod
     def build(cls, settings: Settings, *, broker: Broker | None = None, gateway: ModelGateway | None = None,
@@ -55,16 +57,18 @@ class Container:
         events = ClaudeEventService(database, broker)
         tool_policy = ToolPolicy(get_command_policy(), allow_web=settings.claude_allow_web_tools)
         permissions = ClaudePermissionService(database, events, tool_policy, settings.claude_approval_timeout_seconds)
+        computer = ComputerBridge(broker, settings.claude_approval_timeout_seconds)
         runner_deps = RunnerDeps(settings=settings, database=database, broker=broker, events=events,
                                  permissions=permissions, runtime=runtime, gateway=gateway,
-                                 client_factory=client_factory or SdkAgentClientFactory())
+                                 client_factory=client_factory or SdkAgentClientFactory(),
+                                 computer=computer)
         runtime_service = ClaudeRuntimeService(runner_deps)
         terminal = TerminalManager(settings, database, runtime, get_command_policy(), tool_policy,
                                    lambda: runtime_service.worker_id)
         return cls(settings=settings, database=database, broker=broker, secrets=secrets,
                    auth=build_auth_provider(settings), runtime=runtime, gateway=gateway, events=events,
                    tool_policy=tool_policy, permissions=permissions, runtime_service=runtime_service,
-                   terminal=terminal, github=github or GitHubAppClient(settings))
+                   terminal=terminal, github=github or GitHubAppClient(settings), computer=computer)
 
     async def startup(self, *, sweeper: bool = True) -> None:
         self.settings.workspaces_root.mkdir(parents=True, exist_ok=True)

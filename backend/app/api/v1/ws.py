@@ -64,7 +64,11 @@ def _ctx(ws: WebSocket) -> RequestContext:
 
 @router.websocket("/agent/{session_id}")
 async def agent_stream(ws: WebSocket, session_id: uuid.UUID) -> None:
-    """Real-time agent events. Query: ``access_token``, ``after_sequence`` (replay from)."""
+    """Real-time agent events. Query: ``access_token``, ``after_sequence`` (replay from).
+
+    The desktop app adds ``bridge=1`` and then also receives ``pc.request`` frames, which it
+    answers with ``{"type":"pc_result","request_id":…,"ok":…,"text":…}`` (see claude/computer.py).
+    """
     container: Container = ws.app.state.container
     await ws.accept()
     try:
@@ -78,6 +82,9 @@ async def agent_stream(ws: WebSocket, session_id: uuid.UUID) -> None:
         after = 0
 
     send_lock = asyncio.Lock()
+    desktop = ws.query_params.get("bridge") == "1"
+    connection = uuid.uuid4().hex
+    unanswered: set[str] = set()
 
     async def send(frame: dict[str, Any]) -> None:
         async with send_lock:
@@ -107,6 +114,14 @@ async def agent_stream(ws: WebSocket, session_id: uuid.UUID) -> None:
                     last_seq = seq
                 await send(event)
 
+    async def pump_computer_requests() -> None:
+        async with container.broker.subscribe(container.computer.channel(session_id)) as requests:
+            await container.computer.attach(session_id, connection)
+            async for request in requests:
+                if await container.computer.claim(session_id, connection, request["request_id"]):
+                    unanswered.add(request["request_id"])
+                    await send({"type": "pc.request", "data": request})
+
     async def handle_client() -> None:
         while True:
             raw = await ws.receive_text()
@@ -119,7 +134,17 @@ async def agent_stream(ws: WebSocket, session_id: uuid.UUID) -> None:
                 continue
             kind = msg.get("type")
             if kind == "ping":
+                if desktop:
+                    await container.computer.attach(session_id, connection)
                 await send({"type": "ws.pong", "data": {}})
+                continue
+            # Answers to the agent's own requests: not user actions, so not rate limited.
+            if kind == "pc_result" and desktop:
+                request_id = str(msg.get("request_id", ""))
+                if request_id in unanswered:
+                    unanswered.discard(request_id)
+                    await container.computer.deliver(session_id, connection, request_id,
+                                                     ok=msg.get("ok") is True, text=str(msg.get("text", "")))
                 continue
             if await container.broker.incr_window(f"ratelimit:user:{user.id}", 60) > container.settings.rate_limit_per_minute:
                 await send({"type": "ws.error", "data": {"code": "RATE_LIMITED", "message": "Too many requests"}})
@@ -163,6 +188,8 @@ async def agent_stream(ws: WebSocket, session_id: uuid.UUID) -> None:
     except WebSocketDisconnect:
         return  # client went away right after connecting (e.g. React dev mode remounts)
     tasks = [asyncio.create_task(pump_events()), asyncio.create_task(handle_client())]
+    if desktop:
+        tasks.append(asyncio.create_task(pump_computer_requests()))
     try:
         done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         for t in done:
@@ -171,6 +198,9 @@ async def agent_stream(ws: WebSocket, session_id: uuid.UUID) -> None:
     finally:
         for t in tasks:
             t.cancel()
+        if desktop:
+            with contextlib.suppress(Exception):
+                await container.computer.detach(session_id, connection, unanswered)
         with contextlib.suppress(Exception):
             await ws.close()
 

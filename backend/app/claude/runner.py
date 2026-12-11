@@ -24,6 +24,7 @@ from typing import Any
 from sqlalchemy import select, update
 
 from app.claude.client import AgentClientFactory, AgentRunOptions
+from app.claude.computer import ComputerBridge, build_mcp_servers
 from app.claude.events import ClaudeEventService, EventType, update_session_status
 from app.claude.permissions import ApprovalCoordinator, ClaudePermissionService
 from app.claude.translate import MessageTranslator
@@ -62,6 +63,15 @@ class RunnerDeps:
     runtime: RuntimeProvider
     gateway: ModelGateway
     client_factory: AgentClientFactory
+    computer: ComputerBridge
+
+
+def _computer_tools(bridge: ComputerBridge, session_id: uuid.UUID) -> dict[str, Any]:
+    try:
+        return build_mcp_servers(bridge, session_id)
+    except Exception:  # an SDK mismatch must not stop sessions that never use the PC
+        log.exception("desktop tools unavailable", extra={"session_id": str(session_id)})
+        return {}
 
 
 def build_system_prompt_append(project: Project, project_dir: Path) -> str:
@@ -182,6 +192,8 @@ class AgentRunner:
             can_use_tool=deps.permissions.build_can_use_tool(session.id, user.id, project_dir, lambda: self.mode,
                                                              self.coordinator),
             allow_web_tools=deps.settings.claude_allow_web_tools,
+            mcp_servers=_computer_tools(deps.computer, session.id),
+            mcp_tool_timeout_seconds=deps.computer.timeout + 60,
         )
         translator = MessageTranslator(project_dir)
         translator.sdk_session_id = session.sdk_session_id

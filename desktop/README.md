@@ -1,6 +1,7 @@
 # Laconic AI Workspace Desktop
 
-Phase 1 of [the desktop plan](../docs/desktop-app-plan.md): the website running as a desktop app.
+The website running as a desktop app (phase 1 of [the desktop plan](../docs/desktop-app-plan.md)),
+plus access to folders on this computer.
 
 ## What it does
 
@@ -10,7 +11,21 @@ Phase 1 of [the desktop plan](../docs/desktop-app-plan.md): the website running 
 - Tray icon, system notification when Claude waits for approval, and links:
   `laconic://session/<id>` and `laconic://projects/<id>` (installed app only).
 
-Local folders, a local terminal, browser tabs and computer control are **not built yet** (phases 3 to 6).
+## Folders on this computer
+
+Claude still runs on the server. In a session, **PC folders → Add folder or drive…** shares a folder;
+Claude can then ask to list, read, search, create or edit files in it.
+
+- The app asks in a native dialog before each use. Reading can be allowed for one folder for the rest
+  of the session; every change is asked.
+- Windows, program, AppData and credential folders (`.ssh`, `.aws`, …) cannot be reached. Files such
+  as `.env` or `*.pem` are asked every time and skipped by search.
+- No deleting and no running programs. Text files only: 200 KB to read, 500 KB to write.
+- Works only while the session is open in the app.
+- **What Claude reads goes through the server to the model, and is saved in the session history.**
+
+Running Claude Code on this computer, a local terminal, browser tabs and computer control are
+**not built yet**.
 
 ## How it connects
 

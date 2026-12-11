@@ -36,6 +36,7 @@ import { SelectNative } from '@/components/ui/select-native';
 import { Textarea } from '@/components/ui/textarea';
 import { ApprovalDialog } from '@/features/approvals/ApprovalDialog';
 import { notifyInBackground } from '@/platform/desktop';
+import { FolderAccess } from '@/platform/FolderAccess';
 import { cn, formatEstimatedUsd } from '@/lib/utils';
 import { AgentSocket } from '@/realtime/agentSocket';
 import { FakeAgentWebSocket, RECORDED_FIXTURES } from '@/realtime/fakeAgentSocket';
@@ -617,6 +618,7 @@ export function ChatPanel({
               />
               <div className="flex flex-wrap items-center justify-between gap-2 pl-1">
                 <div className="flex max-w-full items-center gap-2 text-[11px] text-muted-foreground">
+                  <FolderAccess />
                   {!isMockMode && (
                     <SelectNative
                       aria-label="Permission mode"

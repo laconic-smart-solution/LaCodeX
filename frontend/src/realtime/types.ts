@@ -1,3 +1,4 @@
+import type { PcRequestFrame } from '@/platform/desktop';
 import type { ApprovalStatus, SessionStatus } from '@/api/types';
 
 // ---- Agent Event Envelopes (server -> client) ----
@@ -156,7 +157,9 @@ export type AgentControlFrame =
       data: { for: string; command_id?: string; approval_id?: string; status?: string };
     }
   | { type: 'ws.error'; data: { code: string; message: string; details?: unknown; for?: string } }
-  | { type: 'ws.pong'; data: Record<string, never> };
+  | { type: 'ws.pong'; data: Record<string, never> }
+  // Desktop app only: a request for something on this computer.
+  | { type: 'pc.request'; data: PcRequestFrame };
 
 export type AgentServerFrame = AgentControlFrame | SessionEventEnvelope;
 
@@ -172,7 +175,8 @@ export type AgentClientFrame =
     }
   | { type: 'interrupt' }
   | { type: 'stop' }
-  | { type: 'ping' };
+  | { type: 'ping' }
+  | { type: 'pc_result'; request_id: string; ok: boolean; text: string };
 
 // ---- Terminal WebSocket Frames ----
 

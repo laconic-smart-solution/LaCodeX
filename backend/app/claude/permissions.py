@@ -26,6 +26,8 @@ from typing import Any, Literal
 
 from sqlalchemy import update
 
+from app.claude.computer import TOOL_PREFIX as PC_TOOL_PREFIX
+from app.claude.computer import WRITE_TOOLS as PC_WRITE_TOOLS
 from app.claude.events import ClaudeEventService, EventType, update_session_status
 from app.database.session import Database
 from app.models import ApprovalRequest
@@ -90,6 +92,11 @@ class ToolPolicy:
         return None
 
     def evaluate(self, tool_name: str, tool_input: dict[str, Any], project_dir: Path, mode: str) -> ToolDecision:
+        if tool_name.startswith(PC_TOOL_PREFIX):
+            # Paths here are on the developer's computer; their desktop app checks and asks.
+            if mode == "plan" and tool_name in PC_WRITE_TOOLS:
+                return ToolDecision("deny", "medium", "Edits are not allowed in plan mode")
+            return ToolDecision("allow", "low", "Approved on the developer's computer")
         if problem := self._paths_ok(tool_input, project_dir):
             return ToolDecision("deny", "high", problem)
         if tool_name in WEB_TOOLS:

@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from app.runtime.provider import AgentLaunchSpec
@@ -40,6 +40,8 @@ class AgentRunOptions:
     pre_tool_use_hook: Callable[..., Awaitable[dict]]
     can_use_tool: Callable[..., Awaitable[Any]]
     allow_web_tools: bool
+    mcp_servers: dict[str, Any] = field(default_factory=dict)
+    mcp_tool_timeout_seconds: int | None = None
 
 
 class AgentClientFactory(ABC):
@@ -57,6 +59,9 @@ class SdkAgentClientFactory(AgentClientFactory):
             "ANTHROPIC_DEFAULT_HAIKU_MODEL": options.small_fast_model,
             "ANTHROPIC_SMALL_FAST_MODEL": options.small_fast_model,
         })
+        if options.mcp_tool_timeout_seconds:
+            # A tool may be waiting for the developer to answer on their own computer.
+            env["MCP_TOOL_TIMEOUT"] = str(options.mcp_tool_timeout_seconds * 1000)
         disallowed = [] if options.allow_web_tools else ["WebFetch", "WebSearch"]
         sdk_options = ClaudeAgentOptions(
             cwd=str(options.launch.cwd),
@@ -70,6 +75,7 @@ class SdkAgentClientFactory(AgentClientFactory):
             # Load no user/project/local settings files: a repository's
             # .claude/settings.json could otherwise grant itself permissions.
             setting_sources=[],
+            mcp_servers=options.mcp_servers,
             disallowed_tools=disallowed,
             can_use_tool=options.can_use_tool,
             hooks={"PreToolUse": [HookMatcher(matcher=None, hooks=[options.pre_tool_use_hook], timeout=30,

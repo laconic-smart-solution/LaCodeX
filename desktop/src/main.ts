@@ -13,6 +13,7 @@ import {
   type MenuItemConstructorOptions,
 } from 'electron';
 import path from 'node:path';
+import { addGrant, handlePcRequest, listGrants, removeGrant } from './pc/access';
 import { handleScheme, registerScheme } from './protocol';
 import { clearToken, getServerUrl, loadToken, saveToken, setServerUrl } from './store';
 import {
@@ -156,6 +157,19 @@ function registerIpc(): void {
   ipcMain.on('desktop:focus', (event) => {
     if (fromApp(event)) showWindow();
   });
+
+  // Claude's access to this computer: see pc/access.ts.
+  const asker = (event: IpcMainInvokeEvent) => (fromApp(event) ? BrowserWindow.fromWebContents(event.sender) : null);
+  ipcMain.handle('desktop:pc-request', (event, value: unknown) => {
+    const target = asker(event);
+    return target ? handlePcRequest(target, value) : { ok: false, error: 'Not allowed' };
+  });
+  ipcMain.handle('desktop:pc-grants', (event) => (asker(event) ? listGrants() : []));
+  ipcMain.handle('desktop:pc-add', (event) => {
+    const target = asker(event);
+    return target ? addGrant(target) : [];
+  });
+  ipcMain.handle('desktop:pc-remove', (event, folder: unknown) => (asker(event) ? removeGrant(folder) : []));
 
   ipcMain.handle('desktop:set-server', async (event, value: unknown, allowPlain: unknown) => {
     if (!fromSetup(event) || typeof value !== 'string') return { ok: false, error: 'Not allowed' };

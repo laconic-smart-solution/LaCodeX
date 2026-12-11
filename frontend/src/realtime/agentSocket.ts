@@ -1,7 +1,7 @@
 import { getAccessToken, getAuthMode } from '@/auth/tokenStorage';
 import type { SocketConnectionState } from '@/stores/ui';
 import type { AgentClientFrame, AgentServerFrame, SessionEventEnvelope } from './types';
-import { getDesktop } from '@/platform/desktop';
+import { getDesktop, type PcRequestFrame } from '@/platform/desktop';
 
 export interface WebSocketLike {
   readyState: number;
@@ -129,7 +129,11 @@ export class AgentSocket {
   private openSocket(): void {
     this.setState(this.reconnectAttempts > 0 ? 'reconnecting' : 'connecting');
     const afterSequence = this.callbacks.getLastSequence();
-    const url = buildWsUrl(`/agent/${this.sessionId}`, { after_sequence: afterSequence });
+    const url = buildWsUrl(`/agent/${this.sessionId}`, {
+      after_sequence: afterSequence,
+      // Tells the server this window can reach files on the computer.
+      bridge: getDesktop()?.pc ? 1 : undefined,
+    });
 
     let socket: WebSocketLike;
     try {
@@ -211,9 +215,35 @@ export class AgentSocket {
     if (frame.type === 'ws.pong') {
       return;
     }
+    if (frame.type === 'pc.request' && 'data' in frame) {
+      void this.answerPcRequest(frame.data as PcRequestFrame);
+      return;
+    }
     if ('event_id' in frame) {
       this.callbacks.onEvent?.(frame);
     }
+  }
+
+  private async answerPcRequest(request: PcRequestFrame): Promise<void> {
+    const pc = getDesktop()?.pc;
+    if (!pc) return;
+    const socket = this.ws;
+    const reply = await pc
+      .request({
+        sessionId: this.sessionId,
+        op: request.op,
+        args: request.args,
+        timeoutSeconds: request.timeout_seconds,
+      })
+      .catch(() => ({ ok: false as const, error: 'The desktop app could not do that' }));
+    // The server only accepts the answer on the connection it asked.
+    if (this.ws !== socket) return;
+    this.send({
+      type: 'pc_result',
+      request_id: request.request_id,
+      ok: reply.ok,
+      text: reply.ok ? reply.result : reply.error,
+    });
   }
 
   private startPing(): void {

@@ -29,6 +29,7 @@ Thumbs.db
 desktop/node_modules/
 desktop/dist/
 desktop/release/
+desktop/.smoke-share-*/
 
 # frontend
 frontend/node_modules/

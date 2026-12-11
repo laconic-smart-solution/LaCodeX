@@ -22,6 +22,14 @@ contextBridge.exposeInMainWorld('laconicDesktop', {
     return () => ipcRenderer.removeListener('desktop:open-link', listener);
   },
   focusWindow: () => ipcRenderer.send('desktop:focus'),
+  /** Claude's access to folders on this computer; the app asks the user before each use. */
+  pc: {
+    request: (value: { sessionId: string; op: string; args: unknown; timeoutSeconds: number }) =>
+      ipcRenderer.invoke('desktop:pc-request', value),
+    folders: () => ipcRenderer.invoke('desktop:pc-grants'),
+    addFolder: () => ipcRenderer.invoke('desktop:pc-add'),
+    removeFolder: (folder: string) => ipcRenderer.invoke('desktop:pc-remove', folder),
+  },
   setServer: (value: string, allowPlainText: boolean) =>
     ipcRenderer.invoke('desktop:set-server', value, allowPlainText),
 });
