@@ -39,7 +39,16 @@ export function blockedFolders(home: string, env: NodeJS.ProcessEnv, extra: stri
     list.push('/etc', '/usr', '/bin', '/sbin', '/boot', '/proc', '/sys', '/dev', '/root', '/var/lib', '/private/etc', '/System', '/Library');
     list.push(path.join(home, 'Library'), path.join(home, '.config'), path.join(home, '.local', 'share', 'keyrings'));
   }
-  return list.map((entry) => path.resolve(entry));
+  // Requests are compared by their real location, so each protected folder is listed by its
+  // real location too (on macOS, /var and /etc are links into /private).
+  return list.flatMap((entry) => {
+    const resolved = path.resolve(entry);
+    try {
+      return [resolved, realLocation(resolved)];
+    } catch {
+      return [resolved];
+    }
+  });
 }
 
 /** The real location of a path, following links and junctions; the last parts may not exist yet. */

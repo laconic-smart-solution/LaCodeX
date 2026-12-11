@@ -64,6 +64,14 @@ test('Windows tricks are refused', { skip: process.platform !== 'win32' }, () =>
   assert.equal(paths.isShared(resolve(path.join(shared.toUpperCase(), 'NOTES.TXT')), rules.grants), true);
 });
 
+test('a protected folder reached through a link is still protected', () => {
+  const link = path.join(root, 'app-data');
+  fs.symlinkSync(secret, link, 'junction');
+  const blocked = paths.blockedFolders(root, {}, [link]);
+  assert.throws(() => paths.resolvePath(path.join(secret, 'diary.txt'), blocked), paths.AccessError);
+  assert.throws(() => paths.resolvePath(path.join(link, 'diary.txt'), blocked), paths.AccessError);
+});
+
 test('protected folders cannot be shared', () => {
   assert.throws(() => paths.checkGrant(blockedDir, rules.blocked), paths.AccessError);
   assert.equal(paths.checkGrant(shared, rules.blocked), shared);
@@ -72,7 +80,8 @@ test('protected folders cannot be shared', () => {
 test('search skips links, blocked folders and files that may hold secrets', async () => {
   const found = await ops.search(shared, 'find-me', rules.blocked);
   assert.match(found, /notes\.txt:2: find-me here/);
-  assert.doesNotMatch(found, /private|system|secret-value|\.ssh/);
+  // File names, not folder words: the macOS temp folder itself lives under /private.
+  assert.doesNotMatch(found, /diary|sys\.txt|secret-value|\.ssh/);
   assert.equal(paths.isSensitive(path.join(shared, '.env')), true);
 });
 
