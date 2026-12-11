@@ -71,7 +71,7 @@ export function checkLocalRuntime(): {
   const issues: string[] = [];
   let sdkFound = false;
   try {
-    require.resolve('@anthropic-ai/claude-agent-sdk/package.json');
+    require.resolve('@anthropic-ai/claude-agent-sdk');
     sdkFound = true;
   } catch {
     issues.push('Pinned @anthropic-ai/claude-agent-sdk package is missing from the desktop bundle.');
