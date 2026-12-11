@@ -3,8 +3,16 @@ name: Desktop app
 # Builds unsigned installers for Windows, macOS and Linux. Signing comes with release (phase 7).
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['desktop/**', 'frontend/**', '.github/workflows/desktop.yml']
   pull_request:
     paths: ['desktop/**', 'frontend/**', '.github/workflows/desktop.yml']
+
+# A newer push replaces a build that is still running for the same branch.
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
