@@ -41,7 +41,13 @@ const env = { ...process.env }
 for (const name of ['ANTHROPIC_API_KEY', 'ANTHROPIC_API_BASE', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN']) {
   delete env[name]
 }
-for (const name of ['LITELLM_MASTER_KEY', 'LITELLM_DATABASE_URL', 'ANTHROPIC_API_BASE', 'SECRETS_ENCRYPTION_KEY']) {
+for (const name of [
+  'LITELLM_MASTER_KEY',
+  'LITELLM_DATABASE_URL',
+  'ANTHROPIC_API_BASE',
+  'PROXY_KEY_LACODEX',
+  'SECRETS_ENCRYPTION_KEY',
+]) {
   if (values[name]) env[name] = values[name]
 }
 Object.assign(env, {

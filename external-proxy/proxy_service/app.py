@@ -164,32 +164,72 @@ def create_app(
         client: httpx.AsyncClient = request.app.state.http_client
 
         app_name = app_name_raw.strip().lower()
+        clean_path = "/" + forward_path.lstrip("/")
         app_cfg = cur_settings.apps.get(app_name)
         if app_cfg is None:
+            call_logger.warning(
+                "REJECTED | APP=%s | %s %s | status=404 | reason=Unknown app",
+                app_name,
+                request.method,
+                redact_secrets(clean_path),
+            )
             raise HTTPException(
                 status_code=404,
                 detail=f"Unknown app '{app_name}'. Register it in apps.json first.",
             )
 
-        _verify_app_auth(request, app_cfg)
+        try:
+            _verify_app_auth(request, app_cfg)
+        except HTTPException as exc:
+            call_logger.warning(
+                "REJECTED | APP=%s | %s %s | status=%s | reason=%s",
+                app_cfg.name,
+                request.method,
+                redact_secrets(clean_path),
+                exc.status_code,
+                exc.detail,
+            )
+            raise
 
         if not rate_limiter.check(app_cfg.name, app_cfg.rate_limit_per_minute):
+            call_logger.warning(
+                "REJECTED | APP=%s | %s %s | status=429 | reason=Rate limit exceeded",
+                app_cfg.name,
+                request.method,
+                redact_secrets(clean_path),
+            )
             raise HTTPException(
                 status_code=429,
                 detail=f"Rate limit exceeded for app '{app_cfg.name}' ({app_cfg.rate_limit_per_minute}/min)",
             )
 
-        upstream = _resolve_upstream(app_cfg, upstream_name_raw, cur_settings.upstreams)
+        try:
+            upstream = _resolve_upstream(app_cfg, upstream_name_raw, cur_settings.upstreams)
+        except HTTPException as exc:
+            call_logger.warning(
+                "REJECTED | APP=%s | %s %s | status=%s | reason=%s",
+                app_cfg.name,
+                request.method,
+                redact_secrets(clean_path),
+                exc.status_code,
+                exc.detail,
+            )
+            raise
 
         # Enforce max body size
         body = await request.body()
         if len(body) > cur_settings.max_body_bytes:
+            call_logger.warning(
+                "REJECTED | APP=%s | %s %s | status=413 | reason=Body too large",
+                app_cfg.name,
+                request.method,
+                redact_secrets(clean_path),
+            )
             raise HTTPException(
                 status_code=413,
                 detail=f"Request body exceeds limit of {cur_settings.max_body_bytes} bytes",
             )
 
-        clean_path = "/" + forward_path.lstrip("/")
         query_str = request.url.query
         target_url = f"{upstream.base_url}{clean_path}"
         if query_str:

@@ -11,7 +11,7 @@ param([switch]$MigrateOnly, [switch]$Foreground, [int]$Port = 4000, [string]$Con
 
 $envValues = Read-DotEnv
 # Only the variables LiteLLM needs. There is no shared provider key: users add their own in Profile.
-Set-ProcessEnv $envValues @('LITELLM_MASTER_KEY', 'LITELLM_DATABASE_URL', 'ANTHROPIC_API_BASE', 'SECRETS_ENCRYPTION_KEY')
+Set-ProcessEnv $envValues @('LITELLM_MASTER_KEY', 'LITELLM_DATABASE_URL', 'ANTHROPIC_API_BASE', 'PROXY_KEY_LACODEX', 'SECRETS_ENCRYPTION_KEY')
 # Where the backend keeps those encrypted keys (relative paths start in backend\).
 $backendDir = Join-Path (Split-Path $PSScriptRoot -Parent) 'backend'
 $secretsDir = if ($envValues['SECRETS_DIR']) { $envValues['SECRETS_DIR'] } else { '..\var\secrets' }

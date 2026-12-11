@@ -64,7 +64,7 @@ echo   Press Ctrl+C to stop.
 echo =====================================================================
 echo.
 
-"%VENV_PY%" -m uvicorn proxy_service.app:get_app --factory --host %PROXY_HOST% --port %PROXY_PORT% --no-access-log
+"%VENV_PY%" -m uvicorn proxy_service.app:get_app --factory --host %PROXY_HOST% --port %PROXY_PORT% --no-access-log --no-use-colors
 set "EXIT_CODE=%ERRORLEVEL%"
 
 if not "%EXIT_CODE%"=="0" (

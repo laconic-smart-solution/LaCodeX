@@ -39,6 +39,12 @@ class UserAnthropicKey(CustomLogger):
     async def async_pre_call_hook(self, user_api_key_dict, cache, data, call_type):
         # Overwrite whatever the client sent: the key comes from the account, never the request.
         data["api_key"] = _user_key(getattr(user_api_key_dict, "user_id", None))
+        # When routing Anthropic calls through external-proxy, attach the shared app key if configured.
+        proxy_key = os.environ.get("PROXY_KEY_LACODEX", "").strip()
+        if proxy_key:
+            extra_headers = dict(data.get("extra_headers") or {})
+            extra_headers["X-Proxy-Key"] = proxy_key
+            data["extra_headers"] = extra_headers
         return data
 
 
