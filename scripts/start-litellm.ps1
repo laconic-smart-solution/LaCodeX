@@ -10,12 +10,20 @@ param([switch]$MigrateOnly, [switch]$Foreground, [int]$Port = 4000, [string]$Con
 . (Join-Path $PSScriptRoot 'common.ps1')
 
 $envValues = Read-DotEnv
-# Only the variables LiteLLM needs. The provider key exists ONLY in this process.
-Set-ProcessEnv $envValues @('LITELLM_MASTER_KEY', 'LITELLM_DATABASE_URL', 'ANTHROPIC_API_KEY', 'ANTHROPIC_API_BASE')
+# Only the variables LiteLLM needs. There is no shared provider key: users add their own in Profile.
+Set-ProcessEnv $envValues @('LITELLM_MASTER_KEY', 'LITELLM_DATABASE_URL', 'ANTHROPIC_API_BASE', 'SECRETS_ENCRYPTION_KEY')
+# Where the backend keeps those encrypted keys (relative paths start in backend\).
+$backendDir = Join-Path (Split-Path $PSScriptRoot -Parent) 'backend'
+$secretsDir = if ($envValues['SECRETS_DIR']) { $envValues['SECRETS_DIR'] } else { '..\var\secrets' }
+if (-not [IO.Path]::IsPathRooted($secretsDir)) { $secretsDir = Join-Path $backendDir $secretsDir }
+$env:SECRETS_DIR = [IO.Path]::GetFullPath($secretsDir)
+Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
 if (-not $env:LITELLM_MASTER_KEY) { throw 'LITELLM_MASTER_KEY is not set in .env' }
 if (-not $env:LITELLM_DATABASE_URL) { throw 'LITELLM_DATABASE_URL is not set in .env' }
 $env:DATABASE_URL = $env:LITELLM_DATABASE_URL
 $env:LITELLM_LOG = 'INFO'
+# Otherwise LiteLLM loads the repository's .env by itself, shared Anthropic key included.
+$env:LITELLM_MODE = 'PRODUCTION'
 $env:PYTHONIOENCODING = 'utf-8'
 $env:PYTHONUTF8 = '1'
 # Migrations are applied explicitly with -MigrateOnly; at startup only a (bounded) diff check runs.
@@ -31,9 +39,6 @@ if (-not $Config) { $Config = Join-Path $LiteLLMDir 'config.yaml' }
 if ($MigrateOnly) {
     & $litellm --config $Config --skip_server_startup
     exit $LASTEXITCODE
-}
-if (-not $env:ANTHROPIC_API_KEY -and -not $env:ANTHROPIC_API_BASE) {
-    Write-Warning 'ANTHROPIC_API_KEY is empty: the gateway will start but model calls will fail.'
 }
 try {
     $alive = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/health/liveliness" -TimeoutSec 3

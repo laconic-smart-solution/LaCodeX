@@ -13,6 +13,7 @@ import os
 import socket
 import subprocess
 import sys
+import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -26,6 +27,7 @@ from app.core.redis import InMemoryBroker
 from app.database.session import Database
 from app.litellm.gateway import StaticGateway
 from app.main import create_app
+from app.models import User
 from app.security.secrets import InMemorySecretStore
 from tests.fakes import FakeAgentClientFactory
 
@@ -125,6 +127,12 @@ class Api:
             uid = str(user.id)
         token, _ = self.container.auth.issue(uid)  # type: ignore[attr-defined]
         return {"id": uid, "username": username, "token": token, "headers": {"Authorization": f"Bearer {token}"}}
+
+    async def set_password(self, user: dict, password: str) -> None:
+        from app.security.passwords import hash_password
+
+        async with self.container.database.session() as db:
+            (await db.get(User, uuid.UUID(user["id"]))).password_hash = hash_password(password)
 
     async def project(self, user: dict, name: str = "Demo") -> dict:
         r = await self.client.post("/projects", json={"name": name}, headers=user["headers"])

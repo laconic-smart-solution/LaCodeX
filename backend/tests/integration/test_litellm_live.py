@@ -15,6 +15,7 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.litellm.gateway import LiteLLMGateway
+from app.litellm.user_keys import save_user_key
 from app.models import ApiIdentity, User
 from app.security.secrets import InMemorySecretStore
 
@@ -40,6 +41,7 @@ async def test_virtual_key_issued_and_enforced(live_gateway, container, api):
     u = await api.create_user(f"live{uuid.uuid4().hex[:6]}")
     async with container.database.session() as db:
         user = await db.get(User, uuid.UUID(u["id"]))
+        save_user_key(gw.secrets, user.id, "sk-ant-test-0123456789")
         cred = await gw.credential_for(db, user)
         assert cred.token.startswith("sk-")
         identity = (await db.scalars(select(ApiIdentity).where(ApiIdentity.user_id == user.id))).one()

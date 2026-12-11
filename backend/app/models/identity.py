@@ -62,6 +62,8 @@ class User(UUIDPk, Timestamps, Base):
     auth_provider: Mapped[str] = mapped_column(String(50), default="dev", server_default="dev")
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     monthly_budget_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 4))
+    # scrypt hash; NULL means the account cannot sign in with a password.
+    password_hash: Mapped[str | None] = mapped_column(String(255))
     profile: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
 
     department: Mapped[Department | None] = relationship(lazy="joined")

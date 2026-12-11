@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -19,6 +20,7 @@ from pathlib import Path
 import httpx
 import pytest
 import uvicorn
+from cryptography.fernet import Fernet
 from pydantic import SecretStr
 from sqlalchemy import text
 
@@ -27,8 +29,9 @@ from app.core.config import REPO_ROOT
 from app.core.container import Container
 from app.core.redis import RedisBroker
 from app.litellm.gateway import LiteLLMGateway
+from app.litellm.user_keys import save_user_key
 from app.main import create_app
-from app.security.secrets import InMemorySecretStore
+from app.security.secrets import EncryptedFileSecretStore
 from tests.conftest import TABLES, Api, free_port, wait_for
 from tests.e2e import fake_anthropic
 
@@ -66,13 +69,17 @@ async def litellm_gateway(fake_upstream, tmp_path_factory):
     cfg = tmp_path_factory.mktemp("litellm") / "config.yaml"
     models = "\n".join(
         f"  - model_name: {m}\n    litellm_params:\n      model: anthropic/{m}\n"
-        f"      api_key: fake-upstream-key\n      api_base: {fake_upstream}"
+        f"      api_base: {fake_upstream}"
         for m in ("claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"))
+    shutil.copy(REPO_ROOT / "litellm" / "laconic_byok.py", cfg.parent)
+    fernet_key = Fernet.generate_key().decode()
     cfg.write_text(f"model_list:\n{models}\nlitellm_settings:\n  turn_off_message_logging: true\n"
+                   "  callbacks: laconic_byok.handler\n"
                    "general_settings:\n  master_key: os.environ/LITELLM_MASTER_KEY\n"
                    "  database_url: os.environ/LITELLM_DATABASE_URL\n", encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("ANTHROPIC_", "CLAUDE"))}
-    env.update(LITELLM_MASTER_KEY=env_values["LITELLM_MASTER_KEY"], PYTHONIOENCODING="utf-8", PYTHONUTF8="1",
+    env.update(LITELLM_MODE="PRODUCTION", SECRETS_DIR=str(cfg.parent / "secrets"), SECRETS_ENCRYPTION_KEY=fernet_key,
+               LITELLM_MASTER_KEY=env_values["LITELLM_MASTER_KEY"], PYTHONIOENCODING="utf-8", PYTHONUTF8="1",
                DISABLE_SCHEMA_UPDATE="true", LITELLM_PRISMA_COMMAND_TIMEOUT="15",
                LITELLM_DATABASE_URL=env_values["LITELLM_DATABASE_URL"], DATABASE_URL=env_values["LITELLM_DATABASE_URL"])
     log = open(cfg.parent / "litellm.log", "wb")
@@ -92,7 +99,8 @@ async def litellm_gateway(fake_upstream, tmp_path_factory):
                 log.close()
                 pytest.fail("LiteLLM failed to start:\n" + (cfg.parent / "litellm.log").read_text(errors="replace")[-4000:])
             await asyncio.sleep(1)
-    yield {"base_url": base, "master_key": env_values["LITELLM_MASTER_KEY"]}
+    yield {"base_url": base, "master_key": env_values["LITELLM_MASTER_KEY"],
+           "secrets_dir": cfg.parent / "secrets", "fernet_key": fernet_key}
     if os.name == "nt":
         subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
     else:
@@ -109,7 +117,7 @@ async def e2e(base_settings, migrated, litellm_gateway, tmp_path):
         "redis_key_prefix": f"laconic-e2e-{uuid.uuid4().hex[:6]}",
         "workspaces_root": tmp_path / "workspaces",
     })
-    secrets = InMemorySecretStore()
+    secrets = EncryptedFileSecretStore(litellm_gateway["secrets_dir"], litellm_gateway["fernet_key"])
     container = Container.build(settings, broker=RedisBroker(settings), secrets=secrets,
                                 gateway=LiteLLMGateway(settings, secrets), client_factory=SdkAgentClientFactory())
     async with container.database.engine.begin() as conn:
@@ -120,6 +128,14 @@ async def e2e(base_settings, migrated, litellm_gateway, tmp_path):
     transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 5555))
     async with httpx.AsyncClient(transport=transport, base_url="http://test/api/v1", timeout=60) as client:
         api = Api(container, client)
+        create_user = api.create_user
+
+        async def create_user_with_key(*args, **kwargs):
+            user = await create_user(*args, **kwargs)
+            save_user_key(secrets, uuid.UUID(user["id"]), "sk-ant-test-0123456789")
+            return user
+
+        api.create_user = create_user_with_key
         yield container, client, api
         # Revoke the virtual keys created for this test in LiteLLM.
         from app.models import User

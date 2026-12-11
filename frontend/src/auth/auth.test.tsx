@@ -45,7 +45,8 @@ describe('Auth flow and token storage', () => {
     const user = userEvent.setup();
     server.use(
       http.post('/api/v1/auth/dev-token', async ({ request }) => {
-        const body = (await request.json()) as { username: string };
+        const body = (await request.json()) as { username: string; password: string };
+        if (body.password !== 'test-password') return new HttpResponse(null, { status: 401 });
         return HttpResponse.json({
           access_token: `token-for-${body.username}`,
           token_type: 'bearer',
@@ -87,6 +88,7 @@ describe('Auth flow and token storage', () => {
     );
 
     await user.type(screen.getByLabelText(/username/i), 'alice');
+    await user.type(screen.getByLabelText(/password/i), 'test-password');
     await user.click(screen.getByRole('button', { name: /^sign in$/i }));
 
     await waitFor(() => expect(screen.getByTestId('username')).toHaveTextContent('alice'));

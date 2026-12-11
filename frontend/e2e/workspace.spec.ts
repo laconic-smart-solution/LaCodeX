@@ -1,8 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
 
+// Set the test users' password first: python -m app.cli set-password --username <name>
+const PASSWORD = process.env.E2E_PASSWORD ?? '';
+
 async function loginAs(page: Page, username: string) {
   await page.goto('/login');
   await page.getByLabel(/username/i).fill(username);
+  await page.getByLabel(/^password$/i).fill(PASSWORD);
   await page.getByRole('button', { name: /^sign in$/i }).click();
   await expect(page).not.toHaveURL(/\/login/);
 }

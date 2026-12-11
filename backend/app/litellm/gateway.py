@@ -1,6 +1,7 @@
 """ModelGateway abstraction and the LiteLLM proxy implementation.
 
-The gateway is the *only* component that holds the Anthropic provider key.
+Each developer supplies their own Anthropic key (see ``user_keys.py``). Only the
+LiteLLM process uses it; there is no shared provider key.
 Each developer gets a LiteLLM virtual key (budget + rate limits + spend
 attribution). Claude Code is pointed at the gateway with that key via
 ``ANTHROPIC_BASE_URL`` / ``ANTHROPIC_AUTH_TOKEN``. There is deliberately no
@@ -21,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import ServiceUnavailableError
+from app.litellm.user_keys import MISSING_KEY_MESSAGE, read_user_key
 from app.models import ApiIdentity, User
 from app.models.enums import IdentityKind
 from app.security.secrets import SecretStore
@@ -100,6 +102,8 @@ class LiteLLMGateway(ModelGateway):
             await self._admin("POST", "/user/update", json=payload)
 
     async def credential_for(self, db: AsyncSession, user: User) -> GatewayCredential:
+        if read_user_key(self.secrets, user.id) is None:  # fail now, not halfway into a turn
+            raise ServiceUnavailableError(MISSING_KEY_MESSAGE, code="ANTHROPIC_KEY_MISSING")
         identity = await db.scalar(
             select(ApiIdentity).where(
                 ApiIdentity.user_id == user.id,

@@ -47,7 +47,7 @@ Open `.env` and fill in:
 | `SECRETS_ENCRYPTION_KEY` | Output of `python -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"` |
 | `LITELLM_MASTER_KEY` | `sk-` followed by a long random string |
 | `LITELLM_DATABASE_URL` | Same database with `?schema=litellm`; URL-encode special characters in the password (`@` becomes `%40`) |
-| `ANTHROPIC_API_KEY` | Your Anthropic key. Only LiteLLM reads it. Without it everything starts, but agent turns fail |
+| (Claude API keys) | Not in `.env`: each user adds their own in **Profile**. Only LiteLLM uses them |
 
 ```powershell
 .\run.bat
@@ -86,7 +86,7 @@ the API); `.venv\Scripts\python -m app.cli list-users` shows who exists.
 
 * Open http://127.0.0.1:8000/api/v1/docs (Swagger UI).
 * Open http://127.0.0.1:8000/api/v1/health/ready. Every check should report `"ok": true` once LiteLLM is up.
-* In Swagger, call `POST /api/v1/auth/dev-token` with `{"username": "admin"}`, click **Authorize** and
+* In Swagger, call `POST /api/v1/auth/dev-token` with your username and password, click **Authorize** and
   paste the token. Then try `GET /api/v1/users/me`.
 
 From `cmd.exe` the commands are the same without the leading `.\`. The PowerShell scripts in

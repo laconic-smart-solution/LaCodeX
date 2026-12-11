@@ -26,15 +26,65 @@ async def test_authentication_required(client):
 
 
 async def test_dev_token_login_and_me(client, api):
-    await api.create_user("alice")
-    r = await client.post("/auth/dev-token", json={"username": "alice"})
+    alice = await api.create_user("alice")
+    login = {"username": "alice", "password": "test-pass-1"}
+    # No password set yet: nobody can sign in as this user.
+    assert (await client.post("/auth/dev-token", json=login)).status_code == 401
+    await api.set_password(alice, "test-pass-1")
+    assert (await client.post("/auth/dev-token", json={"username": "alice"})).status_code == 422
+    wrong = await client.post("/auth/dev-token", json={**login, "password": "test-pass-2"})
+    assert wrong.status_code == 401
+    r = await client.post("/auth/dev-token", json=login)
     assert r.status_code == 200
     token = r.json()["access_token"]
     me = await client.get("/users/me", headers={"Authorization": f"Bearer {token}"})
     assert me.status_code == 200
     data = me.json()
     assert data["username"] == "alice" and data["roles"] == ["DEVELOPER"] and data["permissions"] == ["coding:use"]
-    assert (await client.post("/auth/dev-token", json={"username": "nobody"})).status_code == 401
+    unknown = await client.post("/auth/dev-token", json={**login, "username": "nobody"})
+    assert unknown.status_code == 401
+    assert unknown.json()["error"]["message"] == wrong.json()["error"]["message"]
+
+
+async def test_change_and_reset_password(client, api):
+    dev = await api.create_user("dev1")
+    infra = await api.create_user("infra", roles=["INFRA_ADMIN"])
+    boss = await api.create_user("boss", roles=["SUPER_ADMIN"])
+    await api.set_password(dev, "start-1")
+
+    async def can_login(password: str) -> bool:
+        r = await client.post("/auth/dev-token", json={"username": "dev1", "password": password})
+        return r.status_code == 200
+
+    async def change(current: str, new: str) -> int:
+        body = {"current_password": current, "new_password": new}
+        return (await client.post("/users/me/password", json=body, headers=dev["headers"])).status_code
+
+    assert await change("nope-nope", "brand-new-pass") == 422
+    assert await change("start-1", "short") == 422
+    assert await change("start-1", "brand-new-pass") == 204
+    assert await can_login("brand-new-pass") and not await can_login("start-1")
+
+    path = f"/users/{dev['id']}/password"
+    assert (await client.put(path, json={"password": "reset-pass"}, headers=dev["headers"])).status_code == 403
+    assert (await client.put(path, json={"password": "reset-pass"}, headers=infra["headers"])).status_code == 403
+    assert (await client.put(path, json={"password": "reset-pass"}, headers=boss["headers"])).status_code == 204
+    assert await can_login("reset-pass")
+
+
+async def test_own_claude_api_key_is_write_only(client, api, container):
+    dev = await api.create_user("keyowner")
+    other = await api.create_user("other")
+    path, key = "/users/me/anthropic-key", "sk-ant-test-0123456789-WXYZ"
+    assert (await client.get(path, headers=dev["headers"])).json() == {"configured": False, "hint": None}
+    bad = await client.put(path, json={"api_key": "not-a-key-but-long-enough"}, headers=dev["headers"])
+    assert bad.status_code == 422 and "not-a-key" not in bad.text
+    r = await client.put(path, json={"api_key": f"  {key} "}, headers=dev["headers"])
+    assert r.status_code == 200 and r.json() == {"configured": True, "hint": "WXYZ"} and key not in r.text
+    assert container.secrets.get(f"secret://anthropic/user-{dev['id']}") == key
+    assert (await client.get(path, headers=other["headers"])).json()["configured"] is False
+    assert key not in (await client.get("/users/me", headers=dev["headers"])).text
+    assert (await client.delete(path, headers=dev["headers"])).json()["configured"] is False
 
 
 async def test_user_creation_provisions_workspace(client, api, container):

@@ -1087,6 +1087,11 @@ export interface components {
         DevTokenRequest: {
             /** Username */
             username: string;
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
         };
         /** ErrorDetail */
         ErrorDetail: {

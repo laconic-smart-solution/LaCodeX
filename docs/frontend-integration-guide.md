@@ -5,7 +5,7 @@ Schemas: `/api/v1/docs` and [openapi.json](openapi.json). Errors: [api-documenta
 
 ## 1. Login
 
-* **Development** (`AUTH_MODE=dev`): `POST /api/v1/auth/dev-token {"username"}` → `access_token`.
+* **Development** (`AUTH_MODE=dev`): `POST /api/v1/auth/dev-token {"username","password"}` → `access_token`.
   Send `Authorization: Bearer <token>` on REST calls and `?access_token=<token>` on WebSocket URLs.
 * **Production** (`AUTH_MODE=trusted_header`): the browser talks to Apache, which authenticates
   through SSO and forwards `X-Remote-User`. The UI sends no token. Use same-origin URLs.
@@ -168,6 +168,6 @@ cd backend
 .venv\Scripts\python -m app.cli create-user --username alice --email alice@example.com --role DEVELOPER
 ```
 
-Then `POST /auth/dev-token {"username":"alice"}`. Without an Anthropic key in LiteLLM, sessions
-start but turns fail with an error event. Use the backend test fake (`tests/fakes.py`) for UI work
+Then set a password (`python -m app.cli set-password --username alice`) and sign in. Until the user
+adds a Claude API key in Profile, sessions fail with an error event. Use the backend test fake (`tests/fakes.py`) for UI work
 without a model (see developer-guide.md).

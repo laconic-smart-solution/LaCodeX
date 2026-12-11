@@ -14,6 +14,7 @@ from sqlalchemy import select
 
 from app.github.service import GitHubAppClient, GitHubService
 from app.litellm.gateway import LiteLLMGateway
+from app.litellm.user_keys import save_user_key
 from app.models import ApiIdentity, Project, Repository, User, Workspace
 from app.security.secrets import InMemorySecretStore
 
@@ -154,6 +155,7 @@ async def test_litellm_virtual_key_lifecycle(container, api):
     u = await api.create_user("llmuser")
     async with container.database.session() as db:
         user = await db.get(User, uuid.UUID(u["id"]))
+        save_user_key(secrets, user.id, "sk-ant-test-0123456789")
         cred = await gw.credential_for(db, user)
         assert cred.token == "sk-virtual-raw-key-abcdef"
         again = await gw.credential_for(db, user)
@@ -190,9 +192,10 @@ async def test_litellm_key_reissued_when_secret_missing_on_this_server(container
     u = await api.create_user("lostsecret")
     async with container.database.session() as db:
         user = await db.get(User, uuid.UUID(u["id"]))
+        save_user_key(secrets, user.id, "sk-ant-test-0123456789")
         first = await gw.credential_for(db, user)
         old = (await db.scalars(select(ApiIdentity).where(ApiIdentity.user_id == user.id))).one()
-        secrets.data.clear()  # e.g. the key was created by another server sharing this database
+        secrets.data.pop(old.secret_ref)  # e.g. the key was created by another server sharing this database
         second = await gw.credential_for(db, user)
         assert second.token == "sk-virtual-2" and second.token != first.token
         assert old.status == "REVOKED" and old.secret_ref is None
@@ -207,10 +210,15 @@ async def test_gateway_unavailable_has_no_fallback(container, api):
         raise httpx.ConnectError("refused")
 
     settings = container.settings.model_copy(update={"litellm_master_key": SecretStr("k")})
-    gw = LiteLLMGateway(settings, InMemorySecretStore(), transport=httpx.MockTransport(down))
+    secrets = InMemorySecretStore()
+    gw = LiteLLMGateway(settings, secrets, transport=httpx.MockTransport(down))
     u = await api.create_user("nogw")
     async with container.database.session() as db:
         user = await db.get(User, uuid.UUID(u["id"]))
+        with pytest.raises(Exception) as missing:
+            await gw.credential_for(db, user)
+        assert getattr(missing.value, "code", "") == "ANTHROPIC_KEY_MISSING"
+        save_user_key(secrets, user.id, "sk-ant-test-0123456789")
         with pytest.raises(Exception) as info:
             await gw.credential_for(db, user)
         assert getattr(info.value, "code", "") == "GATEWAY_UNAVAILABLE"

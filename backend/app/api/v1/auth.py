@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import APIRouter
 
 from app.api.deps import ContainerDep, CtxDep, CurrentUser, DbDep, UserServiceDep
@@ -8,13 +10,14 @@ from app.core.errors import AuthenticationError, NotFoundError, RateLimitedError
 from app.schemas.common import ERROR_RESPONSES, Message
 from app.schemas.users import DevTokenRequest, TokenOut
 from app.security.auth import DevTokenAuthProvider
+from app.security.passwords import verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"], responses=ERROR_RESPONSES)
 
 
 @router.post("/dev-token", response_model=TokenOut,
-             summary="Issue a development access token (AUTH_MODE=dev only)",
-             description="Development-only login. Disabled when AUTH_MODE is not `dev` and refused in production. "
+             summary="Sign in with username and password (AUTH_MODE=dev)",
+             description="Returns a bearer token. Disabled when AUTH_MODE is not `dev` and refused in production. "
              "In production, identity comes from the company SSO via the Apache reverse proxy.")
 async def issue_dev_token(body: DevTokenRequest, container: ContainerDep, users: UserServiceDep, ctx: CtxDep,
                           db: DbDep) -> TokenOut:
@@ -23,10 +26,15 @@ async def issue_dev_token(body: DevTokenRequest, container: ContainerDep, users:
         raise NotFoundError("Not found")
     ip = ctx.ip_address or "unknown"
     if await container.broker.incr_window(f"ratelimit:devtoken:{ip}", 60) > 20:
-        raise RateLimitedError("Too many token requests")
+        raise RateLimitedError("Too many sign-in attempts. Wait a minute and try again.")
+    if await container.broker.incr_window(f"ratelimit:login:{body.username.lower()}", 60) > 10:
+        raise RateLimitedError("Too many sign-in attempts. Wait a minute and try again.")
     user = await users.get_by_username(body.username)
-    if not user or not user.is_active:
-        raise AuthenticationError("Unknown or inactive user")
+    valid = await asyncio.to_thread(verify_password, body.password.get_secret_value(),
+                                    user.password_hash if user else None)
+    # One message for every failure, so it does not reveal which usernames exist.
+    if not (valid and user and user.is_active):
+        raise AuthenticationError("Wrong username or password")
     assert isinstance(container.auth, DevTokenAuthProvider)
     token, exp = container.auth.issue(str(user.id))
     await users.mark_login(user, ctx, "dev")

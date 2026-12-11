@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useUiStore } from '@/stores/ui';
+import { ClaudeKeySection, PasswordSection } from './AccountSecurity';
 import { CopyId } from './CopyId';
 
 export function ProfileDialog({
@@ -24,7 +25,7 @@ export function ProfileDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { user, refetchUser } = useAuth();
+  const { user, refetchUser, authMode, can } = useAuth();
   const addToast = useUiStore((s) => s.addToast);
   const [displayName, setDisplayName] = useState(user?.display_name ?? '');
 
@@ -60,12 +61,16 @@ export function ProfileDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Your profile</DialogTitle>
-          <DialogDescription>Account metadata, roles, and display name.</DialogDescription>
+          <DialogDescription>
+            Your Claude API key, password and account details.
+          </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        {can('coding:use') && <ClaudeKeySection />}
+        {authMode === 'dev' && <PasswordSection />}
+        <form onSubmit={handleSubmit} className="space-y-4 border-t border-border pt-4">
           <div className="grid grid-cols-2 gap-3 rounded-md border border-border bg-muted/40 p-3 text-xs">
             <div>
               <div className="text-muted-foreground">Username</div>

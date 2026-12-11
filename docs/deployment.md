@@ -26,7 +26,7 @@ This is a system setting; change it only with your administrator's approval.
 ```powershell
 # 1. Configuration
 Copy-Item .env.example .env
-notepad .env        # DB_*, REDIS_*, AUTH_SECRET_KEY, SECRETS_ENCRYPTION_KEY, LITELLM_*, ANTHROPIC_API_KEY
+notepad .env        # DB_*, REDIS_*, AUTH_SECRET_KEY, SECRETS_ENCRYPTION_KEY, LITELLM_*
 ```
 
 ```powershell
@@ -129,7 +129,7 @@ git pull
 | Symptom | Check |
 |---|---|
 | `/health/ready` shows `checks.gateway.ok = false` | LiteLLM running? `var\logs\litellm.log.err`; `LITELLM_MASTER_KEY` matches |
-| Sessions fail with `GATEWAY_ERROR` / model errors | `ANTHROPIC_API_KEY` set for LiteLLM; model names match the config |
+| Sessions fail with `ANTHROPIC_KEY_MISSING`, `GATEWAY_ERROR` or model errors | The user added their Claude key in Profile; model names match the config; LiteLLM was restarted after the update |
 | `RUNTIME_ISOLATION_REQUIRED` | `RUNTIME_REQUIRE_ISOLATION=true` with the local provider (expected) |
 | LiteLLM: "Unable to find Prisma binaries" | Rerun `scripts\setup.ps1` (runs `prisma generate`) |
 | LiteLLM: `UnicodeEncodeError` | Scripts set `PYTHONUTF8=1`; set it when running LiteLLM by hand |

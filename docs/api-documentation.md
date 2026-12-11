@@ -18,7 +18,7 @@ In `AUTH_MODE=dev`, get a token with:
 
 ```http
 POST /api/v1/auth/dev-token
-{"username": "alice"}
+{"username": "alice", "password": "<password>"}
 
 200 {"access_token": "…", "token_type": "bearer", "expires_at": 1796900000}
 ```
@@ -57,7 +57,10 @@ permission names from [security.md](security.md).
 |---|---|---|---|
 | GET | `/health/live` | — | Liveness |
 | GET | `/health/ready` | — | PostgreSQL, Redis, LiteLLM, Claude Code CLI checks (503 when a dependency is down) |
-| POST | `/auth/dev-token` | — | Dev mode only: issue a token for an active user |
+| POST | `/auth/dev-token` | — | Dev mode only: sign in with `username` and `password` |
+| POST | `/users/me/password` | signed in | Change own password |
+| PUT | `/users/{id}/password` | `users:write` | Set another user's password |
+| GET, PUT, DELETE | `/users/me/anthropic-key` | signed in | Own Claude API key (write-only) |
 | POST | `/auth/logout` | auth | Audit a logout |
 
 ### Users and departments
@@ -162,7 +165,7 @@ GitHub endpoints return `GITHUB_NOT_CONFIGURED` until `GITHUB_APP_ID` and
 
 ```bash
 TOKEN=$(curl -s -X POST localhost:8000/api/v1/auth/dev-token -H 'content-type: application/json' \
-  -d '{"username":"alice"}' | jq -r .access_token)
+  -d '{"username":"alice","password":"<password>"}' | jq -r .access_token)
 H="Authorization: Bearer $TOKEN"
 P=$(curl -s -X POST localhost:8000/api/v1/projects -H "$H" -H 'content-type: application/json' \
   -d '{"name":"Demo"}' | jq -r .id)

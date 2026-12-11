@@ -1,5 +1,5 @@
 # LiteLLM gateway for Laconic AI Workspace.
-# Holds the ONLY copy of the Anthropic provider key (ANTHROPIC_API_KEY env var of this process).
+# There is no shared Anthropic key: laconic_byok.py adds the calling user's own key to each request.
 # Claude Code reaches it through ANTHROPIC_BASE_URL with a per-user LiteLLM virtual key.
 #
 # Start: scripts\start-litellm.ps1   (reads ..\.env)
@@ -8,17 +8,15 @@ model_list:
   - model_name: claude-sonnet-5-5
     litellm_params:
       model: anthropic/claude-sonnet-5-5
-      api_key: os.environ/ANTHROPIC_API_KEY
   - model_name: claude-opus-5-5
     litellm_params:
       model: anthropic/claude-opus-5-5
-      api_key: os.environ/ANTHROPIC_API_KEY
   - model_name: claude-haiku-5-5
     litellm_params:
       model: anthropic/claude-haiku-5-5
-      api_key: os.environ/ANTHROPIC_API_KEY
 
 litellm_settings:
+  callbacks: laconic_byok.handler
   request_timeout: 600
   num_retries: 2
   # Do not persist prompt/response bodies in LiteLLM logs or spend tables.

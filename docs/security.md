@@ -7,7 +7,7 @@ Read `runtime-design.md` → "Windows limitations" before deploying.
 
 | Mode | `AUTH_MODE` | How identity is established | Use |
 |---|---|---|---|
-| Development tokens | `dev` | `POST /api/v1/auth/dev-token {username}` returns an HMAC-SHA256 signed token (`AUTH_SECRET_KEY`, expiry `DEV_TOKEN_TTL_MINUTES`). No password is involved, so **anyone who can reach the endpoint can log in as any active user**. Rate limited to 20/min per IP. | Local development only. Refused when `ENVIRONMENT=production`. |
+| Password sign-in | `dev` | `POST /api/v1/auth/dev-token {username, password}` returns an HMAC-SHA256 signed token (`AUTH_SECRET_KEY`, expiry `DEV_TOKEN_TTL_MINUTES`). Passwords are stored as scrypt hashes. Rate limited per IP and per username. Changing a password does not revoke tokens already issued. | Until SSO. Refused when `ENVIRONMENT=production`. |
 | Trusted header | `trusted_header` | Apache (later: company SSO) sets `X-Remote-User` (and optionally `X-Remote-Email`). The backend accepts the header **only** when the TCP peer is in `TRUSTED_PROXY_IPS`; uvicorn runs with `proxy_headers=False` so the peer address cannot be spoofed with `X-Forwarded-For`. | Production, behind Apache. Not end-to-end tested with a real SSO module yet (SSO is out of scope). |
 
 Browsers cannot set headers on WebSockets, so a dev token may also be passed as
@@ -48,7 +48,7 @@ files or prompts. Requests for someone else's resources return 404, not 403.
 
 | Secret | Where it lives | Who can see it |
 |---|---|---|
-| Anthropic API key | `ANTHROPIC_API_KEY` in `.env`, passed **only** to the LiteLLM process by `start-litellm.ps1` | LiteLLM |
+| Users' Claude API keys | Encrypted files under `SECRETS_DIR`, written by the backend from the Profile page; never in PostgreSQL, never returned to the browser, never given to Claude Code | LiteLLM (`laconic_byok.py`), per request |
 | LiteLLM master key | `.env` | Backend (admin calls to LiteLLM) and LiteLLM |
 | Per-user LiteLLM virtual keys | `EncryptedFileSecretStore` (Fernet, `SECRETS_DIR`); `api_identities.secret_ref` holds only a `secret://` reference | Backend; the user's own Claude Code process (environment) |
 | GitHub App private key | PEM file at `GITHUB_APP_PRIVATE_KEY_PATH` | Backend |

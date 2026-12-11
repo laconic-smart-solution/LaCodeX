@@ -22,7 +22,7 @@
                                                                │  ANTHROPIC_BASE_URL + user's virtual key
                                                                ▼
                                                    LiteLLM proxy (separate process, own venv)
-                                                               │  ANTHROPIC_API_KEY (only here)
+                                                               │  each user's own Claude key
                                                                ▼
                                                         Anthropic API
 ```

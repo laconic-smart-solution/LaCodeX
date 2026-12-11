@@ -40,7 +40,7 @@ python --version
 if not exist "%ROOT%\.env" (
     copy "%ROOT%\.env.example" "%ROOT%\.env" >nul
     echo [STOP] Created .env from .env.example.
-    echo        Edit .env - DB_*, REDIS_*, AUTH_SECRET_KEY, SECRETS_ENCRYPTION_KEY, LITELLM_*, ANTHROPIC_API_KEY
+    echo        Edit .env - DB_*, REDIS_*, AUTH_SECRET_KEY, SECRETS_ENCRYPTION_KEY, LITELLM_*
     echo        then run run.bat again.
     exit /b 1
 )

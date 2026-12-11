@@ -122,6 +122,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<{ message: string; code?: string; requestId?: string | null } | null>(
     null,
@@ -165,14 +166,14 @@ export function LoginPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const trimmed = username.trim();
-    if (!trimmed) {
-      setError({ message: 'Please enter a username.' });
+    if (!trimmed || !password) {
+      setError({ message: 'Please enter your username and password.' });
       return;
     }
     setSubmitting(true);
     setError(null);
     try {
-      const me = await login(trimmed);
+      const me = await login(trimmed, password);
       const defaultRoute = me.permissions.includes('coding:use')
         ? '/'
         : me.permissions.includes('admin:dashboard')
@@ -239,10 +240,10 @@ export function LoginPage() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle>Sign in</CardTitle>
-                <Badge variant="warning">Dev Mode</Badge>
+                {import.meta.env.DEV && <Badge variant="warning">Dev Mode</Badge>}
               </div>
               <CardDescription>
-                Enter an active developer or administrator username to obtain a development token.
+                Enter your username and password.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -258,6 +259,23 @@ export function LoginPage() {
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="e.g. alice"
                     autoComplete="username"
+                    disabled={submitting}
+                    className="h-10"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="login-password" className="text-sm font-medium text-foreground">
+                    Password
+                  </label>
+                  <Input
+                    id="login-password"
+                    name="password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="current-password"
+                    maxLength={128}
                     disabled={submitting}
                     className="h-10"
                   />
@@ -302,34 +320,36 @@ export function LoginPage() {
                 </Button>
               </form>
 
-              <div className="mt-6 border-t border-border pt-4">
-                <p className="mb-2.5 text-xs font-medium text-muted-foreground">Quick fill dev users</p>
-                <div className="grid grid-cols-3 gap-2">
-                  {DEV_PRESET_USERS.map((preset) => (
-                    <button
-                      key={preset.username}
-                      type="button"
-                      onClick={() => setUsername(preset.username)}
-                      aria-pressed={username === preset.username}
-                      className={cn(
-                        'spotlight flex flex-col items-center gap-1.5 rounded-xl border border-border bg-muted px-2 py-2.5 text-xs transition-colors duration-150 hover:border-input cursor-pointer',
-                        username === preset.username && 'border-primary bg-accent',
-                      )}
-                    >
-                      <span
+              {import.meta.env.DEV && (
+                <div className="mt-6 border-t border-border pt-4">
+                  <p className="mb-2.5 text-xs font-medium text-muted-foreground">Quick fill dev users</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {DEV_PRESET_USERS.map((preset) => (
+                      <button
+                        key={preset.username}
+                        type="button"
+                        onClick={() => setUsername(preset.username)}
+                        aria-pressed={username === preset.username}
                         className={cn(
-                          'flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-[11px] font-semibold uppercase text-foreground',
+                          'spotlight flex flex-col items-center gap-1.5 rounded-xl border border-border bg-muted px-2 py-2.5 text-xs transition-colors duration-150 hover:border-input cursor-pointer',
+                          username === preset.username && 'border-primary bg-accent',
                         )}
-                        aria-hidden="true"
                       >
-                        {preset.username.slice(0, 2)}
-                      </span>
-                      <span className="font-medium text-foreground">{preset.username}</span>
-                      <span className="text-[10px] text-muted-foreground">({preset.role})</span>
-                    </button>
-                  ))}
+                        <span
+                          className={cn(
+                            'flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-[11px] font-semibold uppercase text-foreground',
+                          )}
+                          aria-hidden="true"
+                        >
+                          {preset.username.slice(0, 2)}
+                        </span>
+                        <span className="font-medium text-foreground">{preset.username}</span>
+                        <span className="text-[10px] text-muted-foreground">({preset.role})</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </CardContent>
           </Card>
         </div>

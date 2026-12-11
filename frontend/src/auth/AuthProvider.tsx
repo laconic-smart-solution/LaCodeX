@@ -35,7 +35,7 @@ export interface AuthContextValue {
   isAuthenticated: boolean;
   trustedHeaderUnauthenticated: boolean;
   authError: ApiError | null;
-  login: (username: string) => Promise<MeOut>;
+  login: (username: string, password: string) => Promise<MeOut>;
   logout: () => Promise<void>;
   can: (permission: PermissionCode | string) => boolean;
   canAny: (permissions: Array<PermissionCode | string>) => boolean;
@@ -101,8 +101,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const login = useCallback(
-    async (username: string): Promise<MeOut> => {
-      const tokenOut = await authApi.devToken({ username: username.trim() });
+    async (username: string, password: string): Promise<MeOut> => {
+      const tokenOut = await authApi.devToken({ username: username.trim(), password });
       setAccessToken(tokenOut.access_token, tokenOut.expires_at);
       setHasToken(true);
       setTrustedHeaderUnauthenticated(false);

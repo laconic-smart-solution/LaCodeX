@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, SecretStr
 
 from app.models.enums import RoleName
 from app.schemas.common import ORMModel
@@ -70,7 +70,26 @@ class ProfileUpdate(BaseModel):
 
 
 class DevTokenRequest(BaseModel):
-    username: str
+    username: str = Field(max_length=100)
+    password: SecretStr = Field(max_length=128)
+
+
+class PasswordChange(BaseModel):
+    current_password: SecretStr = Field(max_length=128)
+    new_password: SecretStr = Field(min_length=8, max_length=128)
+
+
+class PasswordReset(BaseModel):
+    password: SecretStr = Field(min_length=7, max_length=128)
+
+
+class AnthropicKeyIn(BaseModel):
+    api_key: SecretStr = Field(max_length=300)
+
+
+class AnthropicKeyOut(BaseModel):
+    configured: bool
+    hint: str | None = Field(default=None, description="Last four characters; the key itself is never returned")
 
 
 class TokenOut(BaseModel):

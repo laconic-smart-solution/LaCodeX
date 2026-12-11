@@ -59,6 +59,8 @@ export function AdminUsersPage() {
   const [editEmail, setEditEmail] = useState('');
   const [editDeptCode, setEditDeptCode] = useState('');
   const [editActive, setEditActive] = useState(true);
+  const [newPassword, setNewPassword] = useState('');
+  const [editPassword, setEditPassword] = useState('');
   const [editBudget, setEditBudget] = useState('');
   const [editRoles, setEditRoles] = useState<RoleName[]>([]);
 
@@ -87,8 +89,8 @@ export function AdminUsersPage() {
   });
 
   const createUserMutation = useMutation({
-    mutationFn: () =>
-      usersApi.create({
+    mutationFn: async () => {
+      const created = await usersApi.create({
         employee_id: newEmpId.trim(),
         username: newUsername.trim(),
         email: newEmail.trim(),
@@ -96,11 +98,15 @@ export function AdminUsersPage() {
         department_code: newDeptCode || null,
         roles: newRoles,
         monthly_budget_usd: newBudget.trim() ? newBudget.trim() : null,
-      }),
+      });
+      if (newPassword) await usersApi.setPassword(created.id, newPassword);
+      return created;
+    },
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
       setCreateUserOpen(false);
       setNewEmpId('');
+      setNewPassword('');
       setNewUsername('');
       setNewEmail('');
       setNewDisplayName('');
@@ -126,8 +132,9 @@ export function AdminUsersPage() {
   });
 
   const updateUserMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (!editingUser) throw new Error('No user');
+      if (editPassword) await usersApi.setPassword(editingUser.id, editPassword);
       return usersApi.update(editingUser.id, {
         display_name: editDisplayName.trim() || null,
         email: editEmail.trim() || null,
@@ -178,6 +185,7 @@ export function AdminUsersPage() {
 
   const openEditUser = (u: UserOut) => {
     setEditingUser(u);
+    setEditPassword('');
     setEditDisplayName(u.display_name);
     setEditEmail(u.email);
     setEditDeptCode(u.department?.code ?? '');
@@ -499,6 +507,22 @@ export function AdminUsersPage() {
               </div>
 
               <div className="space-y-1.5">
+                <label htmlFor="new-user-password" className="text-xs font-medium">
+                  Password
+                </label>
+                <Input
+                  id="new-user-password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={7}
+                  maxLength={128}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="They cannot sign in without one"
+                />
+              </div>
+
+              <div className="space-y-1.5">
                 <div className="text-xs font-medium">Roles</div>
                 <div className="flex flex-wrap gap-3">
                   {ALL_ROLES.map((role) => (
@@ -598,6 +622,22 @@ export function AdminUsersPage() {
                     onChange={(e) => setEditBudget(e.target.value)}
                   />
                 </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="edit-user-password" className="text-xs font-medium">
+                  Set a new password
+                </label>
+                <Input
+                  id="edit-user-password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={7}
+                  maxLength={128}
+                  value={editPassword}
+                  onChange={(e) => setEditPassword(e.target.value)}
+                  placeholder="Leave empty to keep the current one"
+                />
               </div>
 
               <label className="flex items-center gap-2 text-xs font-medium">

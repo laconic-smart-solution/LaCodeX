@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import UTC, datetime
 
@@ -15,6 +16,7 @@ from app.models import Department, Role, User, UserRole
 from app.models.enums import RoleName
 from app.schemas.users import DepartmentCreate, UserCreate, UserUpdate
 from app.security.auth import Identity
+from app.security.passwords import hash_password
 from app.workspaces.service import WorkspaceService
 
 
@@ -130,6 +132,13 @@ class UserService:
         await self.db.refresh(user)
         await self.db.refresh(user, attribute_names=["department", "roles"])
         return user
+
+    async def set_password(self, user: User, password: str, *, actor_id: uuid.UUID | None,
+                           ctx: RequestContext | None = None) -> None:
+        user.password_hash = await asyncio.to_thread(hash_password, password)
+        await record_audit(self.db, "user.password_set", actor_id=actor_id, resource_type="user",
+                           resource_id=user.id, context=ctx)
+        await self.db.flush()
 
     async def mark_login(self, user: User, ctx: RequestContext | None, provider: str) -> None:
         user.last_login_at = datetime.now(UTC)
