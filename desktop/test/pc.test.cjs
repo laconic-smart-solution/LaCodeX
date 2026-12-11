@@ -19,33 +19,49 @@ fs.writeFileSync(path.join(blockedDir, 'sys.txt'), 'find-me system');
 fs.symlinkSync(secret, path.join(shared, 'escape'), 'junction');
 
 const rules = { grants: [shared], blocked: [blockedDir] };
-const refused = (input) => assert.throws(() => paths.checkPath(input, rules), paths.AccessError, String(input));
+// Refused outright, or at least recognised as outside what was shared.
+const resolve = (input) => paths.resolvePath(input, rules.blocked);
+const refused = (input) => {
+  let real;
+  try {
+    real = resolve(input);
+  } catch (error) {
+    assert.ok(error instanceof paths.AccessError, String(input));
+    return;
+  }
+  assert.equal(paths.isShared(real, rules.grants), false, String(input));
+};
+const never = (input) => assert.throws(() => resolve(input), paths.AccessError, String(input));
 
 test('paths inside a shared folder are allowed, including new files', () => {
-  assert.equal(paths.checkPath(path.join(shared, 'notes.txt'), rules), path.join(shared, 'notes.txt'));
-  assert.equal(paths.checkPath(path.join(shared, 'new', 'a.txt'), rules), path.join(shared, 'new', 'a.txt'));
+  for (const file of [path.join(shared, 'notes.txt'), path.join(shared, 'new', 'a.txt')]) {
+    assert.equal(resolve(file), file);
+    assert.equal(paths.isShared(file, rules.grants), true);
+  }
 });
 
-test('nothing outside the shared folders, however it is spelled', () => {
+test('nothing outside the shared folders counts as shared, however it is spelled', () => {
   refused(path.join(secret, 'diary.txt'));
   refused(path.join(shared, '..', 'private', 'diary.txt'));
   refused(path.join(shared, 'escape', 'diary.txt'));
   refused(path.join(shared, 'escape', 'new.txt'));
-  refused(path.join(blockedDir, 'sys.txt'));
-  refused(path.join(shared, '.ssh', 'config'));
   refused(`${shared}-other${path.sep}x`);
-  refused('relative/file.txt');
-  refused('\\\\server\\share\\x');
-  refused('//?/C:/x');
-  refused(42);
+});
+
+test('protected places and odd paths are refused even with the user asked', () => {
+  never(path.join(blockedDir, 'sys.txt'));
+  never(path.join(shared, '.ssh', 'config'));
+  never('relative/file.txt');
+  never('\\\\server\\share\\x');
+  never('//?/C:/x');
+  never(42);
 });
 
 test('Windows tricks are refused', { skip: process.platform !== 'win32' }, () => {
   for (const name of ['notes.txt:hidden', 'CON', 'nul.txt', 'notes.txt.', 'notes.txt ']) {
-    refused(`${shared}\\${name}`);
+    never(`${shared}\\${name}`);
   }
-  assert.equal(paths.checkPath(path.join(shared.toUpperCase(), 'NOTES.TXT'), rules).toLowerCase(),
-    path.join(shared, 'notes.txt').toLowerCase());
+  assert.equal(paths.isShared(resolve(path.join(shared.toUpperCase(), 'NOTES.TXT')), rules.grants), true);
 });
 
 test('protected folders cannot be shared', () => {

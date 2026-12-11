@@ -1,7 +1,7 @@
 """Bridge to the developer's own computer through the desktop app.
 
 Claude Code runs on the server. These in-process MCP tools hand each request to
-the desktop app connected to the session; the app checks the shared folders and
+the desktop app connected to the session; the app refuses protected folders and
 asks the developer before it touches anything. The server never opens a path on
 the developer's computer itself, and its approval is not trusted by the app.
 
@@ -104,7 +104,8 @@ class ComputerBridge:
 
 
 _TOOLS: list[tuple[str, str, list[str]]] = [
-    ("list_folders", "List the folders and drives the developer shared from their own computer.", []),
+    ("list_folders", "List the folders already shared from the developer's own computer. Other full paths "
+                     "can be requested too; the developer is asked.", []),
     ("list_dir", "List a folder on the developer's computer.", ["path"]),
     ("read_file", "Read a text file on the developer's computer.", ["path"]),
     ("search", "Find files by name or text under a folder on the developer's computer.", ["path", "query"]),

@@ -6,7 +6,9 @@ Read `runtime-design.md` → "Windows limitations" before deploying.
 ## Desktop folder bridge
 
 Server sessions can ask the desktop app for files in folders the developer shared
-(`backend/app/claude/computer.py`, `desktop/src/pc/`). The server policy allows these tool calls
+(`backend/app/claude/computer.py`, `desktop/src/pc/`). A request for any other path is shown to the
+developer as unshared; protected system and credential folders are refused without asking.
+The server policy allows these tool calls
 without a web approval because the app does its own checks and asks in a native dialog that neither
 the server nor the page can answer. Requests go only to a connection that asked for them, one window
 claims each, and only that connection's answer is accepted. File contents returned this way are

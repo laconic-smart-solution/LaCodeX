@@ -13,11 +13,6 @@ const SENSITIVE = /^(\.env(\..+)?|\.npmrc|\.netrc|\.git-credentials|id_(rsa|dsa|
 
 export class AccessError extends Error {}
 
-export interface Rules {
-  grants: string[];
-  blocked: string[];
-}
-
 function fold(value: string): string {
   return CASELESS ? value.toLowerCase() : value;
 }
@@ -98,16 +93,20 @@ export function isBlocked(real: string, blocked: string[]): boolean {
   );
 }
 
-/** Returns the real path to use, or throws with a message that is safe to show. */
-export function checkPath(input: unknown, rules: Rules): string {
+/**
+ * The real path a request points at, or a refusal. Whether the folder was shared is a
+ * separate question (`isShared`): for unshared ones the user is asked.
+ */
+export function resolvePath(input: unknown, blocked: string[]): string {
   const real = realLocation(checkShape(input));
-  if (isBlocked(real, rules.blocked)) {
+  if (isBlocked(real, blocked)) {
     throw new AccessError('That is a protected system or credentials folder');
   }
-  if (!rules.grants.some((grant) => isInside(real, grant))) {
-    throw new AccessError('That is outside the folders shared with Claude. Ask the user to add it.');
-  }
   return real;
+}
+
+export function isShared(real: string, grants: string[]): boolean {
+  return grants.some((grant) => isInside(real, grant));
 }
 
 /** Checks a folder the user picked to share. */

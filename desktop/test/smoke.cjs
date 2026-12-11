@@ -213,9 +213,26 @@ function startServer() {
     const answer = (n) => app.evaluate((_electron, value) => { globalThis.answer = value; }, n);
     const prompts = () => app.evaluate(() => globalThis.prompts.length);
 
+    // Not shared yet: the user is asked, and can allow once, for this session, or for good.
+    const folders = async (session) => (await pc('list_folders', {}, session)).result;
+    await answer(0);
+    assert.deepEqual(await pc('read_file', { path: report }, 'new'), { ok: false, error: 'The user denied this' });
     await answer(1);
-    assert.equal((await pc('read_file', { path: report })).ok, false);
-    assert.equal(await prompts(), 0, 'nothing is shared yet, so nothing is asked');
+    assert.equal((await pc('read_file', { path: report }, 'new')).ok, true);
+    assert.equal((await folders('new')).includes(share), false, 'allow once shares nothing');
+    await answer(2);
+    await pc('read_file', { path: report }, 'new');
+    await answer(0);
+    const sofar = await prompts();
+    assert.equal((await pc('read_file', { path: report }, 'new')).ok, true);
+    assert.equal(await prompts(), sofar);
+    assert.equal((await folders('new')).includes(share), true);
+    assert.equal((await folders('s9')).includes(share), false, 'only for that session');
+    await answer(3);
+    await pc('list_dir', { path: share }, 'keeper');
+    assert.equal((await folders('s9')).includes(share), true, 'always share is remembered');
+    await page.evaluate((folder) => window.laconicDesktop.pc.removeFolder(folder), share);
+    assert.equal((await folders('new')).includes(share), false, 'removing ends session shares too');
     await page.evaluate(() => window.laconicDesktop.pc.addFolder());
 
     await answer(0);
@@ -241,7 +258,7 @@ function startServer() {
     assert.equal((await pc('read_file', { path: path.join(userData, 'token.bin') })).ok, false);
     assert.equal((await pc('delete_file', { path: report })).ok, false);
     assert.equal(await prompts(), before);
-    step('shared folders: refused until shared, asked before use, protected files stay closed');
+    step('folders: asked for unshared paths, asked before use, protected files stay closed');
 
     await app.close();
     app = await launch();

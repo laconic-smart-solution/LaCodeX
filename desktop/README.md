@@ -13,8 +13,10 @@ plus access to folders on this computer.
 
 ## Folders on this computer
 
-Claude still runs on the server. In a session, **PC folders → Add folder or drive…** shares a folder;
-Claude can then ask to list, read, search, create or edit files in it.
+Claude still runs on the server. It can ask to list, read, search, create or edit files on this
+computer. Name a path in the chat: if it is not shared yet, the app asks whether to allow it once,
+share that folder for the session, or always share it. **PC folders** lists and removes shared
+folders, and can add one ahead of time.
 
 - The app asks in a native dialog before each use. Reading can be allowed for one folder for the rest
   of the session; every change is asked.
