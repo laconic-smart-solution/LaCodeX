@@ -16,6 +16,9 @@ const ProjectsPage = lazy(() =>
 const ProjectIdePage = lazy(() =>
   import('@/features/projects/ProjectIdePage').then((m) => ({ default: m.ProjectIdePage })),
 );
+const LocalSessionPage = lazy(() =>
+  import('@/features/local/LocalSessionPage').then((m) => ({ default: m.LocalSessionPage })),
+);
 const UsagePage = lazy(() =>
   import('@/features/usage/UsagePage').then((m) => ({ default: m.UsagePage })),
 );
@@ -76,6 +79,16 @@ export const router = createBrowserRouter([
           <RequirePermission permission="coding:use">
             <LazyRoute>
               <ProjectIdePage />
+            </LazyRoute>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'local/:sessionId',
+        element: (
+          <RequirePermission permission="local:sessions">
+            <LazyRoute>
+              <LocalSessionPage />
             </LazyRoute>
           </RequirePermission>
         ),

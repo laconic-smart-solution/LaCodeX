@@ -7,6 +7,7 @@ from typing import Any
 
 _SENSITIVE_KEY = re.compile(r"(pass(word)?|secret|token|api[_-]?key|authorization|cookie|credential|private[_-]?key)", re.I)
 _SENSITIVE_VALUE = [
+    re.compile(r"lac_dev_[A-Za-z0-9_\-]{16,}"),
     re.compile(r"sk-ant-[A-Za-z0-9_\-]{10,}"),
     re.compile(r"sk-[A-Za-z0-9_\-]{16,}"),
     re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),

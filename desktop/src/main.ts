@@ -13,6 +13,24 @@ import {
   type MenuItemConstructorOptions,
 } from 'electron';
 import path from 'node:path';
+import {
+  checkLocalRuntime,
+  decideLocalApproval,
+  ensureRegisteredDevice,
+  getDeviceSummary,
+  getLocalChanges,
+  getLocalDiff,
+  getLocalFileContent,
+  getLocalFiles,
+  interruptLocalSession,
+  pickProjectFolder,
+  sendLocalPrompt,
+  setLocalPermissionMode,
+  startLocalSession,
+  stopAllLocalSessionsSync,
+  stopLocalSession,
+} from './local/manager';
+import type { LocalPermissionMode } from './local/types';
 import { addGrant, handlePcRequest, listGrants, removeGrant } from './pc/access';
 import { handleScheme, registerScheme } from './protocol';
 import { clearToken, getServerUrl, loadToken, saveToken, setServerUrl } from './store';
@@ -147,7 +165,10 @@ function registerIpc(): void {
     saveToken({ token: data.token, expiresAt: data.expiresAt });
   });
   ipcMain.on('desktop:clear-token', (event) => {
-    if (fromApp(event)) clearToken();
+    if (fromApp(event)) {
+      stopAllLocalSessionsSync();
+      clearToken();
+    }
   });
   ipcMain.on('desktop:ready-for-links', (event) => {
     if (!fromApp(event)) return;
@@ -170,6 +191,76 @@ function registerIpc(): void {
     return target ? addGrant(target) : [];
   });
   ipcMain.handle('desktop:pc-remove', (event, folder: unknown) => (asker(event) ? removeGrant(folder) : []));
+
+  // Local ("On this computer") Claude Agent SDK sessions: enforced in Main Process.
+  ipcMain.handle('desktop:local-check', (event) => (asker(event) ? checkLocalRuntime() : { ok: false, issues: ['Not allowed'] }));
+  ipcMain.handle('desktop:local-pick-folder', (event) => {
+    const target = asker(event);
+    return target ? pickProjectFolder(target) : { ok: false, error: 'Not allowed' };
+  });
+  ipcMain.handle('desktop:local-register-device', (event) =>
+    asker(event) ? ensureRegisteredDevice() : { ok: false, error: 'Not allowed' },
+  );
+  ipcMain.handle('desktop:local-device-info', (event) => (asker(event) ? getDeviceSummary() : null));
+  ipcMain.handle('desktop:local-start', (event, value: unknown) => {
+    const target = asker(event);
+    if (!target || !value || typeof value !== 'object') return { ok: false, error: 'Bad request' };
+    const p = value as {
+      sessionId: string;
+      projectFolder: string;
+      model: string;
+      permissionMode: LocalPermissionMode;
+      allowAcceptEdits: boolean;
+      deviceId?: string;
+    };
+    return startLocalSession(target, p);
+  });
+  ipcMain.handle('desktop:local-prompt', (event, sessionId: unknown, content: unknown) => {
+    if (!asker(event) || typeof sessionId !== 'string' || typeof content !== 'string') {
+      return { ok: false, error: 'Bad request' };
+    }
+    return sendLocalPrompt(sessionId, content);
+  });
+  ipcMain.handle(
+    'desktop:local-approval',
+    (event, sessionId: unknown, approvalId: unknown, decision: unknown, message: unknown) => {
+      if (
+        !asker(event) ||
+        typeof sessionId !== 'string' ||
+        typeof approvalId !== 'string' ||
+        (decision !== 'approve' && decision !== 'deny')
+      ) {
+        return { ok: false, error: 'Bad request' };
+      }
+      return decideLocalApproval(sessionId, approvalId, decision, typeof message === 'string' ? message : undefined);
+    },
+  );
+  ipcMain.handle('desktop:local-mode', (event, sessionId: unknown, mode: unknown) => {
+    if (!asker(event) || typeof sessionId !== 'string' || typeof mode !== 'string') return { ok: false };
+    return setLocalPermissionMode(sessionId, mode as LocalPermissionMode);
+  });
+  ipcMain.handle('desktop:local-interrupt', (event, sessionId: unknown) =>
+    asker(event) && typeof sessionId === 'string' ? interruptLocalSession(sessionId) : { ok: false },
+  );
+  ipcMain.handle('desktop:local-stop', (event, sessionId: unknown) =>
+    asker(event) && typeof sessionId === 'string' ? stopLocalSession(sessionId, true) : { ok: false },
+  );
+  ipcMain.handle('desktop:local-files', (event, folder: unknown, relPath: unknown) => {
+    if (!asker(event) || typeof folder !== 'string') throw new Error('Not allowed');
+    return getLocalFiles(folder, typeof relPath === 'string' ? relPath : '');
+  });
+  ipcMain.handle('desktop:local-read', (event, folder: unknown, relPath: unknown) => {
+    if (!asker(event) || typeof folder !== 'string' || typeof relPath !== 'string') throw new Error('Not allowed');
+    return getLocalFileContent(folder, relPath);
+  });
+  ipcMain.handle('desktop:local-git-changes', (event, folder: unknown) => {
+    if (!asker(event) || typeof folder !== 'string') throw new Error('Not allowed');
+    return getLocalChanges(folder);
+  });
+  ipcMain.handle('desktop:local-git-diff', (event, folder: unknown, relPath: unknown) => {
+    if (!asker(event) || typeof folder !== 'string') throw new Error('Not allowed');
+    return getLocalDiff(folder, typeof relPath === 'string' ? relPath : undefined);
+  });
 
   ipcMain.handle('desktop:set-server', async (event, value: unknown, allowPlain: unknown) => {
     if (!fromSetup(event) || typeof value !== 'string') return { ok: false, error: 'Not allowed' };
@@ -272,6 +363,9 @@ if (!app.requestSingleInstanceLock()) {
     buildMenus();
     createWindow();
     app.on('activate', showWindow);
+  });
+  app.on('before-quit', () => {
+    stopAllLocalSessionsSync();
   });
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();

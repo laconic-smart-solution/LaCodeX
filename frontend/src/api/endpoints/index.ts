@@ -1,5 +1,6 @@
 export { adminApi } from './admin';
 export { authApi } from './auth';
+export { devicesApi } from './devices';
 export { filesApi } from './files';
 export { gitApi } from './git';
 export { projectsApi } from './projects';

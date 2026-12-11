@@ -121,6 +121,16 @@ class Settings(BaseSettings):
     # --- rate limiting ------------------------------------------------------------------
     rate_limit_per_minute: int = 240
 
+    # --- local sessions & LLM proxy -----------------------------------------------------
+    device_token_ttl_hours: int = 12
+    llm_proxy_max_body_bytes: int = 10 * 1024 * 1024
+    llm_proxy_timeout_seconds: float = 600.0
+    llm_proxy_rate_limit_per_minute: int = 120
+    llm_proxy_max_concurrent_per_user: int = 6
+    local_event_store_command_output: bool = False
+    local_event_max_batch_size: int = 100
+    local_event_max_payload_bytes: int = 256 * 1024
+
     @model_validator(mode="after")
     def _validate_production(self) -> Settings:
         if self.environment == "production":

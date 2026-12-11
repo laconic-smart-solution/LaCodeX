@@ -88,6 +88,18 @@ Deploy the contents of `frontend\dist\` to Apache's `DocumentRoot` (for example 
     # WebSocket endpoints MUST precede the general /api/v1/ ProxyPass rule
     ProxyPass        "/api/v1/agent/"    "ws://127.0.0.1:8000/api/v1/agent/"
     ProxyPass        "/api/v1/terminal/" "ws://127.0.0.1:8000/api/v1/terminal/"
+
+    # Streaming LLM proxy for local ("On this computer") Claude Code desktop sessions.
+    # Must disable response buffering so SSE chunks stream live without stalling.
+    <Location "/api/v1/llm/">
+        SetEnv proxy-sendchunked 1
+        SetEnv no-gzip 1
+        Header always set X-Accel-Buffering "no"
+        Header always set Cache-Control "no-cache, no-store, must-revalidate"
+    </Location>
+    ProxyPass        "/api/v1/llm/"      "http://127.0.0.1:8000/api/v1/llm/" flushpackets=on connectiontimeout=30 timeout=900
+    ProxyPassReverse "/api/v1/llm/"      "http://127.0.0.1:8000/api/v1/llm/"
+
     ProxyPass        "/api/v1/"          "http://127.0.0.1:8000/api/v1/"
     ProxyPassReverse "/api/v1/"          "http://127.0.0.1:8000/api/v1/"
 </VirtualHost>
@@ -97,4 +109,5 @@ Deploy the contents of `frontend\dist\` to Apache's `DocumentRoot` (for example 
 
 1. **Same-Origin URLs**: All frontend REST (`/api/v1/...`) and WebSocket (`ws(s)://<host>/api/v1/...`) requests are relative to the current origin, so no CORS configuration is needed behind Apache.
 2. **Backend `TRUSTED_PROXY_IPS`**: Ensure `.env` on the backend sets `AUTH_MODE=trusted_header` and `TRUSTED_PROXY_IPS=["127.0.0.1"]` (or the Apache host IP).
-3. **Alias Deployment**: If serving under a subpath (e.g. `/laconic/`) instead of `DocumentRoot`, build with `vite build --base=/laconic/` and adjust `RewriteBase` and `ProxyPass` paths accordingly.
+3. **LLM Proxy Auth Behind SSO**: `/api/v1/llm/` authenticates requests from the Laconic Desktop local agent using short-lived opaque device tokens (`Authorization: Bearer lac_dev_...` / `x-api-key`) validated by FastAPI. If Apache enforces interactive SSO on `/`, exclude `/api/v1/llm/` from interactive login redirects so the desktop agent does not receive HTML redirect pages instead of SSE streams.
+4. **Alias Deployment**: If serving under a subpath (e.g. `/laconic/`) instead of `DocumentRoot`, build with `vite build --base=/laconic/` and adjust `RewriteBase` and `ProxyPass` paths accordingly.

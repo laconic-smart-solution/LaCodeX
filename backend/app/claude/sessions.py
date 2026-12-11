@@ -18,10 +18,11 @@ from app.claude.permissions import ClaudePermissionService
 from app.claude.runtime import ClaudeRuntimeService
 from app.core.config import Settings
 from app.core.errors import ConflictError, NotFoundError, QuotaExceededError, ValidationFailedError
-from app.models import ApprovalRequest, CodingSession, Project, User, Workspace
-from app.models.enums import ACTIVE_SESSION_STATUSES, ApprovalStatus, SessionStatus
+from app.models import ApprovalRequest, CodingSession, Project, SessionEvent, User, Workspace
+from app.models.enums import ACTIVE_SESSION_STATUSES, ApprovalStatus, SessionLocation, SessionStatus
 from app.runtime.provider import RuntimeProvider
-from app.schemas.sessions import SessionCreate, SessionUpdate
+from app.schemas.sessions import LocalEventBatchIn, SessionCreate, SessionUpdate
+from app.security.redaction import redact
 from app.usage.service import UsageService
 
 
@@ -72,20 +73,226 @@ class ClaudeSessionService:
         rows = (await self.db.scalars(stmt.order_by(CodingSession.updated_at.desc()).limit(limit).offset(offset))).all()
         return list(rows), int(total or 0)
 
-    async def create(self, user: User, workspace: Workspace, project: Project, data: SessionCreate,
+    async def create(self, user: User, workspace: Workspace, project: Project | None, data: SessionCreate,
                      ctx: RequestContext | None) -> CodingSession:
         model = data.model or self.settings.claude_default_model
         if model not in self.settings.claude_allowed_models:
             raise ValidationFailedError("Model is not allowed", details={"allowed": self.settings.claude_allowed_models})
-        title = data.title or (data.initial_prompt or "New session").strip().splitlines()[0][:120] or "New session"
-        session = CodingSession(user_id=user.id, workspace_id=workspace.id, project_id=project.id, title=title,
-                                status=SessionStatus.CREATED, model=model, permission_mode=data.permission_mode)
+        default_title = (
+            Path(data.local_folder).name
+            if data.location == SessionLocation.LOCAL.value and data.local_folder
+            else "New session"
+        )
+        title = data.title or (data.initial_prompt or default_title).strip().splitlines()[0][:120] or "New session"
+        session = CodingSession(
+            user_id=user.id,
+            workspace_id=workspace.id,
+            project_id=project.id if project else None,
+            location=data.location,
+            local_folder=data.local_folder.strip() if data.local_folder else None,
+            device_id=data.device_id,
+            title=title,
+            status=SessionStatus.CREATED,
+            model=model,
+            permission_mode=data.permission_mode,
+        )
         self.db.add(session)
         await self.db.flush()
-        await record_audit(self.db, "session.create", actor_id=user.id, resource_type="session",
-                           resource_id=session.id, details={"project_id": str(project.id), "model": model,
-                                                            "permission_mode": data.permission_mode}, context=ctx)
+        await record_audit(
+            self.db,
+            "session.create",
+            actor_id=user.id,
+            resource_type="session",
+            resource_id=session.id,
+            details={
+                "location": data.location,
+                "project_id": str(project.id) if project else None,
+                "device_id": str(data.device_id) if data.device_id else None,
+                "model": model,
+                "permission_mode": data.permission_mode,
+            },
+            context=ctx,
+        )
         return session
+
+    async def delete(self, user: User, session: CodingSession, ctx: RequestContext | None) -> None:
+        await record_audit(
+            self.db,
+            "session.delete",
+            actor_id=user.id,
+            resource_type="session",
+            resource_id=session.id,
+            details={"location": session.location},
+            context=ctx,
+        )
+        await self.db.delete(session)
+        await self.db.flush()
+
+    async def ingest_local_events(
+        self,
+        user: User,
+        session: CodingSession,
+        batch: LocalEventBatchIn,
+        ctx: RequestContext | None,
+    ) -> tuple[int, int, int]:
+        """Validate, redact, deduplicate, and persist a bounded batch of local agent events."""
+        import json
+        from decimal import Decimal
+
+        from app.models.enums import CostSource
+
+        if session.location != SessionLocation.LOCAL.value:
+            raise ConflictError("Batch event upload is only valid for local sessions")
+        if len(batch.events) > self.settings.local_event_max_batch_size:
+            raise ValidationFailedError(
+                f"Batch exceeds maximum size of {self.settings.local_event_max_batch_size} events"
+            )
+
+        allowed_types = {
+            EventType.SESSION_STATUS,
+            EventType.USER_MESSAGE,
+            EventType.SYSTEM,
+            EventType.ASSISTANT_MESSAGE,
+            EventType.THINKING,
+            EventType.TOOL_CALL,
+            EventType.TOOL_STATUS,
+            EventType.TOOL_RESULT,
+            EventType.PERMISSION_REQUEST,
+            EventType.PERMISSION_RESOLVED,
+            EventType.FILE_CHANGED,
+            EventType.USAGE,
+            EventType.ERROR,
+            EventType.SESSION_COMPLETED,
+        }
+
+        meta = dict(session.runtime_metadata or {})
+        seen_ids: list[str] = list(meta.get("ingested_client_event_ids") or [])
+        seen_set = set(seen_ids)
+
+        accepted = 0
+        skipped = 0
+        now = datetime.now(UTC)
+        shell_tools = {"Bash", "PowerShell", "bash", "powershell", "terminal"}
+
+        for ev in batch.events:
+            if ev.type not in allowed_types:
+                raise ValidationFailedError(f"Unsupported event type '{ev.type}'")
+            if ev.client_event_id and ev.client_event_id in seen_set:
+                skipped += 1
+                continue
+
+            raw_size = len(json.dumps(ev.data, default=str).encode("utf-8"))
+            if raw_size > self.settings.local_event_max_payload_bytes:
+                raise ValidationFailedError("Event payload exceeds size limit")
+
+            clean_data = redact(ev.data)
+            # Policy: do not persist shell command output by default unless explicitly permitted.
+            if (
+                ev.type == EventType.TOOL_RESULT
+                and not self.settings.local_event_store_command_output
+                and isinstance(clean_data, dict)
+                and str(clean_data.get("name", "")) in shell_tools
+            ):
+                clean_data["content"] = "[command output omitted by retention policy]"
+                clean_data["output_omitted"] = True
+
+            seq = await self.db.scalar(
+                update(CodingSession)
+                .where(CodingSession.id == session.id)
+                .values(last_sequence=CodingSession.last_sequence + 1, last_activity_at=now)
+                .returning(CodingSession.last_sequence)
+            )
+            if seq is None:
+                raise NotFoundError("Session not found")
+
+            self.db.add(
+                SessionEvent(
+                    id=uuid.uuid4(),
+                    session_id=session.id,
+                    sequence=int(seq),
+                    type=ev.type,
+                    data=clean_data if isinstance(clean_data, dict) else {"value": clean_data},
+                    created_at=ev.created_at or now,
+                )
+            )
+            accepted += 1
+
+            if ev.client_event_id:
+                seen_ids.append(ev.client_event_id)
+                seen_set.add(ev.client_event_id)
+
+            # Mirror lightweight status, usage, and audit fields from local events
+            if ev.type == EventType.SESSION_STATUS and isinstance(clean_data, dict):
+                st = str(clean_data.get("status", ""))
+                if st in {s.value for s in SessionStatus}:
+                    session.status = st
+                    if st == SessionStatus.RUNNING.value and session.started_at is None:
+                        session.started_at = now
+                    elif st == SessionStatus.STOPPED.value:
+                        session.ended_at = now
+            elif ev.type == EventType.PERMISSION_RESOLVED and isinstance(clean_data, dict):
+                decision = str(clean_data.get("status", "")).upper()
+                await record_audit(
+                    self.db,
+                    "permission.approve" if decision == "APPROVED" else "permission.deny",
+                    actor_id=user.id,
+                    resource_type="session",
+                    resource_id=session.id,
+                    details={
+                        "location": "local",
+                        "approval_id": clean_data.get("approval_id"),
+                        "tool": clean_data.get("tool_name"),
+                        "status": decision,
+                    },
+                    context=ctx,
+                )
+            elif ev.type == EventType.TOOL_CALL and isinstance(clean_data, dict):
+                await record_audit(
+                    self.db,
+                    "local.tool_call",
+                    actor_id=user.id,
+                    resource_type="session",
+                    resource_id=session.id,
+                    details={
+                        "tool": clean_data.get("name"),
+                        "tool_use_id": clean_data.get("tool_use_id"),
+                    },
+                    context=ctx,
+                )
+            elif ev.type == EventType.SESSION_COMPLETED and isinstance(clean_data, dict):
+                session.turn_count = int(session.turn_count or 0) + 1
+            elif ev.type == EventType.USAGE and isinstance(clean_data, dict):
+                in_tok = int(clean_data.get("input_tokens") or 0)
+                out_tok = int(clean_data.get("output_tokens") or 0)
+                cost = Decimal(str(clean_data.get("estimated_cost_usd") or 0))
+                session.total_input_tokens = int(session.total_input_tokens or 0) + in_tok
+                session.total_output_tokens = int(session.total_output_tokens or 0) + out_tok
+                session.estimated_cost_usd = Decimal(session.estimated_cost_usd or 0) + cost
+                ext_id = f"local:{session.id}:{ev.client_event_id or seq}"
+                await UsageService(self.db, self.settings).record(
+                    user_id=user.id,
+                    workspace_id=session.workspace_id,
+                    project_id=session.project_id,
+                    session_id=session.id,
+                    rows=[{
+                        "model": str(clean_data.get("model") or session.model),
+                        "input_tokens": in_tok,
+                        "output_tokens": out_tok,
+                        "cache_read_tokens": int(clean_data.get("cache_read_tokens") or 0),
+                        "cache_creation_tokens": int(clean_data.get("cache_creation_tokens") or 0),
+                        "estimated_cost_usd": cost,
+                    }],
+                    api_requests=int(clean_data.get("api_requests") or 1),
+                    request_status="ok",
+                    external_id=ext_id,
+                    cost_source=CostSource.CLAUDE_CODE_ESTIMATE,
+                )
+
+        meta["ingested_client_event_ids"] = seen_ids[-2000:]
+        session.runtime_metadata = meta
+        await self.db.flush()
+        await self.db.refresh(session)
+        return accepted, skipped, int(session.last_sequence)
 
     async def update(self, session: CodingSession, data: SessionUpdate) -> CodingSession:
         for key, value in data.model_dump(exclude_unset=True).items():
@@ -115,6 +322,11 @@ class ClaudeAgentService:
 
     async def send_message(self, user: User, session: CodingSession, content: str,
                            ctx: RequestContext | None) -> uuid.UUID:
+        if session.location == SessionLocation.LOCAL.value:
+            raise ConflictError(
+                "Local sessions execute on the developer's computer, not on the server runner",
+                code="LOCAL_SESSION_RUNS_ON_DEVICE",
+            )
         if session.status == SessionStatus.STOPPED:
             raise ConflictError("Session is stopped; resume it first", code="SESSION_STOPPED")
         if session.status == SessionStatus.WAITING_FOR_APPROVAL:
@@ -143,7 +355,12 @@ class ClaudeAgentService:
     async def stop(self, user: User, session: CodingSession, ctx: RequestContext | None) -> CodingSession:
         if session.status == SessionStatus.STOPPED:
             return session
-        await self.runtime_service.send_control(session.id, {"type": "stop"})
+        if session.location == SessionLocation.SERVER.value:
+            await self.runtime_service.send_control(session.id, {"type": "stop"})
+        else:
+            from app.devices.service import DeviceService
+
+            await DeviceService(self.db, self.settings).revoke_for_session(session.id)
         session.status = SessionStatus.STOPPED
         session.ended_at = datetime.now(UTC)
         await record_audit(self.db, "session.stop", actor_id=user.id, resource_type="session",
@@ -155,6 +372,8 @@ class ClaudeAgentService:
         return session
 
     def resumable(self, session: CodingSession) -> bool:
+        if session.location == SessionLocation.LOCAL.value:
+            return True
         meta = session.runtime_metadata or {}
         if not session.sdk_session_id or not meta.get("cwd") or not meta.get("claude_config_dir"):
             return False

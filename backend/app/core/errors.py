@@ -37,6 +37,11 @@ class NotFoundError(AppError):
     code = "NOT_FOUND"
 
 
+class PayloadTooLargeError(AppError):
+    status_code = 413
+    code = "PAYLOAD_TOO_LARGE"
+
+
 class AuthenticationError(AppError):
     status_code = 401
     code = "UNAUTHENTICATED"

@@ -6,9 +6,14 @@ export type ApprovalStatus = components['schemas']['ApprovalStatus'];
 export type AuditLogOut = components['schemas']['AuditLogOut'];
 export type BackupOut = components['schemas']['BackupOut'];
 export type BranchIn = components['schemas']['BranchIn'];
+export type ClaudeEligibilityStatus = components['schemas']['ClaudeEligibilityStatus'];
 export type CommitIn = components['schemas']['CommitIn'];
 export type DepartmentCreate = components['schemas']['DepartmentCreate'];
 export type DepartmentOut = components['schemas']['DepartmentOut'];
+export type DeviceOut = components['schemas']['DeviceOut'];
+export type DeviceRegisterIn = components['schemas']['DeviceRegisterIn'];
+export type DeviceTokenOut = components['schemas']['DeviceTokenOut'];
+export type DeviceTokenRequest = components['schemas']['DeviceTokenRequest'];
 export type DevTokenRequest = components['schemas']['DevTokenRequest'];
 export type ErrorDetail = components['schemas']['ErrorDetail'];
 export type ErrorResponse = components['schemas']['ErrorResponse'];
@@ -225,6 +230,7 @@ export interface AdminDashboardResponse {
 
 export type PermissionCode =
   | 'coding:use'
+  | 'local:sessions'
   | 'users:read'
   | 'users:write'
   | 'roles:assign'

@@ -23,6 +23,7 @@ class Permission(StrEnum):
     ADMIN_DASHBOARD = "admin:dashboard"
     RUNTIME_MANAGE = "runtime:manage"
     CODING_USE = "coding:use"
+    LOCAL_SESSIONS = "local:sessions"
 
 
 ROLE_PERMISSIONS: dict[RoleName, list[Permission]] = {
@@ -35,8 +36,9 @@ ROLE_PERMISSIONS: dict[RoleName, list[Permission]] = {
         Permission.ADMIN_DASHBOARD,
         Permission.RUNTIME_MANAGE,
         Permission.CODING_USE,
+        Permission.LOCAL_SESSIONS,
     ],
-    RoleName.DEVELOPER: [Permission.CODING_USE],
+    RoleName.DEVELOPER: [Permission.CODING_USE, Permission.LOCAL_SESSIONS],
     RoleName.AUDITOR: [
         Permission.USERS_READ,
         Permission.WORKSPACES_READ_ALL,
@@ -45,6 +47,17 @@ ROLE_PERMISSIONS: dict[RoleName, list[Permission]] = {
         Permission.ADMIN_DASHBOARD,
     ],
 }
+
+
+class SessionLocation(StrEnum):
+    SERVER = "server"
+    LOCAL = "local"
+
+
+class ClaudeEligibilityStatus(StrEnum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    DENIED = "DENIED"
 
 
 class WorkspaceStatus(StrEnum):

@@ -1,6 +1,6 @@
 # Laconic AI Workspace Desktop: build plan
 
-Status: phase 1 (the website in a desktop window) is built, see [desktop/README.md](../desktop/README.md). Server sessions can also use folders the developer shares from their computer (a bridge, not the local agent of §5). Local sessions, terminal, browser tabs and computer control are not built. Target platforms: Windows 10/11, macOS 13+ (Apple silicon and Intel), Linux (Ubuntu 22.04+, Fedora 39+, Debian 12+).
+Status: phase 1 (the website in a desktop window) is built, see [desktop/README.md](../desktop/README.md). Server sessions can also use folders the developer shares from their computer (a bridge, not the local agent of §5). Local sessions, terminal, browser tabs and computer control are not built; the detailed plan for local sessions is [local-claude-code-plan.md](local-claude-code-plan.md). Target platforms: Windows 10/11, macOS 13+ (Apple silicon and Intel), Linux (Ubuntu 22.04+, Fedora 39+, Debian 12+).
 
 ## 1. Goal
 

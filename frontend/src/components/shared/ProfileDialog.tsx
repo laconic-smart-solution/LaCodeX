@@ -17,6 +17,8 @@ import { Input } from '@/components/ui/input';
 import { useUiStore } from '@/stores/ui';
 import { ClaudeKeySection, PasswordSection } from './AccountSecurity';
 import { CopyId } from './CopyId';
+import { DevicesSection } from './DevicesSection';
+import { StatusBadge } from './StatusBadge';
 
 export function ProfileDialog({
   open,
@@ -69,6 +71,7 @@ export function ProfileDialog({
           </DialogDescription>
         </DialogHeader>
         {can('coding:use') && <ClaudeKeySection />}
+        {can('local:sessions') && <DevicesSection />}
         {authMode === 'dev' && <PasswordSection />}
         <form onSubmit={handleSubmit} className="space-y-4 border-t border-border pt-4">
           <div className="grid grid-cols-2 gap-3 rounded-md border border-border bg-muted/40 p-3 text-xs">
@@ -87,6 +90,10 @@ export function ProfileDialog({
             <div>
               <div className="text-muted-foreground">User ID</div>
               <CopyId id={user.id} />
+            </div>
+            <div className="col-span-2 flex items-center justify-between border-t border-border/60 pt-2">
+              <span className="text-muted-foreground">Claude access eligibility</span>
+              <StatusBadge status={user.claude_access_eligible} />
             </div>
           </div>
 

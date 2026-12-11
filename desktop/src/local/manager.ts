@@ -1,0 +1,580 @@
+// Main-process orchestrator for local ("On this computer") Claude Code sessions.
+// Enforces tool policies, manages utilityProcess lifecycles, stores device tokens in safeStorage,
+// uploads validated event batches to FastAPI, and kills process trees cleanly on stop/quit.
+import { app, BrowserWindow, dialog, net, Notification, utilityProcess, type UtilityProcess } from 'electron';
+import { execFile, execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { AccessError, blockedFolders, checkGrant } from '../pc/paths';
+import {
+  clearSessionDeviceToken,
+  getOrCreateDeviceIdentity,
+  getSavedDeviceId,
+  getServerUrl,
+  loadSessionDeviceToken,
+  loadToken,
+  saveDeviceIdForServer,
+  saveSessionDeviceToken,
+} from '../store';
+import { evaluateLocalTool, sanitizePermissionMode } from './policy';
+import type {
+  HostToMainMessage,
+  LocalApprovalRequest,
+  LocalPermissionMode,
+  LocalSessionEvent,
+  MainToHostMessage,
+} from './types';
+import { getLocalGitChanges, getLocalGitDiff, listLocalTree, readLocalFile } from './workspace';
+
+interface ActiveLocalSession {
+  sessionId: string;
+  projectFolder: string;
+  model: string;
+  permissionMode: LocalPermissionMode;
+  allowAcceptEdits: boolean;
+  child: UtilityProcess;
+  window: BrowserWindow;
+  pendingApprovals: Map<string, { requestId: string; approval: LocalApprovalRequest }>;
+  uploadQueue: Array<{ client_event_id: string; type: string; data: Record<string, unknown>; created_at: string }>;
+  flushTimer: ReturnType<typeof setInterval> | null;
+  sdkSessionId: string | null;
+}
+
+const sessions = new Map<string, ActiveLocalSession>();
+const blocked = () => blockedFolders(app.getPath('home'), process.env, [app.getPath('userData')]);
+
+function killProcessTree(pid: number | undefined): void {
+  if (!pid) return;
+  try {
+    if (process.platform === 'win32') {
+      execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => {});
+    } else {
+      process.kill(-pid, 'SIGTERM');
+    }
+  } catch {
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      // already exited
+    }
+  }
+}
+
+export function checkLocalRuntime(): {
+  ok: boolean;
+  sdkFound: boolean;
+  shellFound: boolean;
+  platform: string;
+  issues: string[];
+} {
+  const issues: string[] = [];
+  let sdkFound = false;
+  try {
+    require.resolve('@anthropic-ai/claude-agent-sdk/package.json');
+    sdkFound = true;
+  } catch {
+    issues.push('Pinned @anthropic-ai/claude-agent-sdk package is missing from the desktop bundle.');
+  }
+
+  let shellFound = false;
+  if (process.platform === 'win32') {
+    const comspec = process.env.ComSpec || 'C:\\Windows\\System32\\cmd.exe';
+    shellFound = fs.existsSync(comspec);
+    if (!shellFound) issues.push('Windows command shell (cmd.exe) was not found.');
+  } else {
+    shellFound = fs.existsSync('/bin/sh');
+    if (!shellFound) issues.push('POSIX shell (/bin/sh) was not found.');
+  }
+
+  return { ok: sdkFound && shellFound, sdkFound, shellFound, platform: process.platform, issues };
+}
+
+export async function pickProjectFolder(
+  window: BrowserWindow,
+): Promise<{ ok: true; folder: string } | { ok: false; canceled?: boolean; error?: string }> {
+  const picked = await dialog.showOpenDialog(window, {
+    title: 'Select project folder for local Claude Code session',
+    buttonLabel: 'Select project folder',
+    properties: ['openDirectory'],
+  });
+  if (picked.canceled || !picked.filePaths[0]) {
+    return { ok: false, canceled: true };
+  }
+  try {
+    const real = checkGrant(picked.filePaths[0], blocked());
+    return { ok: true, folder: real };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof AccessError ? err.message : 'Selected folder cannot be used.',
+    };
+  }
+}
+
+async function serverApiFetch(
+  apiPath: string,
+  init: { method?: string; body?: unknown } = {},
+): Promise<{ ok: boolean; status: number; data: unknown }> {
+  const server = getServerUrl();
+  if (!server) return { ok: false, status: 503, data: { error: { code: 'NO_SERVER', message: 'No server configured' } } };
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  const auth = loadToken();
+  if (auth?.token) headers.Authorization = `Bearer ${auth.token}`;
+  let body: string | undefined;
+  if (init.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(init.body);
+  }
+  const resp = await net.fetch(`${server}/api/v1${apiPath}`, {
+    method: init.method ?? 'GET',
+    headers,
+    body,
+    signal: AbortSignal.timeout(20_000),
+  });
+  let data: unknown = null;
+  try {
+    data = await resp.json();
+  } catch {
+    data = null;
+  }
+  return { ok: resp.ok, status: resp.status, data };
+}
+
+export async function ensureRegisteredDevice(): Promise<
+  { ok: true; deviceId: string; name: string; platform: string } | { ok: false; error: string }
+> {
+  const identity = getOrCreateDeviceIdentity();
+  const res = await serverApiFetch('/devices', {
+    method: 'POST',
+    body: {
+      name: identity.name,
+      platform: identity.platform,
+      fingerprint: identity.fingerprint,
+      app_version: app.getVersion(),
+    },
+  });
+  if (!res.ok) {
+    const errObj = (res.data as { error?: { message?: string } } | null)?.error;
+    return { ok: false, error: errObj?.message || 'Could not register this device' };
+  }
+  const id = String((res.data as { id: string }).id);
+  saveDeviceIdForServer(id);
+  return { ok: true, deviceId: id, name: identity.name, platform: identity.platform };
+}
+
+export function getDeviceSummary(): { deviceId: string | null; name: string; platform: string } {
+  const identity = getOrCreateDeviceIdentity();
+  return { deviceId: getSavedDeviceId(), name: identity.name, platform: identity.platform };
+}
+
+function sendToRenderer(win: BrowserWindow, channel: string, payload: unknown): void {
+  if (!win.isDestroyed()) {
+    win.webContents.send(channel, payload);
+  }
+}
+
+async function flushEventQueue(session: ActiveLocalSession): Promise<void> {
+  if (session.uploadQueue.length === 0) return;
+  const batch = session.uploadQueue.splice(0, 50);
+  try {
+    const res = await serverApiFetch(`/sessions/${session.sessionId}/events`, {
+      method: 'POST',
+      body: { events: batch },
+    });
+    if (!res.ok && res.status >= 500) {
+      // Put back on transient server error, bounded to prevent unbounded growth
+      session.uploadQueue = [...batch, ...session.uploadQueue].slice(-300);
+    }
+  } catch {
+    session.uploadQueue = [...batch, ...session.uploadQueue].slice(-300);
+  }
+}
+
+function notifyAttention(win: BrowserWindow, toolName: string): void {
+  if (win.isDestroyed() || win.isFocused()) return;
+  win.flashFrame(true);
+  if (!Notification.isSupported()) return;
+  const note = new Notification({
+    title: 'Approval required for local agent',
+    body: `Claude Code wants to run ${toolName} on this computer.`,
+  });
+  note.on('click', () => {
+    win.show();
+    win.focus();
+  });
+  note.show();
+}
+
+export async function startLocalSession(
+  window: BrowserWindow,
+  params: {
+    sessionId: string;
+    projectFolder: string;
+    model: string;
+    permissionMode: LocalPermissionMode;
+    allowAcceptEdits: boolean;
+    deviceId?: string;
+  },
+): Promise<{ ok: true } | { ok: false; code?: string; error: string }> {
+  // Validate project folder against protected OS/credential paths
+  let validatedFolder: string;
+  try {
+    validatedFolder = checkGrant(params.projectFolder, blocked());
+  } catch (err) {
+    return { ok: false, error: err instanceof AccessError ? err.message : 'Invalid project folder' };
+  }
+
+  const runtimeCheck = checkLocalRuntime();
+  if (!runtimeCheck.ok) {
+    return { ok: false, code: 'RUNTIME_MISSING', error: runtimeCheck.issues.join(' ') };
+  }
+
+  // Stop existing host for this session if re-starting
+  if (sessions.has(params.sessionId)) {
+    await stopLocalSession(params.sessionId, false);
+  }
+
+  // Obtain short-lived opaque device token directly in Main Process (never sent to renderer!)
+  let tokenBundle = loadSessionDeviceToken(params.sessionId);
+  if (!tokenBundle) {
+    const tokRes = await serverApiFetch(`/sessions/${params.sessionId}/device-token`, {
+      method: 'POST',
+      body: params.deviceId ? { device_id: params.deviceId } : {},
+    });
+    if (!tokRes.ok) {
+      const errObj = (tokRes.data as { error?: { code?: string; message?: string } } | null)?.error;
+      return {
+        ok: false,
+        code: errObj?.code,
+        error: errObj?.message || 'Could not obtain a local session device token',
+      };
+    }
+    const d = tokRes.data as { token: string; expires_at: string; llm_base_url: string };
+    tokenBundle = { token: d.token, expiresAt: d.expires_at, llmBaseUrl: d.llm_base_url };
+    saveSessionDeviceToken(params.sessionId, tokenBundle);
+  }
+
+  const permMode = sanitizePermissionMode(params.permissionMode, params.allowAcceptEdits);
+  const configDir = path.join(app.getPath('userData'), 'claude-local-config', params.sessionId);
+
+  const hostEntry = path.join(__dirname, 'agentHost.js');
+  const child = utilityProcess.fork(hostEntry, [], {
+    serviceName: `laconic-local-agent-${params.sessionId.slice(0, 8)}`,
+  });
+
+  const active: ActiveLocalSession = {
+    sessionId: params.sessionId,
+    projectFolder: validatedFolder,
+    model: params.model,
+    permissionMode: permMode,
+    allowAcceptEdits: params.allowAcceptEdits,
+    child,
+    window,
+    pendingApprovals: new Map(),
+    uploadQueue: [],
+    flushTimer: null,
+    sdkSessionId: null,
+  };
+  sessions.set(params.sessionId, active);
+
+  active.flushTimer = setInterval(() => {
+    void flushEventQueue(active);
+  }, 1500);
+
+  child.on('message', (raw: unknown) => {
+    const msg = raw as HostToMainMessage;
+    if (!msg || typeof msg !== 'object') return;
+
+    if (msg.type === 'ready') {
+      sendToRenderer(window, 'desktop:local-state', {
+        sessionId: params.sessionId,
+        state: msg.sdkAvailable ? 'connected' : 'error',
+        error: msg.error,
+      });
+      return;
+    }
+
+    if (msg.type === 'sdk_session_id') {
+      active.sdkSessionId = msg.sdkSessionId;
+      return;
+    }
+
+    if (msg.type === 'event') {
+      sendToRenderer(window, 'desktop:local-event', msg.event);
+      if (msg.persist) {
+        active.uploadQueue.push({
+          client_event_id: msg.event.event_id,
+          type: msg.event.type,
+          data: msg.event.data,
+          created_at: msg.event.created_at,
+        });
+      }
+      return;
+    }
+
+    if (msg.type === 'turn_done') {
+      void flushEventQueue(active);
+      return;
+    }
+
+    if (msg.type === 'approval_needed') {
+      const decision = evaluateLocalTool({
+        toolName: msg.toolName,
+        toolInput: msg.toolInput,
+        projectFolder: active.projectFolder,
+        blocked: blocked(),
+        permissionMode: active.permissionMode,
+        allowAcceptEdits: active.allowAcceptEdits,
+      });
+
+      if (decision.action === 'allow') {
+        const reply: MainToHostMessage = {
+          type: 'approval_result',
+          requestId: msg.requestId,
+          allow: true,
+        };
+        child.postMessage(reply);
+        return;
+      }
+
+      if (decision.action === 'deny') {
+        const reply: MainToHostMessage = {
+          type: 'approval_result',
+          requestId: msg.requestId,
+          allow: false,
+          message: decision.reason,
+        };
+        child.postMessage(reply);
+        const deniedEv: LocalSessionEvent = {
+          event_id: crypto.randomUUID(),
+          session_id: active.sessionId,
+          sequence: null,
+          type: 'permission_resolved',
+          data: {
+            approval_id: msg.requestId,
+            tool_name: msg.toolName,
+            status: 'DENIED',
+            decided_by: 'local_policy',
+            reason: decision.reason,
+          },
+          created_at: new Date().toISOString(),
+        };
+        sendToRenderer(window, 'desktop:local-event', deniedEv);
+        active.uploadQueue.push({
+          client_event_id: deniedEv.event_id,
+          type: deniedEv.type,
+          data: deniedEv.data,
+          created_at: deniedEv.created_at,
+        });
+        return;
+      }
+
+      // Ask developer via renderer approval dialog (enforced & tracked in Main Process)
+      const approvalId = crypto.randomUUID();
+      const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+      const approval: LocalApprovalRequest = {
+        approval_id: approvalId,
+        session_id: active.sessionId,
+        tool_name: msg.toolName,
+        tool_use_id: msg.toolUseId,
+        tool_input: msg.toolInput,
+        risk_level: decision.risk,
+        reason: `${decision.reason} (cwd: ${active.projectFolder})`,
+        cwd: active.projectFolder,
+        expires_at: expiresAt,
+      };
+      active.pendingApprovals.set(approvalId, { requestId: msg.requestId, approval });
+
+      const reqEv: LocalSessionEvent = {
+        event_id: crypto.randomUUID(),
+        session_id: active.sessionId,
+        sequence: null,
+        type: 'permission_request',
+        data: approval as unknown as Record<string, unknown>,
+        created_at: new Date().toISOString(),
+      };
+      sendToRenderer(window, 'desktop:local-event', reqEv);
+      sendToRenderer(window, 'desktop:local-event', {
+        event_id: crypto.randomUUID(),
+        session_id: active.sessionId,
+        sequence: null,
+        type: 'session_status',
+        data: { status: 'WAITING_FOR_APPROVAL', previous: 'RUNNING' },
+        created_at: new Date().toISOString(),
+      });
+      notifyAttention(window, msg.toolName);
+    }
+  });
+
+  child.on('exit', (code) => {
+    if (active.flushTimer) clearInterval(active.flushTimer);
+    void flushEventQueue(active);
+    if (sessions.get(params.sessionId) === active) {
+      sessions.delete(params.sessionId);
+      sendToRenderer(window, 'desktop:local-state', {
+        sessionId: params.sessionId,
+        state: 'disconnected',
+        exitCode: code,
+      });
+    }
+  });
+
+  const initMsg: MainToHostMessage = {
+    type: 'init',
+    config: {
+      sessionId: params.sessionId,
+      projectFolder: validatedFolder,
+      model: params.model,
+      permissionMode: permMode,
+      allowAcceptEdits: params.allowAcceptEdits,
+      llmBaseUrl: tokenBundle.llmBaseUrl,
+      deviceToken: tokenBundle.token,
+      claudeConfigDir: configDir,
+      sdkSessionId: active.sdkSessionId,
+    },
+  };
+  child.postMessage(initMsg);
+  return { ok: true };
+}
+
+export function sendLocalPrompt(sessionId: string, content: string): { ok: boolean; error?: string } {
+  const active = sessions.get(sessionId);
+  if (!active) return { ok: false, error: 'Local session host is not running.' };
+  if (active.pendingApprovals.size > 0) {
+    return { ok: false, error: 'Resolve pending tool approvals before sending another message.' };
+  }
+  active.child.postMessage({
+    type: 'prompt',
+    content,
+    commandId: crypto.randomUUID(),
+  } satisfies MainToHostMessage);
+  return { ok: true };
+}
+
+export function decideLocalApproval(
+  sessionId: string,
+  approvalId: string,
+  decision: 'approve' | 'deny',
+  message?: string,
+): { ok: boolean; error?: string } {
+  const active = sessions.get(sessionId);
+  if (!active) return { ok: false, error: 'Local session host is not running.' };
+  const entry = active.pendingApprovals.get(approvalId);
+  if (!entry) return { ok: false, error: 'Approval request not found or already resolved.' };
+  active.pendingApprovals.delete(approvalId);
+
+  const allow = decision === 'approve';
+  active.child.postMessage({
+    type: 'approval_result',
+    requestId: entry.requestId,
+    allow,
+    message,
+  } satisfies MainToHostMessage);
+
+  const resolvedEv: LocalSessionEvent = {
+    event_id: crypto.randomUUID(),
+    session_id: active.sessionId,
+    sequence: null,
+    type: 'permission_resolved',
+    data: {
+      approval_id: approvalId,
+      tool_name: entry.approval.tool_name,
+      status: allow ? 'APPROVED' : 'DENIED',
+      decided_by: 'developer',
+      message: message ?? null,
+    },
+    created_at: new Date().toISOString(),
+  };
+  sendToRenderer(active.window, 'desktop:local-event', resolvedEv);
+  active.uploadQueue.push({
+    client_event_id: resolvedEv.event_id,
+    type: resolvedEv.type,
+    data: resolvedEv.data,
+    created_at: resolvedEv.created_at,
+  });
+  sendToRenderer(active.window, 'desktop:local-event', {
+    event_id: crypto.randomUUID(),
+    session_id: active.sessionId,
+    sequence: null,
+    type: 'session_status',
+    data: { status: 'RUNNING', previous: 'WAITING_FOR_APPROVAL' },
+    created_at: new Date().toISOString(),
+  });
+  return { ok: true };
+}
+
+export function setLocalPermissionMode(
+  sessionId: string,
+  mode: LocalPermissionMode,
+): { ok: boolean; mode?: LocalPermissionMode } {
+  const active = sessions.get(sessionId);
+  if (!active) return { ok: false };
+  const safe = sanitizePermissionMode(mode, active.allowAcceptEdits);
+  active.permissionMode = safe;
+  active.child.postMessage({ type: 'set_permission_mode', mode: safe } satisfies MainToHostMessage);
+  return { ok: true, mode: safe };
+}
+
+export function interruptLocalSession(sessionId: string): { ok: boolean } {
+  const active = sessions.get(sessionId);
+  if (!active) return { ok: false };
+  active.child.postMessage({ type: 'interrupt' } satisfies MainToHostMessage);
+  return { ok: true };
+}
+
+export async function stopLocalSession(sessionId: string, revokeToken = true): Promise<{ ok: boolean }> {
+  const active = sessions.get(sessionId);
+  if (active) {
+    if (active.flushTimer) clearInterval(active.flushTimer);
+    await flushEventQueue(active);
+    const pid = active.child.pid;
+    try {
+      active.child.postMessage({ type: 'stop' } satisfies MainToHostMessage);
+    } catch {
+      // ignore
+    }
+    killProcessTree(pid);
+    sessions.delete(sessionId);
+  }
+  if (revokeToken) {
+    clearSessionDeviceToken(sessionId);
+  }
+  return { ok: true };
+}
+
+export function stopAllLocalSessionsSync(): void {
+  for (const [, active] of sessions) {
+    if (active.flushTimer) clearInterval(active.flushTimer);
+    const pid = active.child.pid;
+    try {
+      active.child.kill();
+    } catch {
+      // ignore
+    }
+    if (pid && process.platform === 'win32') {
+      try {
+        execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 3000 });
+      } catch {
+        // ignore
+      }
+    }
+  }
+  sessions.clear();
+}
+
+export async function getLocalFiles(folder: string, relPath = '') {
+  return listLocalTree(folder, relPath, blocked());
+}
+
+export async function getLocalFileContent(folder: string, relPath: string) {
+  return readLocalFile(folder, relPath, blocked());
+}
+
+export async function getLocalChanges(folder: string) {
+  return getLocalGitChanges(folder, blocked());
+}
+
+export async function getLocalDiff(folder: string, relPath?: string) {
+  return getLocalGitDiff(folder, relPath, blocked());
+}

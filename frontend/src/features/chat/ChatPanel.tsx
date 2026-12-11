@@ -322,6 +322,7 @@ export function ChatPanel({
   const createSessionMutation = useMutation({
     mutationFn: () =>
       sessionsApi.create({
+        location: 'server',
         project_id: projectId,
         title: newTitle.trim() || null,
         model: newModel,

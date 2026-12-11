@@ -25,13 +25,18 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base, Timestamps, UUIDPk
-from app.models.enums import ApprovalStatus, SessionStatus, check_in
+from app.models.enums import ApprovalStatus, SessionLocation, SessionStatus, check_in
 
 
 class CodingSession(UUIDPk, Timestamps, Base):
     __tablename__ = "coding_sessions"
     __table_args__ = (
         CheckConstraint(check_in("status", SessionStatus), name="status"),
+        CheckConstraint(check_in("location", SessionLocation), name="location"),
+        CheckConstraint(
+            "(location = 'local') OR (project_id IS NOT NULL)",
+            name="server_requires_project",
+        ),
         # A session must belong to its owning developer's workspace ...
         ForeignKeyConstraint(
             ["workspace_id", "user_id"],
@@ -39,7 +44,7 @@ class CodingSession(UUIDPk, Timestamps, Base):
             ondelete="CASCADE",
             name="fk_coding_sessions_workspace_owner",
         ),
-        # ... and to a project inside that same workspace.
+        # ... and to a project inside that same workspace (when project_id is set).
         ForeignKeyConstraint(
             ["project_id", "workspace_id"],
             ["projects.id", "projects.workspace_id"],
@@ -51,7 +56,14 @@ class CodingSession(UUIDPk, Timestamps, Base):
 
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
     workspace_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
-    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    project_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True, nullable=True)
+    location: Mapped[str] = mapped_column(
+        String(16), default=SessionLocation.SERVER, server_default=SessionLocation.SERVER.value
+    )
+    local_folder: Mapped[str | None] = mapped_column(String(1024))
+    device_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("devices.id", ondelete="SET NULL"), index=True
+    )
     title: Mapped[str] = mapped_column(String(300))
     status: Mapped[str] = mapped_column(String(30), default=SessionStatus.CREATED)
     model: Mapped[str] = mapped_column(String(100))

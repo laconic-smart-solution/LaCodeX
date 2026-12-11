@@ -5,15 +5,19 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.schemas.common import ORMModel
 
 PermissionModeIn = Literal["default", "acceptEdits", "plan"]
+SessionLocationIn = Literal["server", "local"]
 
 
 class SessionCreate(BaseModel):
-    project_id: uuid.UUID
+    project_id: uuid.UUID | None = None
+    location: SessionLocationIn = "server"
+    local_folder: str | None = Field(default=None, max_length=1024)
+    device_id: uuid.UUID | None = None
     title: str | None = Field(default=None, max_length=300)
     model: str | None = Field(default=None, description="One of the configured allowed Claude models")
     permission_mode: PermissionModeIn = Field(
@@ -22,6 +26,17 @@ class SessionCreate(BaseModel):
         "inside the project; plan: read-only planning. bypassPermissions is never accepted.",
     )
     initial_prompt: str | None = Field(default=None, max_length=100_000)
+
+    @model_validator(mode="after")
+    def _validate_location_fields(self) -> SessionCreate:
+        if self.location == "server" and self.project_id is None:
+            raise ValueError("project_id is required for server sessions")
+        if self.location == "local":
+            if not self.local_folder or not self.local_folder.strip():
+                raise ValueError("local_folder is required for local sessions")
+            if self.device_id is None:
+                raise ValueError("device_id is required for local sessions")
+        return self
 
 
 class SessionUpdate(BaseModel):
@@ -33,7 +48,10 @@ class SessionOut(ORMModel):
     id: uuid.UUID
     user_id: uuid.UUID
     workspace_id: uuid.UUID
-    project_id: uuid.UUID
+    project_id: uuid.UUID | None
+    location: str = "server"
+    local_folder: str | None = None
+    device_id: uuid.UUID | None = None
     title: str
     status: str
     model: str
@@ -50,6 +68,23 @@ class SessionOut(ORMModel):
     last_activity_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class LocalEventIn(BaseModel):
+    client_event_id: str | None = Field(default=None, max_length=128)
+    type: str = Field(min_length=1, max_length=50)
+    data: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime | None = None
+
+
+class LocalEventBatchIn(BaseModel):
+    events: list[LocalEventIn] = Field(min_length=1, max_length=100)
+
+
+class LocalEventBatchOut(BaseModel):
+    accepted: int
+    skipped_duplicates: int
+    last_sequence: int
 
 
 class MessageCreate(BaseModel):

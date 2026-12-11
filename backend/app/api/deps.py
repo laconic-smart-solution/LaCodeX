@@ -13,6 +13,7 @@ from app.audit.service import RequestContext
 from app.claude.sessions import ClaudeAgentService, ClaudeSessionService
 from app.core.container import Container
 from app.core.errors import PermissionDeniedError, RateLimitedError
+from app.devices.service import DeviceService
 from app.files.service import FileService
 from app.github.service import GitHubService, GitService
 from app.models import User
@@ -149,3 +150,10 @@ def git_service(db: DbDep) -> GitService:
 
 
 GitServiceDep = Annotated[GitService, Depends(git_service)]
+
+
+def device_service(container: ContainerDep, db: DbDep) -> DeviceService:
+    return DeviceService(db, container.settings)
+
+
+DeviceServiceDep = Annotated[DeviceService, Depends(device_service)]

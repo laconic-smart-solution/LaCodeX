@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ChevronDown,
   ChevronRight,
+  Laptop,
   type LucideIcon,
   LogOut,
   Moon,
@@ -27,6 +28,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { NewLocalSessionDialog } from '@/features/local/NewLocalSessionDialog';
 import { cn } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui';
 
@@ -98,9 +100,16 @@ function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   );
 }
 
-function SessionTree() {
+function SessionTree({
+  canLocal,
+  onNewLocalSession,
+}: {
+  canLocal: boolean;
+  onNewLocalSession: () => void;
+}) {
   const location = useLocation();
   const selected = new URLSearchParams(location.search).get('session');
+  const localMatch = /^\/local\/([^/]+)/.exec(location.pathname)?.[1] ?? null;
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [showAll, setShowAll] = useState<Record<string, boolean>>({});
 
@@ -114,8 +123,20 @@ function SessionTree() {
     refetchInterval: 20_000,
   });
 
+  const localSessions = useMemo(
+    () =>
+      (sessions.data?.items ?? [])
+        .filter((s) => s.location === 'local')
+        .sort((a, b) => activity(b).localeCompare(activity(a))),
+    [sessions.data],
+  );
+
   const groups = useMemo(
-    () => groupByProject(projects.data?.items ?? [], sessions.data?.items ?? []),
+    () =>
+      groupByProject(
+        projects.data?.items ?? [],
+        (sessions.data?.items ?? []).filter((s) => s.location !== 'local'),
+      ),
     [projects.data, sessions.data],
   );
 
@@ -126,8 +147,84 @@ function SessionTree() {
     return <p className="px-2.5 py-2 text-xs text-muted-foreground">Could not load sessions.</p>;
   }
 
+  const localOpen = !closed.__local__;
+  const localShown = showAll.__local__ ? localSessions : localSessions.slice(0, SESSIONS_SHOWN);
+
   return (
     <div aria-label="Projects and sessions" role="group" className="space-y-3">
+      {(canLocal || localSessions.length > 0) && (
+        <div>
+          <div className="group flex items-center">
+            <button
+              type="button"
+              aria-expanded={localOpen}
+              onClick={() => setClosed((c) => ({ ...c, __local__: localOpen }))}
+              className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <Laptop className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+              <span className="truncate">On this computer</span>
+              {localOpen ? (
+                <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
+              ) : (
+                <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+              )}
+            </button>
+            {canLocal && (
+              <button
+                type="button"
+                onClick={onNewLocalSession}
+                aria-label="Start a local session on this computer"
+                className="rounded-md p-1 text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {localOpen && (
+            <ul className="space-y-0.5">
+              {localShown.map((s) => (
+                <li key={s.id}>
+                  <Link
+                    to={`/local/${s.id}`}
+                    aria-current={localMatch === s.id ? 'page' : undefined}
+                    className={cn(ROW, localMatch === s.id ? ROW_ACTIVE : ROW_IDLE)}
+                  >
+                    <Laptop className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate">{s.title || s.local_folder || 'Local session'}</span>
+                    <span
+                      className={cn('h-1.5 w-1.5 shrink-0 rounded-full', statusDot(s.status))}
+                      title={s.status}
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </li>
+              ))}
+              {localSessions.length === 0 && canLocal && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={onNewLocalSession}
+                    className={cn(ROW, ROW_IDLE, 'italic')}
+                  >
+                    Start local session…
+                  </button>
+                </li>
+              )}
+              {localSessions.length > localShown.length && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setShowAll((v) => ({ ...v, __local__: true }))}
+                    className={cn(ROW, ROW_IDLE)}
+                  >
+                    Show {localSessions.length - localShown.length} more
+                  </button>
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+      )}
       {groups.map(({ project, sessions: own }) => {
         const open = !closed[project.id];
         const shown = showAll[project.id] ? own : own.slice(0, SESSIONS_SHOWN);
@@ -215,6 +312,8 @@ export function Sidebar({
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const theme = useUiStore((s) => s.theme);
   const canCode = can('coding:use');
+  const canLocal = can('local:sessions');
+  const [localDialogOpen, setLocalDialogOpen] = useState(false);
   // Open for people whose job is administration; developers-with-admin open it when needed.
   const [adminToggled, setAdminToggled] = useState<boolean | null>(null);
   const adminOpen = adminToggled ?? (!canCode || location.pathname.startsWith('/admin'));
@@ -274,6 +373,18 @@ export function Sidebar({
             {!collapsed && 'New session'}
           </button>
         )}
+        {canLocal && (
+          <button
+            type="button"
+            onClick={() => setLocalDialogOpen(true)}
+            aria-label="New local session (On this computer)"
+            title={collapsed ? 'On this computer' : undefined}
+            className={cn(ROW, ROW_IDLE)}
+          >
+            <Laptop className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            {!collapsed && 'On this computer'}
+          </button>
+        )}
         <button
           type="button"
           onClick={onOpenSearch}
@@ -326,7 +437,12 @@ export function Sidebar({
       </nav>
 
       <div className="mt-3 min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {canCode && !collapsed && <SessionTree />}
+        {canCode && !collapsed && (
+          <SessionTree
+            canLocal={canLocal}
+            onNewLocalSession={() => setLocalDialogOpen(true)}
+          />
+        )}
       </div>
 
       <div
@@ -394,6 +510,9 @@ export function Sidebar({
           {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </button>
       </div>
+      {canLocal && (
+        <NewLocalSessionDialog open={localDialogOpen} onOpenChange={setLocalDialogOpen} />
+      )}
     </aside>
   );
 }

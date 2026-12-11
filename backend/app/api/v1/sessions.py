@@ -2,24 +2,30 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Request, Response, status
 
 from app.api.deps import (
     AgentServiceDep,
+    ContainerDep,
     CtxDep,
     CurrentUser,
     DbDep,
+    DeviceServiceDep,
     ProjectServiceDep,
     SessionServiceDep,
     WorkspaceServiceDep,
 )
 from app.claude.sessions import ClaudeAgentService
+from app.devices.service import DeviceService
 from app.models import CodingSession
-from app.models.enums import ApprovalStatus, SessionStatus
+from app.models.enums import ApprovalStatus, SessionLocation, SessionStatus
 from app.schemas.common import ERROR_RESPONSES, Page
+from app.schemas.devices import DeviceTokenOut, DeviceTokenRequest
 from app.schemas.sessions import (
     ApprovalDecision,
     ApprovalOut,
+    LocalEventBatchIn,
+    LocalEventBatchOut,
     MessageAccepted,
     MessageCreate,
     SessionCreate,
@@ -38,19 +44,79 @@ def _out(session: CodingSession, agent: ClaudeAgentService) -> SessionOut:
 
 
 @router.post("", response_model=SessionOut, status_code=status.HTTP_201_CREATED,
-             summary="Create a coding session (optionally sending the first prompt)")
+             summary="Create a coding session (server or local 'On this computer')")
 async def create_session(body: SessionCreate, user: CurrentUser, db: DbDep, workspaces: WorkspaceServiceDep,
                          projects: ProjectServiceDep, sessions: SessionServiceDep, agent: AgentServiceDep,
-                         ctx: CtxDep) -> SessionOut:
-    project = await projects.get_owned(body.project_id, user.id)
+                         devices: DeviceServiceDep, ctx: CtxDep) -> SessionOut:
     ws = await workspaces.get_for_owner(user.id)
-    await workspaces.ensure_running(ws)
+    project = await projects.get_owned(body.project_id, user.id) if body.project_id else None
+    if body.location == SessionLocation.LOCAL.value:
+        DeviceService.ensure_local_access_allowed(user)
+        assert body.device_id is not None
+        await devices.get_active_owned(body.device_id, user.id)
+    else:
+        await workspaces.ensure_running(ws)
     session = await sessions.create(user, ws, project, body, ctx)
     await db.commit()
-    if body.initial_prompt:
+    if body.initial_prompt and body.location == SessionLocation.SERVER.value:
         await agent.send_message(user, session, body.initial_prompt, ctx)
         await db.refresh(session)
     return _out(session, agent)
+
+
+@router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT,
+               summary="Delete a coding session (stops runtime and revokes local device tokens)")
+async def delete_session(session_id: uuid.UUID, user: CurrentUser, sessions: SessionServiceDep,
+                         agent: AgentServiceDep, devices: DeviceServiceDep, ctx: CtxDep) -> Response:
+    session = await sessions.get_owned(session_id, user.id)
+    if session.location == SessionLocation.SERVER.value and session.status != SessionStatus.STOPPED.value:
+        await agent.stop(user, session, ctx)
+    else:
+        await devices.revoke_for_session(session.id)
+    await sessions.delete(user, session, ctx)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{session_id}/device-token", response_model=DeviceTokenOut, status_code=status.HTTP_201_CREATED,
+             summary="Issue a short-lived opaque device token for a local session")
+async def issue_session_device_token(
+    session_id: uuid.UUID,
+    request: Request,
+    user: CurrentUser,
+    sessions: SessionServiceDep,
+    devices: DeviceServiceDep,
+    container: ContainerDep,
+    ctx: CtxDep,
+    body: DeviceTokenRequest | None = None,
+) -> DeviceTokenOut:
+    session = await sessions.get_owned(session_id, user.id)
+    raw, token_row = await devices.issue_session_token(
+        user, session, device_id=body.device_id if body else None, ctx=ctx
+    )
+    base_origin = str(request.base_url).rstrip("/")
+    llm_base_url = f"{base_origin}{container.settings.api_prefix}/llm"
+    return DeviceTokenOut(
+        token=raw,
+        token_prefix=token_row.token_prefix,
+        device_id=token_row.device_id,
+        session_id=session.id,
+        expires_at=token_row.expires_at,
+        llm_base_url=llm_base_url,
+    )
+
+
+@router.post("/{session_id}/events", response_model=LocalEventBatchOut, status_code=status.HTTP_202_ACCEPTED,
+             summary="Upload a validated batch of events from a local session")
+async def ingest_local_session_events(
+    session_id: uuid.UUID,
+    body: LocalEventBatchIn,
+    user: CurrentUser,
+    sessions: SessionServiceDep,
+    ctx: CtxDep,
+) -> LocalEventBatchOut:
+    session = await sessions.get_owned(session_id, user.id)
+    accepted, skipped, last_seq = await sessions.ingest_local_events(user, session, body, ctx)
+    return LocalEventBatchOut(accepted=accepted, skipped_duplicates=skipped, last_sequence=last_seq)
 
 
 @router.get("", response_model=Page[SessionOut], summary="List my coding sessions")

@@ -25,7 +25,7 @@ from app.claude.events import EventType
 from app.claude.runner import LEASE_TTL_SECONDS, AgentRunner, RunnerDeps, commands_queue, owner_key
 from app.core.errors import QuotaExceededError, ServiceUnavailableError
 from app.models import CodingSession, RuntimeInstance, RuntimeWorker
-from app.models.enums import ACTIVE_SESSION_STATUSES, RuntimeStatus, SessionStatus, WorkerStatus
+from app.models.enums import ACTIVE_SESSION_STATUSES, RuntimeStatus, SessionLocation, SessionStatus, WorkerStatus
 
 log = logging.getLogger(__name__)
 SWEEP_SECONDS = 15
@@ -154,6 +154,7 @@ class ClaudeRuntimeService:
                              .values(last_heartbeat_at=datetime.now(UTC)))
             rows = (await db.execute(select(CodingSession.id, CodingSession.status).where(
                 CodingSession.last_activity_at >= cutoff,
+                CodingSession.location == SessionLocation.SERVER.value,
                 CodingSession.status != SessionStatus.STOPPED))).all()
         for session_id, status in rows:
             if self.is_local(session_id) or await self.deps.broker.get(owner_key(session_id)):

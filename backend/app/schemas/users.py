@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, EmailStr, Field, SecretStr
 
-from app.models.enums import RoleName
+from app.models.enums import ClaudeEligibilityStatus, RoleName
 from app.schemas.common import ORMModel
 
 
@@ -32,6 +32,8 @@ class UserOut(ORMModel):
     is_active: bool
     role_names: list[str] = Field(serialization_alias="roles")
     monthly_budget_usd: Decimal | None
+    claude_access_eligible: str = ClaudeEligibilityStatus.PENDING.value
+    claude_eligibility_note: str | None = None
     last_login_at: datetime | None
     created_at: datetime
     updated_at: datetime
@@ -50,6 +52,8 @@ class UserCreate(BaseModel):
     roles: list[RoleName] = Field(default_factory=lambda: [RoleName.DEVELOPER])
     monthly_budget_usd: Decimal | None = Field(default=None, ge=0)
     external_subject: str | None = Field(default=None, max_length=255)
+    claude_access_eligible: ClaudeEligibilityStatus = ClaudeEligibilityStatus.PENDING
+    claude_eligibility_note: str | None = Field(default=None, max_length=1000)
 
 
 class UserUpdate(BaseModel):
@@ -59,6 +63,8 @@ class UserUpdate(BaseModel):
     is_active: bool | None = None
     roles: list[RoleName] | None = None
     monthly_budget_usd: Decimal | None = Field(default=None, ge=0)
+    claude_access_eligible: ClaudeEligibilityStatus | None = None
+    claude_eligibility_note: str | None = Field(default=None, max_length=1000)
     profile: dict | None = None
 
 

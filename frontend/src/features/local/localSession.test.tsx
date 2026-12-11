@@ -1,0 +1,244 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthProvider } from '@/auth/AuthProvider';
+import { clearAccessToken, setAccessToken } from '@/auth/tokenStorage';
+import { DevicesSection } from '@/components/shared/DevicesSection';
+import { NewLocalSessionDialog } from '@/features/local/NewLocalSessionDialog';
+import type { DesktopBridge, DesktopLocalAgent } from '@/platform/desktop';
+import { server } from '@/test/msw/server';
+
+function makeMe(eligibility: 'PENDING' | 'APPROVED' | 'DENIED') {
+  return {
+    id: 'user-dev-1',
+    employee_id: 'E100',
+    username: 'devuser',
+    email: 'dev@example.com',
+    display_name: 'Dev User',
+    department: null,
+    is_active: true,
+    roles: ['DEVELOPER'],
+    monthly_budget_usd: '50.00',
+    claude_access_eligible: eligibility,
+    claude_eligibility_note: null,
+    last_login_at: null,
+    created_at: '2026-12-10T00:00:00Z',
+    updated_at: '2026-12-10T00:00:00Z',
+    permissions: ['coding:use', 'local:sessions'],
+  };
+}
+
+function makeMockDesktop(overrides?: Partial<DesktopLocalAgent>): DesktopBridge {
+  const localAgent: DesktopLocalAgent = {
+    checkRuntime: vi.fn().mockResolvedValue({
+      ok: true,
+      sdkFound: true,
+      shellFound: true,
+      platform: 'win32',
+      issues: [],
+    }),
+    pickFolder: vi.fn().mockResolvedValue({ ok: true, folder: 'D:\\Projects\\demo-app' }),
+    registerDevice: vi.fn().mockResolvedValue({
+      ok: true,
+      deviceId: 'dev-uuid-1',
+      name: 'DEV-LAPTOP',
+      platform: 'win32',
+    }),
+    deviceInfo: vi.fn().mockResolvedValue({
+      deviceId: 'dev-uuid-1',
+      name: 'DEV-LAPTOP',
+      platform: 'win32',
+    }),
+    startSession: vi.fn().mockResolvedValue({ ok: true }),
+    sendPrompt: vi.fn().mockResolvedValue({ ok: true }),
+    decideApproval: vi.fn().mockResolvedValue({ ok: true }),
+    setPermissionMode: vi.fn().mockResolvedValue({ ok: true, mode: 'default' }),
+    interrupt: vi.fn().mockResolvedValue({ ok: true }),
+    stop: vi.fn().mockResolvedValue({ ok: true }),
+    listFiles: vi.fn().mockResolvedValue({
+      root: { path: '', name: 'demo-app', type: 'directory', size: 0, children: [] },
+      truncated: false,
+      entries: 0,
+    }),
+    readFile: vi.fn().mockResolvedValue({
+      path: 'README.md',
+      content: '# Demo',
+      size: 6,
+      sensitive: false,
+    }),
+    gitChanges: vi.fn().mockResolvedValue({ isRepo: true, branch: 'main', files: [] }),
+    gitDiff: vi.fn().mockResolvedValue({ diff: '', original: '', modified: '' }),
+    onEvent: vi.fn().mockReturnValue(() => {}),
+    onState: vi.fn().mockReturnValue(() => {}),
+    ...overrides,
+  };
+
+  return {
+    platform: 'win32',
+    serverUrl: 'http://localhost:8000',
+    savedToken: null,
+    saveToken: vi.fn(),
+    clearToken: vi.fn(),
+    onOpenLink: vi.fn().mockReturnValue(() => {}),
+    focusWindow: vi.fn(),
+    localAgent,
+  };
+}
+
+describe('Local Claude Code UI (NewLocalSessionDialog & DevicesSection)', () => {
+  beforeEach(() => {
+    clearAccessToken();
+    setAccessToken('test-jwt', Math.floor(Date.now() / 1000) + 3600);
+    delete window.laconicDesktop;
+  });
+
+  afterEach(() => {
+    delete window.laconicDesktop;
+    clearAccessToken();
+  });
+
+  it('blocks local session creation with neutral compliance message when eligibility is PENDING', async () => {
+    window.laconicDesktop = makeMockDesktop();
+    server.use(http.get('/api/v1/users/me', () => HttpResponse.json(makeMe('PENDING'))));
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <MemoryRouter>
+            <NewLocalSessionDialog open onOpenChange={() => {}} />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(/Claude access is not enabled for this account\/region/i),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: /start local session/i })).toBeDisabled();
+  });
+
+  it('creates a local session when APPROVED in desktop app and navigates to /local/:id', async () => {
+    const user = userEvent.setup();
+    window.laconicDesktop = makeMockDesktop();
+    let capturedBody: Record<string, unknown> | null = null;
+
+    server.use(
+      http.get('/api/v1/users/me', () => HttpResponse.json(makeMe('APPROVED'))),
+      http.post('/api/v1/sessions', async ({ request }) => {
+        capturedBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(
+          {
+            id: 'sess-local-123',
+            user_id: 'user-dev-1',
+            workspace_id: 'ws-1',
+            project_id: null,
+            location: 'local',
+            local_folder: capturedBody.local_folder,
+            device_id: capturedBody.device_id,
+            title: capturedBody.title,
+            model: capturedBody.model,
+            permission_mode: capturedBody.permission_mode,
+            status: 'CREATED',
+            turn_count: 0,
+            total_input_tokens: 0,
+            total_output_tokens: 0,
+            estimated_cost_usd: '0.000000',
+            created_at: '2026-12-11T10:00:00Z',
+            updated_at: '2026-12-11T10:00:00Z',
+            last_activity_at: null,
+          },
+          { status: 201 },
+        );
+      }),
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/']}>
+            <Routes>
+              <Route path="/" element={<NewLocalSessionDialog open onOpenChange={() => {}} />} />
+              <Route path="/local/:sessionId" element={<div data-testid="local-page">Opened</div>} />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    const browseBtn = await screen.findByRole('button', { name: /browse/i });
+    await waitFor(() => expect(browseBtn).not.toBeDisabled());
+    await user.click(browseBtn);
+
+    await waitFor(() =>
+      expect(screen.getByDisplayValue('D:\\Projects\\demo-app')).toBeInTheDocument(),
+    );
+
+    const startBtn = screen.getByRole('button', { name: /start local session/i });
+    await waitFor(() => expect(startBtn).not.toBeDisabled());
+    await user.click(startBtn);
+
+    await waitFor(() => expect(screen.getByTestId('local-page')).toBeInTheDocument());
+    expect(capturedBody).toMatchObject({
+      location: 'local',
+      local_folder: 'D:\\Projects\\demo-app',
+      device_id: 'dev-uuid-1',
+    });
+  });
+
+  it('lists connected devices and revokes a device on confirmation', async () => {
+    const user = userEvent.setup();
+    let revoked = false;
+    server.use(
+      http.get('/api/v1/devices', () =>
+        HttpResponse.json([
+          {
+            id: 'dev-1',
+            user_id: 'user-dev-1',
+            name: 'WORKSTATION-01',
+            platform: 'win32',
+            app_version: '0.2.0',
+            last_seen_at: '2026-12-11T09:00:00Z',
+            revoked_at: revoked ? '2026-12-11T10:00:00Z' : null,
+            created_at: '2026-12-10T00:00:00Z',
+          },
+        ]),
+      ),
+      http.delete('/api/v1/devices/dev-1', () => {
+        revoked = true;
+        return HttpResponse.json({
+          id: 'dev-1',
+          user_id: 'user-dev-1',
+          name: 'WORKSTATION-01',
+          platform: 'win32',
+          app_version: '0.2.0',
+          last_seen_at: '2026-12-11T09:00:00Z',
+          revoked_at: '2026-12-11T10:00:00Z',
+          created_at: '2026-12-10T00:00:00Z',
+        });
+      }),
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <DevicesSection />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('WORKSTATION-01')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /revoke workstation-01/i }));
+    await user.click(screen.getByRole('button', { name: /^confirm$/i }));
+
+    await waitFor(() => expect(revoked).toBe(true));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /revoke workstation-01/i })).not.toBeInTheDocument(),
+    );
+  });
+});

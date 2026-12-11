@@ -40,7 +40,11 @@ async def test_dev_token_login_and_me(client, api):
     me = await client.get("/users/me", headers={"Authorization": f"Bearer {token}"})
     assert me.status_code == 200
     data = me.json()
-    assert data["username"] == "alice" and data["roles"] == ["DEVELOPER"] and data["permissions"] == ["coding:use"]
+    assert (
+        data["username"] == "alice"
+        and data["roles"] == ["DEVELOPER"]
+        and data["permissions"] == ["coding:use", "local:sessions"]
+    )
     unknown = await client.post("/auth/dev-token", json={**login, "username": "nobody"})
     assert unknown.status_code == 401
     assert unknown.json()["error"]["message"] == wrong.json()["error"]["message"]

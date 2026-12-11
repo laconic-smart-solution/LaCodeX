@@ -30,6 +30,53 @@ contextBridge.exposeInMainWorld('laconicDesktop', {
     addFolder: () => ipcRenderer.invoke('desktop:pc-add'),
     removeFolder: (folder: string) => ipcRenderer.invoke('desktop:pc-remove', folder),
   },
+  /** Local ("On this computer") Claude Code agent sessions. Secrets stay in Main Process. */
+  localAgent: {
+    checkRuntime: () => ipcRenderer.invoke('desktop:local-check'),
+    pickFolder: () => ipcRenderer.invoke('desktop:local-pick-folder'),
+    registerDevice: () => ipcRenderer.invoke('desktop:local-register-device'),
+    deviceInfo: () => ipcRenderer.invoke('desktop:local-device-info'),
+    startSession: (params: {
+      sessionId: string;
+      projectFolder: string;
+      model: string;
+      permissionMode: 'default' | 'acceptEdits' | 'plan';
+      allowAcceptEdits: boolean;
+      deviceId?: string;
+    }) => ipcRenderer.invoke('desktop:local-start', params),
+    sendPrompt: (sessionId: string, content: string) =>
+      ipcRenderer.invoke('desktop:local-prompt', sessionId, content),
+    decideApproval: (
+      sessionId: string,
+      approvalId: string,
+      decision: 'approve' | 'deny',
+      message?: string,
+    ) => ipcRenderer.invoke('desktop:local-approval', sessionId, approvalId, decision, message),
+    setPermissionMode: (sessionId: string, mode: 'default' | 'acceptEdits' | 'plan') =>
+      ipcRenderer.invoke('desktop:local-mode', sessionId, mode),
+    interrupt: (sessionId: string) => ipcRenderer.invoke('desktop:local-interrupt', sessionId),
+    stop: (sessionId: string) => ipcRenderer.invoke('desktop:local-stop', sessionId),
+    listFiles: (folder: string, relPath?: string) =>
+      ipcRenderer.invoke('desktop:local-files', folder, relPath),
+    readFile: (folder: string, relPath: string) =>
+      ipcRenderer.invoke('desktop:local-read', folder, relPath),
+    gitChanges: (folder: string) => ipcRenderer.invoke('desktop:local-git-changes', folder),
+    gitDiff: (folder: string, relPath?: string) =>
+      ipcRenderer.invoke('desktop:local-git-diff', folder, relPath),
+    onEvent: (callback: (event: unknown) => void) => {
+      const listener = (_event: unknown, payload: unknown) => callback(payload);
+      ipcRenderer.on('desktop:local-event', listener);
+      return () => ipcRenderer.removeListener('desktop:local-event', listener);
+    },
+    onState: (callback: (state: { sessionId: string; state: string; error?: string; exitCode?: number }) => void) => {
+      const listener = (
+        _event: unknown,
+        payload: { sessionId: string; state: string; error?: string; exitCode?: number },
+      ) => callback(payload);
+      ipcRenderer.on('desktop:local-state', listener);
+      return () => ipcRenderer.removeListener('desktop:local-state', listener);
+    },
+  },
   setServer: (value: string, allowPlainText: boolean) =>
     ipcRenderer.invoke('desktop:set-server', value, allowPlainText),
 });

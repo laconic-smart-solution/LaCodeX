@@ -24,9 +24,101 @@ export interface DesktopPc {
   removeFolder: (folder: string) => Promise<string[]>;
 }
 
+export type LocalPermissionMode = 'default' | 'acceptEdits' | 'plan';
+
+export interface LocalRuntimeCheck {
+  ok: boolean;
+  sdkFound: boolean;
+  shellFound: boolean;
+  platform: string;
+  issues: string[];
+}
+
+export interface LocalTreeNode {
+  path: string;
+  name: string;
+  type: 'file' | 'directory';
+  size: number;
+  children?: LocalTreeNode[];
+}
+
+export interface LocalGitChange {
+  status: string;
+  path: string;
+}
+
+export interface LocalSessionEventPayload {
+  event_id: string;
+  session_id: string;
+  sequence: number | null;
+  type: string;
+  data: Record<string, unknown>;
+  created_at: string;
+  ephemeral?: boolean;
+}
+
+export interface LocalHostStatePayload {
+  sessionId: string;
+  state: 'connected' | 'disconnected' | 'error' | string;
+  error?: string;
+  exitCode?: number;
+}
+
+/** Local ("On this computer") Claude Code host controlled by Electron Main Process. */
+export interface DesktopLocalAgent {
+  checkRuntime: () => Promise<LocalRuntimeCheck>;
+  pickFolder: () => Promise<
+    { ok: true; folder: string } | { ok: false; canceled?: boolean; error?: string }
+  >;
+  registerDevice: () => Promise<
+    { ok: true; deviceId: string; name: string; platform: string } | { ok: false; error: string }
+  >;
+  deviceInfo: () => Promise<{ deviceId: string | null; name: string; platform: string }>;
+  startSession: (params: {
+    sessionId: string;
+    projectFolder: string;
+    model: string;
+    permissionMode: LocalPermissionMode;
+    allowAcceptEdits: boolean;
+    deviceId?: string;
+  }) => Promise<{ ok: true } | { ok: false; code?: string; error: string }>;
+  sendPrompt: (sessionId: string, content: string) => Promise<{ ok: boolean; error?: string }>;
+  decideApproval: (
+    sessionId: string,
+    approvalId: string,
+    decision: 'approve' | 'deny',
+    message?: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  setPermissionMode: (
+    sessionId: string,
+    mode: LocalPermissionMode,
+  ) => Promise<{ ok: boolean; mode?: LocalPermissionMode }>;
+  interrupt: (sessionId: string) => Promise<{ ok: boolean }>;
+  stop: (sessionId: string) => Promise<{ ok: boolean }>;
+  listFiles: (
+    folder: string,
+    relPath?: string,
+  ) => Promise<{ root: LocalTreeNode; truncated: boolean; entries: number }>;
+  readFile: (
+    folder: string,
+    relPath: string,
+  ) => Promise<{ path: string; content: string; size: number; sensitive: boolean }>;
+  gitChanges: (
+    folder: string,
+  ) => Promise<{ isRepo: boolean; branch: string; files: LocalGitChange[] }>;
+  gitDiff: (
+    folder: string,
+    relPath?: string,
+  ) => Promise<{ diff: string; original: string | null; modified: string | null }>;
+  onEvent: (callback: (event: LocalSessionEventPayload) => void) => () => void;
+  onState: (callback: (state: LocalHostStatePayload) => void) => () => void;
+}
+
 export interface DesktopBridge {
   /** Missing in desktop app 0.1. */
   pc?: DesktopPc;
+  /** Present in desktop builds with local Claude Code support. */
+  localAgent?: DesktopLocalAgent;
   platform: string;
   serverUrl: string | null;
   savedToken: { token: string; expiresAt: number } | null;

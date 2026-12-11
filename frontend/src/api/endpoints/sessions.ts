@@ -53,6 +53,9 @@ export const sessionsApi = {
   resume(sessionId: string) {
     return apiFetch<SessionOut>(`/sessions/${sessionId}/resume`, { method: 'POST' });
   },
+  delete(sessionId: string) {
+    return apiFetch<void>(`/sessions/${sessionId}`, { method: 'DELETE' });
+  },
   events(sessionId: string, afterSequence = 0, limit = 500) {
     return apiFetch<SessionEventOut[]>(`/sessions/${sessionId}/events`, {
       query: { after_sequence: afterSequence, limit },

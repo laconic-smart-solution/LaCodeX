@@ -4,7 +4,7 @@ import { type FormEvent, useState } from 'react';
 import { extractFieldErrors, isApiError } from '@/api/client';
 import { usersApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
-import type { RoleName, UserOut } from '@/api/types';
+import type { ClaudeEligibilityStatus, RoleName, UserOut } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { CopyId } from '@/components/shared/CopyId';
 import { type ColumnDef, DataTable } from '@/components/shared/DataTable';
@@ -26,6 +26,7 @@ import { formatEstimatedUsd, formatShortDate } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui';
 
 const ALL_ROLES: RoleName[] = ['DEVELOPER', 'AUDITOR', 'INFRA_ADMIN', 'SUPER_ADMIN'];
+const ELIGIBILITY_OPTIONS: ClaudeEligibilityStatus[] = ['PENDING', 'APPROVED', 'DENIED'];
 const PAGE_SIZE = 25;
 
 export function AdminUsersPage() {
@@ -51,6 +52,8 @@ export function AdminUsersPage() {
   const [newDeptCode, setNewDeptCode] = useState('');
   const [newBudget, setNewBudget] = useState('');
   const [newRoles, setNewRoles] = useState<RoleName[]>(['DEVELOPER']);
+  const [newEligibility, setNewEligibility] = useState<ClaudeEligibilityStatus>('PENDING');
+  const [newEligibilityNote, setNewEligibilityNote] = useState('');
   const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
 
   // Edit user dialog
@@ -63,6 +66,8 @@ export function AdminUsersPage() {
   const [editPassword, setEditPassword] = useState('');
   const [editBudget, setEditBudget] = useState('');
   const [editRoles, setEditRoles] = useState<RoleName[]>([]);
+  const [editEligibility, setEditEligibility] = useState<ClaudeEligibilityStatus>('PENDING');
+  const [editEligibilityNote, setEditEligibilityNote] = useState('');
 
   // Create department dialog
   const [deptDialogOpen, setDeptDialogOpen] = useState(false);
@@ -98,6 +103,8 @@ export function AdminUsersPage() {
         department_code: newDeptCode || null,
         roles: newRoles,
         monthly_budget_usd: newBudget.trim() ? newBudget.trim() : null,
+        claude_access_eligible: newEligibility,
+        claude_eligibility_note: newEligibilityNote.trim() || null,
       });
       if (newPassword) await usersApi.setPassword(created.id, newPassword);
       return created;
@@ -113,6 +120,8 @@ export function AdminUsersPage() {
       setNewDeptCode('');
       setNewBudget('');
       setNewRoles(['DEVELOPER']);
+      setNewEligibility('PENDING');
+      setNewEligibilityNote('');
       setCreateErrors({});
       addToast({
         title: 'User created',
@@ -142,6 +151,8 @@ export function AdminUsersPage() {
         is_active: editActive,
         monthly_budget_usd: editBudget.trim() ? editBudget.trim() : null,
         roles: canAssignRoles ? editRoles : undefined,
+        claude_access_eligible: editEligibility,
+        claude_eligibility_note: editEligibilityNote.trim() || null,
       });
     },
     onSuccess: (updated) => {
@@ -192,6 +203,10 @@ export function AdminUsersPage() {
     setEditActive(u.is_active);
     setEditBudget(u.monthly_budget_usd ?? '');
     setEditRoles(u.roles as RoleName[]);
+    setEditEligibility(
+      (u.claude_access_eligible as ClaudeEligibilityStatus) || 'PENDING',
+    );
+    setEditEligibilityNote(u.claude_eligibility_note ?? '');
   };
 
   const toggleRole = (list: RoleName[], setList: (next: RoleName[]) => void, role: RoleName) => {
@@ -252,6 +267,20 @@ export function AdminUsersPage() {
       key: 'status',
       header: 'Status',
       cell: (u) => <StatusBadge status={u.is_active ? 'ACTIVE' : 'INACTIVE'} />,
+    },
+    {
+      key: 'claude_eligibility',
+      header: 'Claude Access',
+      cell: (u) => (
+        <div className="space-y-0.5">
+          <StatusBadge status={u.claude_access_eligible || 'PENDING'} />
+          {u.claude_eligibility_note && (
+            <div className="max-w-[160px] truncate text-[10px] text-muted-foreground" title={u.claude_eligibility_note}>
+              {u.claude_eligibility_note}
+            </div>
+          )}
+        </div>
+      ),
     },
     {
       key: 'last_login',
@@ -522,6 +551,36 @@ export function AdminUsersPage() {
                 />
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label htmlFor="cu-eligibility" className="text-xs font-medium">
+                    Claude access eligibility
+                  </label>
+                  <SelectNative
+                    id="cu-eligibility"
+                    value={newEligibility}
+                    onChange={(e) => setNewEligibility(e.target.value as ClaudeEligibilityStatus)}
+                  >
+                    {ELIGIBILITY_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </SelectNative>
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="cu-eligibility-note" className="text-xs font-medium">
+                    Eligibility note
+                  </label>
+                  <Input
+                    id="cu-eligibility-note"
+                    value={newEligibilityNote}
+                    onChange={(e) => setNewEligibilityNote(e.target.value)}
+                    placeholder="e.g. Compliance ticket #123"
+                  />
+                </div>
+              </div>
+
               <div className="space-y-1.5">
                 <div className="text-xs font-medium">Roles</div>
                 <div className="flex flex-wrap gap-3">
@@ -638,6 +697,36 @@ export function AdminUsersPage() {
                   onChange={(e) => setEditPassword(e.target.value)}
                   placeholder="Leave empty to keep the current one"
                 />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label htmlFor="eu-eligibility" className="text-xs font-medium">
+                    Claude access eligibility
+                  </label>
+                  <SelectNative
+                    id="eu-eligibility"
+                    value={editEligibility}
+                    onChange={(e) => setEditEligibility(e.target.value as ClaudeEligibilityStatus)}
+                  >
+                    {ELIGIBILITY_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </SelectNative>
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="eu-eligibility-note" className="text-xs font-medium">
+                    Eligibility note
+                  </label>
+                  <Input
+                    id="eu-eligibility-note"
+                    value={editEligibilityNote}
+                    onChange={(e) => setEditEligibilityNote(e.target.value)}
+                    placeholder="Reason / compliance ticket"
+                  />
+                </div>
               </div>
 
               <label className="flex items-center gap-2 text-xs font-medium">

@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
-from dataclasses import dataclass
+import uuid
+from dataclasses import dataclass, field
+
+import httpx
 
 from app.claude.client import AgentClientFactory, SdkAgentClientFactory
 from app.claude.computer import ComputerBridge
@@ -41,11 +45,21 @@ class Container:
     terminal: TerminalManager
     github: GitHubAppClient
     computer: ComputerBridge
+    llm_http_client: httpx.AsyncClient
+    _llm_semaphores: dict[uuid.UUID, asyncio.Semaphore] = field(default_factory=dict)
+
+    def llm_semaphore_for(self, user_id: uuid.UUID) -> asyncio.Semaphore:
+        sem = self._llm_semaphores.get(user_id)
+        if sem is None:
+            sem = asyncio.Semaphore(self.settings.llm_proxy_max_concurrent_per_user)
+            self._llm_semaphores[user_id] = sem
+        return sem
 
     @classmethod
     def build(cls, settings: Settings, *, broker: Broker | None = None, gateway: ModelGateway | None = None,
               client_factory: AgentClientFactory | None = None, secrets: SecretStore | None = None,
-              runtime: RuntimeProvider | None = None, github: GitHubAppClient | None = None) -> Container:
+              runtime: RuntimeProvider | None = None, github: GitHubAppClient | None = None,
+              llm_transport: httpx.AsyncBaseTransport | None = None) -> Container:
         database = Database(settings)
         broker = broker or RedisBroker(settings)
         secrets = secrets or EncryptedFileSecretStore(
@@ -65,10 +79,21 @@ class Container:
         runtime_service = ClaudeRuntimeService(runner_deps)
         terminal = TerminalManager(settings, database, runtime, get_command_policy(), tool_policy,
                                    lambda: runtime_service.worker_id)
+        llm_http_client = httpx.AsyncClient(
+            base_url=settings.litellm_base_url.rstrip("/"),
+            timeout=httpx.Timeout(
+                connect=15.0,
+                read=settings.llm_proxy_timeout_seconds,
+                write=30.0,
+                pool=15.0,
+            ),
+            transport=llm_transport,
+        )
         return cls(settings=settings, database=database, broker=broker, secrets=secrets,
                    auth=build_auth_provider(settings), runtime=runtime, gateway=gateway, events=events,
                    tool_policy=tool_policy, permissions=permissions, runtime_service=runtime_service,
-                   terminal=terminal, github=github or GitHubAppClient(settings), computer=computer)
+                   terminal=terminal, github=github or GitHubAppClient(settings), computer=computer,
+                   llm_http_client=llm_http_client)
 
     async def startup(self, *, sweeper: bool = True) -> None:
         self.settings.workspaces_root.mkdir(parents=True, exist_ok=True)
@@ -79,7 +104,12 @@ class Container:
 
     async def shutdown(self) -> None:
         await self.runtime_service.shutdown()
-        for closer in (getattr(self.gateway, "close", None), self.github.close, self.broker.close):
+        for closer in (
+            getattr(self.gateway, "close", None),
+            self.llm_http_client.aclose,
+            self.github.close,
+            self.broker.close,
+        ):
             if closer:
                 try:
                     await closer()

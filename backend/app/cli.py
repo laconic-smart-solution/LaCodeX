@@ -17,9 +17,9 @@ import sys
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.database.session import Database
-from app.models.enums import RoleName
+from app.models.enums import ClaudeEligibilityStatus, RoleName
 from app.runtime.provider import build_runtime_provider
-from app.schemas.users import UserCreate
+from app.schemas.users import UserCreate, UserUpdate
 from app.users.service import UserService
 from app.workspaces.service import WorkspaceService
 
@@ -91,6 +91,30 @@ async def _set_password(args: argparse.Namespace) -> int:
         await database.dispose()
 
 
+async def _set_eligibility(args: argparse.Namespace) -> int:
+    settings = get_settings()
+    database = Database(settings)
+    try:
+        async with database.session() as db:
+            users = UserService(db, WorkspaceService(db, build_runtime_provider(settings), settings))
+            user = await users.get_by_username(args.username)
+            if not user:
+                print(f"error: no user named {args.username}", file=sys.stderr)
+                return 1
+            await users.update(
+                user.id,
+                UserUpdate(
+                    claude_access_eligible=ClaudeEligibilityStatus(args.status),
+                    claude_eligibility_note=args.note,
+                ),
+                actor_id=None,
+            )
+            print(f"set claude_access_eligible={args.status} for {user.username}")
+        return 0
+    finally:
+        await database.dispose()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -112,6 +136,11 @@ def main(argv: list[str] | None = None) -> int:
     pw.add_argument("--only-missing", action="store_true", help="Skip users who already have a password")
     pw.add_argument("--password-stdin", action="store_true", help="Read the password from standard input")
     pw.set_defaults(func=_set_password)
+    elig = sub.add_parser("set-eligibility", help="Set explicit Claude access eligibility for a user")
+    elig.add_argument("--username", required=True)
+    elig.add_argument("--status", required=True, choices=[s.value for s in ClaudeEligibilityStatus])
+    elig.add_argument("--note", default=None)
+    elig.set_defaults(func=_set_eligibility)
     args = parser.parse_args(argv)
     try:
         return asyncio.run(args.func(args))

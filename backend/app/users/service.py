@@ -12,8 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.service import RequestContext, record_audit
 from app.core.errors import AuthenticationError, ConflictError, NotFoundError, ValidationFailedError
-from app.models import Department, Role, User, UserRole
-from app.models.enums import RoleName
+from app.models import Department, DeviceToken, Role, User, UserRole
+from app.models.enums import ClaudeEligibilityStatus, RoleName
 from app.schemas.users import DepartmentCreate, UserCreate, UserUpdate
 from app.security.auth import Identity
 from app.security.passwords import hash_password
@@ -84,6 +84,7 @@ class UserService:
         await self.db.refresh(user, attribute_names=["roles"])
 
     async def create(self, data: UserCreate, *, actor_id: uuid.UUID | None, ctx: RequestContext | None = None) -> User:
+        now = datetime.now(UTC)
         user = User(
             employee_id=data.employee_id,
             username=data.username,
@@ -92,6 +93,10 @@ class UserService:
             department_id=await self._department(data.department_code),
             monthly_budget_usd=data.monthly_budget_usd,
             external_subject=data.external_subject,
+            claude_access_eligible=data.claude_access_eligible.value,
+            claude_eligibility_note=data.claude_eligibility_note,
+            claude_eligibility_updated_at=now if data.claude_access_eligible != ClaudeEligibilityStatus.PENDING else None,
+            claude_eligibility_updated_by=actor_id if data.claude_access_eligible != ClaudeEligibilityStatus.PENDING else None,
         )
         self.db.add(user)
         try:
@@ -117,10 +122,27 @@ class UserService:
             changes["email"] = str(changes["email"]).lower()
         if changes.get("is_active") is False and actor_id == user.id:
             raise ValidationFailedError("You cannot deactivate your own account")
+        eligibility_changed = "claude_access_eligible" in changes and changes["claude_access_eligible"] is not None
+        if eligibility_changed:
+            val = changes["claude_access_eligible"]
+            changes["claude_access_eligible"] = val.value if isinstance(val, ClaudeEligibilityStatus) else str(val)
+            user.claude_eligibility_updated_at = datetime.now(UTC)
+            user.claude_eligibility_updated_by = actor_id
         for key, value in changes.items():
             setattr(user, key, value)
         if roles is not None:
             await self._set_roles(user, roles, actor_id)
+        # Immediately revoke active device tokens on deactivation or removal of Claude eligibility.
+        if changes.get("is_active") is False or (
+            eligibility_changed and user.claude_access_eligible != ClaudeEligibilityStatus.APPROVED.value
+        ):
+            from sqlalchemy import update as sa_update
+
+            await self.db.execute(
+                sa_update(DeviceToken)
+                .where(DeviceToken.user_id == user.id, DeviceToken.revoked_at.is_(None))
+                .values(revoked_at=datetime.now(UTC))
+            )
         try:
             await self.db.flush()
         except IntegrityError as exc:

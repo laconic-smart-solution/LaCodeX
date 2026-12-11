@@ -73,8 +73,8 @@ def migrated(base_settings: Settings) -> None:
 
 
 TABLES = ["audit_logs", "usage_records", "approval_requests", "session_events", "runtime_instances",
-          "coding_sessions", "repositories", "projects", "api_identities", "workspaces", "user_roles", "users",
-          "departments", "runtime_workers"]
+          "device_tokens", "coding_sessions", "devices", "repositories", "projects", "api_identities", "workspaces",
+          "user_roles", "users", "departments", "runtime_workers"]
 
 
 @pytest.fixture

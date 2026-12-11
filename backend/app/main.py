@@ -9,7 +9,21 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import admin, auth, files, github, health, projects, sessions, usage, users, workspaces, ws
+from app.api.v1 import (
+    admin,
+    auth,
+    devices,
+    files,
+    github,
+    health,
+    llm,
+    projects,
+    sessions,
+    usage,
+    users,
+    workspaces,
+    ws,
+)
 from app.core.config import Settings, get_settings
 from app.core.container import Container
 from app.core.errors import install_exception_handlers
@@ -79,7 +93,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         return response
 
     api = APIRouter(prefix=settings.api_prefix)
-    for module in (health, auth, users, workspaces, projects, sessions, files, usage, admin, github, ws):
+    for module in (health, auth, users, devices, workspaces, projects, sessions, files, usage, admin, github, llm, ws):
         api.include_router(module.router)
     app.include_router(api)
     return app

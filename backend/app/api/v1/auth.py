@@ -42,6 +42,17 @@ async def issue_dev_token(body: DevTokenRequest, container: ContainerDep, users:
 
 
 @router.post("/logout", response_model=Message, summary="Record a logout")
-async def logout(user: CurrentUser, ctx: CtxDep, db: DbDep) -> Message:
-    await record_audit(db, "auth.logout", actor_id=user.id, resource_type="user", resource_id=user.id, context=ctx)
+async def logout(user: CurrentUser, ctx: CtxDep, db: DbDep, container: ContainerDep) -> Message:
+    from app.devices.service import DeviceService
+
+    revoked = await DeviceService(db, container.settings).revoke_all_for_user(user.id)
+    await record_audit(
+        db,
+        "auth.logout",
+        actor_id=user.id,
+        resource_type="user",
+        resource_id=user.id,
+        details={"revoked_device_tokens": revoked},
+        context=ctx,
+    )
     return Message(message="Logged out. Discard the access token on the client.")

@@ -23,7 +23,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, Timestamps, UUIDPk
-from app.models.enums import IdentityKind, check_in
+from app.models.enums import ClaudeEligibilityStatus, IdentityKind, check_in
 
 
 class Department(UUIDPk, Timestamps, Base):
@@ -47,6 +47,7 @@ class User(UUIDPk, Timestamps, Base):
     __tablename__ = "users"
     __table_args__ = (
         Index("uq_users_email_lower", text("lower(email)"), unique=True),
+        CheckConstraint(check_in("claude_access_eligible", ClaudeEligibilityStatus), name="claude_access_eligible"),
     )
 
     employee_id: Mapped[str] = mapped_column(String(64), unique=True)
@@ -64,6 +65,15 @@ class User(UUIDPk, Timestamps, Base):
     monthly_budget_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 4))
     # scrypt hash; NULL means the account cannot sign in with a password.
     password_hash: Mapped[str | None] = mapped_column(String(255))
+    # Explicit compliance decision for local/proxy Claude access (never inferred from IP).
+    claude_access_eligible: Mapped[str] = mapped_column(
+        String(20), default=ClaudeEligibilityStatus.PENDING, server_default=ClaudeEligibilityStatus.PENDING.value
+    )
+    claude_eligibility_note: Mapped[str | None] = mapped_column(Text)
+    claude_eligibility_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    claude_eligibility_updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
     profile: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
 
     department: Mapped[Department | None] = relationship(lazy="joined")
@@ -131,3 +141,52 @@ class ApiIdentity(UUIDPk, Timestamps, Base):
     status: Mapped[str] = mapped_column(String(20), default="ACTIVE", server_default="ACTIVE")
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     metadata_: Mapped[dict] = mapped_column("metadata", JSONB, default=dict, server_default=text("'{}'::jsonb"))
+
+
+class Device(UUIDPk, Timestamps, Base):
+    """A registered desktop installation authorized to run local coding sessions."""
+
+    __tablename__ = "devices"
+    __table_args__ = (
+        Index("ix_devices_user_active", "user_id", "revoked_at"),
+        UniqueConstraint("user_id", "fingerprint", name="uq_devices_user_fingerprint"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(200))
+    platform: Mapped[str] = mapped_column(String(40))
+    fingerprint: Mapped[str] = mapped_column(String(128))
+    app_version: Mapped[str | None] = mapped_column(String(64))
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DeviceToken(UUIDPk, Base):
+    """Short-lived opaque token issued to a local desktop session for the LLM proxy.
+
+    Only the SHA-256 hex digest is stored in PostgreSQL; the raw token is returned once.
+    """
+
+    __tablename__ = "device_tokens"
+    __table_args__ = (
+        Index("ix_device_tokens_device_revoked", "device_id", "revoked_at"),
+        Index("ix_device_tokens_user_session", "user_id", "session_id"),
+    )
+
+    device_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("devices.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("coding_sessions.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    token_prefix: Mapped[str] = mapped_column(String(16))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
