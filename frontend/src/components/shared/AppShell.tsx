@@ -15,6 +15,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@/auth/AuthProvider';
 import { CommandPalette } from '@/components/immersive/CommandPalette';
 import { cn } from '@/lib/utils';
+import { useDesktopLinks } from '@/platform/useDesktopLinks';
 import { useUiStore } from '@/stores/ui';
 import { CopyId } from './CopyId';
 import { ProfileDialog } from './ProfileDialog';
@@ -85,6 +86,7 @@ function ToastViewport() {
 }
 
 export function AppShell() {
+  useDesktopLinks();
   const { can, logout, authMode } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();

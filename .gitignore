@@ -25,6 +25,11 @@ logs/
 Thumbs.db
 .DS_Store
 
+# desktop
+desktop/node_modules/
+desktop/dist/
+desktop/release/
+
 # frontend
 frontend/node_modules/
 frontend/dist/

@@ -1,6 +1,6 @@
 # Laconic AI Workspace Desktop: build plan
 
-Status: plan only, nothing built yet. Target platforms: Windows 10/11, macOS 13+ (Apple silicon and Intel), Linux (Ubuntu 22.04+, Fedora 39+, Debian 12+).
+Status: phase 1 (the website in a desktop window) is built, see [desktop/README.md](../desktop/README.md). Local sessions, terminal, browser tabs and computer control are not built. Target platforms: Windows 10/11, macOS 13+ (Apple silicon and Intel), Linux (Ubuntu 22.04+, Fedora 39+, Debian 12+).
 
 ## 1. Goal
 

@@ -1,3 +1,5 @@
+import { getDesktop } from '@/platform/desktop';
+
 export type AuthMode = 'dev' | 'trusted_header';
 
 const SESSION_TOKEN_KEY = 'laconic_dev_token';
@@ -5,6 +7,8 @@ const SESSION_EXPIRES_KEY = 'laconic_dev_token_expires_at';
 
 let memoryToken: string | null = null;
 let memoryExpiresAt: number | null = null;
+// The desktop bridge is read-only, so remember when its saved token is out of date.
+let savedTokenReplaced = false;
 
 export function getAuthMode(): AuthMode {
   return import.meta.env.VITE_AUTH_MODE === 'trusted_header' ? 'trusted_header' : 'dev';
@@ -15,6 +19,13 @@ export function getAccessToken(): string | null {
 
   let token = memoryToken;
   let expiresAt = memoryExpiresAt;
+
+  // The desktop app keeps the sign-in in the operating system's secure store.
+  const saved = getDesktop()?.savedToken;
+  if (!token && saved && !savedTokenReplaced) {
+    token = memoryToken = saved.token;
+    expiresAt = memoryExpiresAt = saved.expiresAt;
+  }
 
   if (!token && typeof sessionStorage !== 'undefined') {
     token = sessionStorage.getItem(SESSION_TOKEN_KEY);
@@ -47,6 +58,12 @@ export function setAccessToken(token: string, expiresAt: number): void {
   if (getAuthMode() !== 'dev') return;
   memoryToken = token;
   memoryExpiresAt = expiresAt;
+  const desktop = getDesktop();
+  if (desktop) {
+    savedTokenReplaced = true;
+    desktop.saveToken(token, expiresAt);
+    return;
+  }
   if (typeof sessionStorage !== 'undefined') {
     sessionStorage.setItem(SESSION_TOKEN_KEY, token);
     sessionStorage.setItem(SESSION_EXPIRES_KEY, String(expiresAt));
@@ -56,6 +73,11 @@ export function setAccessToken(token: string, expiresAt: number): void {
 export function clearAccessToken(): void {
   memoryToken = null;
   memoryExpiresAt = null;
+  const desktop = getDesktop();
+  if (desktop) {
+    savedTokenReplaced = true;
+    desktop.clearToken();
+  }
   if (typeof sessionStorage !== 'undefined') {
     sessionStorage.removeItem(SESSION_TOKEN_KEY);
     sessionStorage.removeItem(SESSION_EXPIRES_KEY);

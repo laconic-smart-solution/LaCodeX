@@ -1,6 +1,7 @@
 import { getAccessToken, getAuthMode } from '@/auth/tokenStorage';
 import type { SocketConnectionState } from '@/stores/ui';
 import type { AgentClientFrame, AgentServerFrame, SessionEventEnvelope } from './types';
+import { getDesktop } from '@/platform/desktop';
 
 export interface WebSocketLike {
   readyState: number;
@@ -39,8 +40,11 @@ const FATAL_CLOSE_CODES = new Set([4401, 4403, 4404]);
 const WS_OPEN = 1;
 
 export function buildWsUrl(path: string, params?: Record<string, string | number | undefined>): string {
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const url = new URL(`${protocol}//${window.location.host}/api/v1${path}`);
+  // The desktop app is not served by the API server, so sockets go to it directly.
+  const base = new URL(getDesktop()?.serverUrl ?? window.location.origin);
+  const protocol = base.protocol === 'https:' ? 'wss:' : 'ws:';
+  const prefix = base.pathname.replace(/\/+$/, '');
+  const url = new URL(`${protocol}//${base.host}${prefix}/api/v1${path}`);
   if (getAuthMode() === 'dev') {
     const token = getAccessToken();
     if (token) url.searchParams.set('access_token', token);

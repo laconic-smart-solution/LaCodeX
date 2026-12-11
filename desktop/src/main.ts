@@ -1,0 +1,265 @@
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  nativeImage,
+  net,
+  session,
+  shell,
+  Tray,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
+  type MenuItemConstructorOptions,
+} from 'electron';
+import path from 'node:path';
+import { handleScheme, registerScheme } from './protocol';
+import { clearToken, getServerUrl, loadToken, saveToken, setServerUrl } from './store';
+import {
+  APP_ORIGIN,
+  type DeepLink,
+  isApiPath,
+  isAppUrl,
+  isPlainTextRemote,
+  normalizeServerUrl,
+  parseDeepLink,
+  SETUP_PATH,
+} from './urls';
+
+const root = app.getAppPath();
+const webDir = app.isPackaged
+  ? path.join(process.resourcesPath, 'web')
+  : path.join(root, '..', 'frontend', 'dist');
+const iconPath = path.join(root, 'static', 'icon.png');
+
+// Lets tests run beside a real install without touching its saved sign-in.
+if (process.env.LACONIC_USER_DATA) app.setPath('userData', process.env.LACONIC_USER_DATA);
+
+let window: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let pendingLink: DeepLink | null = null;
+let linksReady = false;
+
+function startUrl(): string {
+  return `${APP_ORIGIN}${getServerUrl() ? '/' : SETUP_PATH}`;
+}
+
+function showWindow(): void {
+  if (!window) return createWindow();
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+
+function openLink(value: string): void {
+  const link = parseDeepLink(value);
+  if (!link) return;
+  pendingLink = link;
+  showWindow();
+  flushLink();
+}
+
+function flushLink(): void {
+  if (!window || !linksReady || !pendingLink) return;
+  window.webContents.send('desktop:open-link', pendingLink);
+  pendingLink = null;
+}
+
+function createWindow(): void {
+  linksReady = false;
+  window = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 760,
+    minHeight: 560,
+    backgroundColor: '#0b0c10',
+    icon: iconPath,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webviewTag: false,
+      spellcheck: true,
+    },
+  });
+  window.once('ready-to-show', () => window?.show());
+  window.on('closed', () => {
+    window = null;
+  });
+  window.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) linksReady = false;
+  });
+  void window.loadURL(startUrl());
+}
+
+/** The window only ever shows the app itself; web links open in the user's browser. */
+function lockDownContents(): void {
+  const openOutside = (url: string) => {
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
+  };
+  app.on('web-contents-created', (_event, contents) => {
+    contents.setWindowOpenHandler(({ url }) => {
+      openOutside(url);
+      return { action: 'deny' };
+    });
+    contents.on('will-navigate', (event, url) => {
+      if (isAppUrl(url) && !isApiPath(new URL(url).pathname)) return;
+      event.preventDefault();
+      openOutside(url);
+    });
+    contents.on('will-attach-webview', (event) => event.preventDefault());
+  });
+}
+
+/** Needs the app to be ready. */
+function limitPermissions(): void {
+  const allowed = new Set(['notifications', 'clipboard-sanitized-write', 'clipboard-read']);
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
+    callback(allowed.has(permission) && isAppUrl(contents.getURL()));
+  });
+  session.defaultSession.setPermissionCheckHandler(
+    (_contents, permission, origin) => allowed.has(permission) && isAppUrl(origin),
+  );
+}
+
+function fromApp(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
+  const url = event.senderFrame?.url;
+  return Boolean(url && isAppUrl(url) && event.senderFrame === event.sender.mainFrame);
+}
+
+function fromSetup(event: IpcMainInvokeEvent): boolean {
+  return fromApp(event) && new URL(event.senderFrame!.url).pathname === SETUP_PATH;
+}
+
+function registerIpc(): void {
+  ipcMain.on('desktop:init', (event) => {
+    event.returnValue = fromApp(event)
+      ? { serverUrl: getServerUrl(), token: loadToken() }
+      : { serverUrl: null, token: null };
+  });
+  ipcMain.on('desktop:save-token', (event, value: unknown) => {
+    const data = value as { token?: unknown; expiresAt?: unknown } | null;
+    if (!fromApp(event) || typeof data?.token !== 'string' || data.token.length > 4096) return;
+    if (typeof data.expiresAt !== 'number') return;
+    saveToken({ token: data.token, expiresAt: data.expiresAt });
+  });
+  ipcMain.on('desktop:clear-token', (event) => {
+    if (fromApp(event)) clearToken();
+  });
+  ipcMain.on('desktop:ready-for-links', (event) => {
+    if (!fromApp(event)) return;
+    linksReady = true;
+    flushLink();
+  });
+  ipcMain.on('desktop:focus', (event) => {
+    if (fromApp(event)) showWindow();
+  });
+
+  ipcMain.handle('desktop:set-server', async (event, value: unknown, allowPlain: unknown) => {
+    if (!fromSetup(event) || typeof value !== 'string') return { ok: false, error: 'Not allowed' };
+    const server = normalizeServerUrl(value);
+    if (!server) return { ok: false, error: 'Enter an address such as https://ai.example.com' };
+    if (isPlainTextRemote(server) && allowPlain !== true) {
+      return { ok: false, plainText: true, error: 'This address is not encrypted.' };
+    }
+    try {
+      const response = await net.fetch(`${server}/api/v1/health/live`, {
+        signal: AbortSignal.timeout(10_000),
+      });
+      const type = response.headers.get('content-type') ?? '';
+      if (!response.ok || !type.includes('json')) {
+        return { ok: false, error: `That address answered, but it is not a Laconic server.` };
+      }
+    } catch {
+      return { ok: false, error: `Cannot reach ${server}. Check the address and your network.` };
+    }
+    setServerUrl(server);
+    void window?.loadURL(`${APP_ORIGIN}/`);
+    return { ok: true };
+  });
+}
+
+function buildMenus(): void {
+  const mac = process.platform === 'darwin';
+  const go = (route: string) => () => {
+    showWindow();
+    void window?.loadURL(`${APP_ORIGIN}${route}`);
+  };
+  const changeServer: MenuItemConstructorOptions = {
+    label: 'Change server…',
+    click: go(SETUP_PATH),
+  };
+  const template: MenuItemConstructorOptions[] = [
+    ...(mac ? [{ role: 'appMenu' as const }] : []),
+    {
+      label: 'File',
+      submenu: [changeServer, { type: 'separator' }, { role: mac ? 'close' : 'quit' }],
+    },
+    { role: 'editMenu' },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'reload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+      ],
+    },
+    { role: 'windowMenu' },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+
+  tray = new Tray(nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 }));
+  tray.setToolTip('Laconic AI Workspace');
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Open Laconic AI Workspace', click: showWindow },
+      changeServer,
+      { type: 'separator' },
+      { role: 'quit' },
+    ]),
+  );
+  tray.on('click', showWindow);
+}
+
+registerScheme();
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  // Windows and Linux hand links over on the command line; macOS uses open-url.
+  const linkArg = (argv: string[]) => argv.find((arg) => arg.startsWith('laconic://'));
+  app.on('second-instance', (_event, argv) => {
+    showWindow();
+    const link = linkArg(argv);
+    if (link) openLink(link);
+  });
+  app.on('open-url', (event, url) => {
+    event.preventDefault();
+    if (app.isReady()) openLink(url);
+    else pendingLink = parseDeepLink(url);
+  });
+  const first = linkArg(process.argv);
+  if (first) pendingLink = parseDeepLink(first);
+
+  lockDownContents();
+  void app.whenReady().then(() => {
+    app.setAppUserModelId('com.laconic.workspace');
+    limitPermissions();
+    if (app.isPackaged) app.setAsDefaultProtocolClient('laconic');
+    handleScheme(webDir, path.join(root, 'static'));
+    registerIpc();
+    buildMenus();
+    createWindow();
+    app.on('activate', showWindow);
+  });
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+}

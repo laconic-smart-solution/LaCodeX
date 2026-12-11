@@ -1,0 +1,26 @@
+{
+  "name": "laconic-desktop",
+  "productName": "Laconic AI Workspace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop app for the Laconic AI Workspace",
+  "author": "Laconic",
+  "homepage": "https://github.com/laconic-smart-solution/LaCodeX",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "build:web": "cd ../frontend && yarn build",
+    "start": "npm run build && electron .",
+    "test": "npm run build && node --test test/*.test.cjs",
+    "test:smoke": "npm run build && node test/smoke.cjs",
+    "icon": "electron scripts/make-icon.cjs",
+    "dist": "npm run build:web && npm run build && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.0",
+    "typescript": "^5.9.3"
+  }
+}

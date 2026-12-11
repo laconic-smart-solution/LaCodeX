@@ -1,0 +1,39 @@
+appId: com.laconic.workspace
+productName: Laconic AI Workspace
+copyright: Laconic
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - static/**
+  - package.json
+extraResources:
+  - from: ../frontend/dist
+    to: web
+protocols:
+  - name: Laconic AI Workspace
+    schemes: [laconic]
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+artifactName: Laconic-AI-Workspace-${version}-${os}-${arch}.${ext}
+win:
+  target: [nsis]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+mac:
+  category: public.app-category.developer-tools
+  # One download for both Apple silicon and Intel Macs.
+  target:
+    - { target: dmg, arch: [universal] }
+    - { target: zip, arch: [universal] }
+linux:
+  category: Development
+  target: [AppImage, deb]
+  maintainer: Laconic <noreply@example.com>

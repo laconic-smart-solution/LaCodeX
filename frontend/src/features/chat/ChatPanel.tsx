@@ -35,6 +35,7 @@ import { Input } from '@/components/ui/input';
 import { SelectNative } from '@/components/ui/select-native';
 import { Textarea } from '@/components/ui/textarea';
 import { ApprovalDialog } from '@/features/approvals/ApprovalDialog';
+import { notifyInBackground } from '@/platform/desktop';
 import { cn, formatEstimatedUsd } from '@/lib/utils';
 import { AgentSocket } from '@/realtime/agentSocket';
 import { FakeAgentWebSocket, RECORDED_FIXTURES } from '@/realtime/fakeAgentSocket';
@@ -275,6 +276,13 @@ export function ChatPanel({
     [stream?.pendingApprovals],
   );
   const currentApproval = pendingApprovalsList[0] ?? null;
+
+  const hasApproval = Boolean(currentApproval);
+  useEffect(() => {
+    if (hasApproval) {
+      notifyInBackground('Claude is waiting for approval', 'Open the app to allow or deny it.');
+    }
+  }, [hasApproval]);
 
   const effectiveStatus = stream?.status ?? activeSessionMeta?.status ?? 'CREATED';
   const effectivePermMode = (activeSessionMeta?.permission_mode ??
