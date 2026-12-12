@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from urllib.parse import urlparse, urlunparse
 
 from fastapi import APIRouter, Query, Request, Response, status
 
@@ -93,7 +94,21 @@ async def issue_session_device_token(
     raw, token_row = await devices.issue_session_token(
         user, session, device_id=body.device_id if body else None, ctx=ctx
     )
-    base_origin = str(request.base_url).rstrip("/")
+    parsed = urlparse(str(request.base_url).rstrip("/"))
+    scheme = parsed.scheme
+    fwd_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    if fwd_proto in {"http", "https"}:
+        scheme = fwd_proto
+    elif scheme == "http" and parsed.netloc:
+        # Behind SSL-terminating reverse proxies (e.g. Apache) that omit X-Forwarded-Proto,
+        # upgrade to https when the Host matches an https entry in CORS_ORIGINS.
+        host_lower = parsed.netloc.lower()
+        for origin in container.settings.cors_origins:
+            op = urlparse(origin)
+            if op.scheme == "https" and op.netloc.lower() == host_lower:
+                scheme = "https"
+                break
+    base_origin = urlunparse((scheme, parsed.netloc, "", "", "", "")).rstrip("/")
     llm_base_url = f"{base_origin}{container.settings.api_prefix}/llm"
     return DeviceTokenOut(
         token=raw,

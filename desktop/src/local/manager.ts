@@ -255,6 +255,13 @@ export async function startLocalSession(
     saveSessionDeviceToken(params.sessionId, tokenBundle);
   }
 
+  // Always align the LLM proxy base URL with the configured desktop server URL scheme
+  // so SSL-terminating reverse proxies never cause an http->https 302 redirect (POST->GET 405).
+  const configuredServer = getServerUrl();
+  const effectiveLlmBaseUrl = configuredServer
+    ? `${configuredServer.replace(/\/+$/, '')}/api/v1/llm`
+    : tokenBundle.llmBaseUrl;
+
   const permMode = sanitizePermissionMode(params.permissionMode, params.allowAcceptEdits);
   const configDir = path.join(app.getPath('userData'), 'claude-local-config', params.sessionId);
 
@@ -428,7 +435,7 @@ export async function startLocalSession(
       model: params.model,
       permissionMode: permMode,
       allowAcceptEdits: params.allowAcceptEdits,
-      llmBaseUrl: tokenBundle.llmBaseUrl,
+      llmBaseUrl: effectiveLlmBaseUrl,
       deviceToken: tokenBundle.token,
       claudeConfigDir: configDir,
       sdkSessionId: active.sdkSessionId,

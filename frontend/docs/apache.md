@@ -83,6 +83,7 @@ Deploy the contents of `frontend\dist\` to Apache's `DocumentRoot` (for example 
     # </Location>
 
     ProxyPreserveHost On
+    RequestHeader set X-Forwarded-Proto "https"
     ProxyTimeout 900
 
     # WebSocket endpoints MUST precede the general /api/v1/ ProxyPass rule
