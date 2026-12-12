@@ -2,27 +2,24 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowDown,
-  Bot,
   ChevronDown,
   ChevronRight,
   FileCode2,
   Folder,
   FolderOpen,
   GitBranch,
-  GitCompareArrows,
   Laptop,
-  PanelLeft,
+  PanelRightOpen,
   Pause,
   RefreshCw,
   Send,
   ShieldAlert,
   Square,
-  Wifi,
-  WifiOff,
 } from 'lucide-react';
 import {
   type FormEvent,
   type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   lazy,
   Suspense,
   useCallback,
@@ -46,6 +43,9 @@ import { SelectNative } from '@/components/ui/select-native';
 import { Textarea } from '@/components/ui/textarea';
 import { ApprovalDialog } from '@/features/approvals/ApprovalDialog';
 import { ChatEventItem } from '@/features/chat/ChatEventItem';
+import type { EditorTab } from '@/features/editor/EditorTabsPane';
+import { DockTabStrip } from '@/features/projects/DockTabStrip';
+import type { ToolId } from '@/features/projects/tools';
 import { cn, formatBytes, formatEstimatedUsd } from '@/lib/utils';
 import {
   getDesktop,
@@ -149,6 +149,9 @@ function TreeRow({
   );
 }
 
+const LOCAL_TOOLS: ToolId[] = ['files', 'changes'];
+const VIEWER_TAB = 'viewer';
+
 type InspectorState =
   | { kind: 'empty' }
   | { kind: 'file'; path: string; content: string; size: number; sensitive: boolean }
@@ -172,9 +175,13 @@ export function LocalSessionPage() {
   const [prompt, setPrompt] = useState('');
   const [submittingApproval, setSubmittingApproval] = useState(false);
 
-  // Left Explorer state
-  const [explorerOpen, setExplorerOpen] = useState(true);
-  const [explorerTab, setExplorerTab] = useState<'files' | 'changes'>('files');
+  // Right panel state, shared with server sessions (same width and open/closed)
+  const dock = useUiStore((s) => s.dock);
+  const setDockOpen = useUiStore((s) => s.setDockOpen);
+  const setDockWidth = useUiStore((s) => s.setDockWidth);
+  const [maximized, setMaximized] = useState(false);
+  const [tools, setTools] = useState<ToolId[]>(LOCAL_TOOLS);
+  const [activeTabId, setActiveTabId] = useState('files');
   const [treeRoot, setTreeRoot] = useState<LocalTreeNode | null>(null);
   const [treeLoading, setTreeLoading] = useState(false);
   const [treeError, setTreeError] = useState<string | null>(null);
@@ -230,6 +237,8 @@ export function LocalSessionPage() {
       const normalized = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
       setSelectedPath(normalized);
       setInspectorLoading(true);
+      setActiveTabId(VIEWER_TAB);
+      setDockOpen(true);
       try {
         const res = await localAgent.readFile(projectFolder, normalized);
         setInspector({
@@ -249,7 +258,7 @@ export function LocalSessionPage() {
         setInspectorLoading(false);
       }
     },
-    [localAgent, projectFolder],
+    [localAgent, projectFolder, setDockOpen],
   );
 
   const openLocalDiff = useCallback(
@@ -258,6 +267,8 @@ export function LocalSessionPage() {
       const normalized = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
       setSelectedPath(normalized);
       setInspectorLoading(true);
+      setActiveTabId(VIEWER_TAB);
+      setDockOpen(true);
       try {
         const res = await localAgent.gitDiff(projectFolder, normalized);
         setInspector({
@@ -277,7 +288,7 @@ export function LocalSessionPage() {
         setInspectorLoading(false);
       }
     },
-    [localAgent, projectFolder],
+    [localAgent, projectFolder, setDockOpen],
   );
 
   // Hydrate persisted event history from backend when session changes
@@ -602,235 +613,392 @@ export function LocalSessionPage() {
   const effectiveStatus: SessionStatus = stream?.status ?? (session.status as SessionStatus);
   const isRunning = effectiveStatus === 'RUNNING' || effectiveStatus === 'INITIALIZING';
   const isStopped = effectiveStatus === 'STOPPED';
-  const changedCount = gitInfo?.files.length ?? 0;
+  const folderName = projectFolder.split(/[\\/]/).filter(Boolean).pop() || 'This computer';
+  const showPanel = Boolean(localAgent) && dock.open;
+
+  const viewerTabs: EditorTab[] =
+    inspector.kind === 'empty'
+      ? []
+      : [
+          {
+            id: VIEWER_TAB,
+            kind: inspector.kind === 'diff' ? 'diff' : 'file',
+            path: inspector.path,
+            title: inspector.path.split('/').pop() || inspector.path,
+            content: '',
+            savedContent: '',
+            etag: null,
+            dirty: false,
+          },
+        ];
+
+  const closePanel = (id: string) => {
+    if (id === VIEWER_TAB) {
+      setInspector({ kind: 'empty' });
+      setSelectedPath(null);
+    } else {
+      setTools((prev) => prev.filter((t) => t !== id));
+    }
+    if (activeTabId === id) setActiveTabId(tools.find((t) => t !== id) ?? '');
+  };
+
+  const addTool = (tool: ToolId) => {
+    setTools((prev) => (prev.includes(tool) ? prev : [...prev, tool]));
+    setActiveTabId(tool);
+  };
+
+  // Drag the divider (or use the arrow keys on it) to resize the right panel.
+  const startResize = (e: ReactPointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = dock.width;
+    const onMove = (move: PointerEvent) => setDockWidth(startWidth + startX - move.clientX);
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      document.body.style.userSelect = '';
+    };
+    document.body.style.userSelect = 'none';
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
-      {/* Top Bar */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card/70 px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            onClick={() => setExplorerOpen((o) => !o)}
-            aria-label={explorerOpen ? 'Hide files sidebar' : 'Show files sidebar'}
-          >
-            <PanelLeft className="h-4 w-4" />
-          </Button>
-          <Badge variant="info" className="gap-1">
-            <Laptop className="h-3 w-3" />
-            On this computer
-          </Badge>
-          <h1 className="truncate font-display text-sm font-semibold text-foreground">
-            {session.title || 'Local session'}
-          </h1>
-          {projectFolder && (
-            <span
-              title={projectFolder}
-              className="hidden max-w-xs truncate rounded bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground lg:inline-block"
-            >
-              {projectFolder}
+    <div className="relative flex h-full min-h-0 overflow-hidden">
+      {/* Conversation: the centre of the window, laid out like a server session */}
+      <section
+        aria-label="Conversation"
+        className={cn(
+          'flex min-w-0 flex-1 flex-col lg:min-w-[360px]',
+          showPanel && maximized && 'lg:hidden',
+        )}
+      >
+        <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
+          <div className="flex min-w-0 items-center gap-2 text-sm">
+            <h1 title={projectFolder} className="shrink-0 truncate font-display font-semibold">
+              {folderName}
+            </h1>
+            <span className="text-muted-foreground" aria-hidden="true">
+              /
             </span>
-          )}
-          <StatusBadge status={effectiveStatus} />
-          {localAgent && (
-            <span
-              className={cn(
-                'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium',
-                hostState === 'connected'
-                  ? 'bg-emerald-500/15 text-emerald-400'
-                  : hostState === 'connecting'
-                    ? 'bg-sky-500/15 text-sky-400'
-                    : 'bg-muted text-muted-foreground',
-              )}
-            >
-              {hostState === 'connected' ? (
-                <Wifi className="h-3 w-3" />
-              ) : (
-                <WifiOff className="h-3 w-3" />
-              )}
-              {hostState === 'connected'
-                ? 'Local host connected'
-                : hostState === 'connecting'
-                  ? 'Starting local host…'
-                  : hostState === 'error'
-                    ? 'Host error'
-                    : 'Disconnected'}
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="font-mono text-[11px]">
-            {session.model}
-          </Badge>
-          {stream && (stream.totalInputTokens > 0 || stream.totalOutputTokens > 0) && (
-            <span className="hidden font-mono text-[11px] text-muted-foreground xl:inline">
-              {stream.totalInputTokens + stream.totalOutputTokens} tok ·{' '}
-              {formatEstimatedUsd(stream.totalEstimatedCostUsd)}
-            </span>
-          )}
-          <SelectNative
-            aria-label="Permission mode"
-            value={sanitizeMode(session.permission_mode)}
-            onChange={(e) => updateModeMutation.mutate(e.target.value as LocalPermissionMode)}
-            disabled={!localAgent || isStopped || updateModeMutation.isPending}
-            className="h-7 w-36 text-xs"
-          >
-            {PERMISSION_MODES.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </SelectNative>
-
-          {localAgent && hostState !== 'connected' && !isStopped && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 text-xs"
-              onClick={() => void connectLocalHost()}
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Reconnect
-            </Button>
-          )}
-          {localAgent && isRunning && hostState === 'connected' && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 text-xs"
-              onClick={() => void handleInterrupt()}
-            >
-              <Pause className="h-3.5 w-3.5" />
-              Interrupt
-            </Button>
-          )}
-          {!isStopped && (
-            <Button
-              size="sm"
-              variant="destructive"
-              className="h-7 text-xs"
-              disabled={stopMutation.isPending}
-              onClick={() => stopMutation.mutate()}
-            >
-              <Square className="h-3.5 w-3.5" />
-              Stop
-            </Button>
-          )}
-        </div>
-      </header>
-
-      {/* Banners for browser-only viewing or host errors */}
-      {!localAgent && (
-        <div className="flex items-center gap-2 border-b border-border bg-muted/60 px-4 py-2 text-xs text-muted-foreground">
-          <Laptop className="h-4 w-4 shrink-0 text-primary" />
-          <span>
-            Viewing synced history of an <strong>On this computer</strong> session. Open this
-            session in Laconic Desktop on the registered computer to browse files or continue
-            running Claude Code.
-          </span>
-        </div>
-      )}
-
-      {hostError && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-destructive"
-        >
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>{hostError}</span>
+            <span className="truncate text-muted-foreground">{session.title || 'Local session'}</span>
           </div>
-          {localAgent && !isStopped && (
+          <div className="flex shrink-0 items-center gap-2">
+            {localAgent && (
+              <div
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium',
+                  hostState === 'connected'
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : hostState === 'connecting'
+                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                      : 'border-border bg-muted text-muted-foreground',
+                )}
+              >
+                <Laptop className="h-3 w-3" aria-hidden="true" />
+                {hostState === 'connected'
+                  ? 'This computer'
+                  : hostState === 'connecting'
+                    ? 'Starting…'
+                    : hostState === 'error'
+                      ? 'Host error'
+                      : 'Disconnected'}
+              </div>
+            )}
+            {localAgent && !dock.open && (
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Show panel"
+                onClick={() => setDockOpen(true)}
+              >
+                <PanelRightOpen className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+        </header>
+
+        {/* Banners for browser-only viewing or host errors */}
+        {!localAgent && (
+          <div className="flex items-center gap-2 border-b border-border bg-muted/60 px-4 py-2 text-xs text-muted-foreground">
+            <Laptop className="h-4 w-4 shrink-0 text-primary" />
+            <span>
+              Viewing synced history of an <strong>On this computer</strong> session. Open this
+              session in Laconic Desktop on the registered computer to browse files or continue
+              running Claude Code.
+            </span>
+          </div>
+        )}
+
+        {hostError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-destructive"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>{hostError}</span>
+            </div>
+            {localAgent && !isStopped && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-6 text-xs"
+                onClick={() => void connectLocalHost()}
+              >
+                Retry
+              </Button>
+            )}
+          </div>
+        )}
+
+        <div className="relative min-h-0 flex-1">
+          <div
+            ref={scrollRef}
+            onScroll={handleScroll}
+            className="h-full overflow-y-auto px-4 py-5"
+            aria-label="Chat transcript"
+          >
+            <div className="mx-auto w-full max-w-3xl space-y-3">
+              {timeline.length === 0 ? (
+                <div className="py-10 text-center text-xs text-muted-foreground">
+                  Ready on this computer. Send a prompt below to work in{' '}
+                  <span className="font-mono">{projectFolder || 'your folder'}</span>.
+                </div>
+              ) : (
+                timeline.map((item) => (
+                  <ChatEventItem
+                    key={item.key}
+                    item={item}
+                    onOpenFile={localAgent ? (p) => void openLocalFile(p) : undefined}
+                  />
+                ))
+              )}
+            </div>
+          </div>
+
+          {!stickToBottom && (
             <Button
-              size="sm"
-              variant="outline"
-              className="h-6 text-xs"
-              onClick={() => void connectLocalHost()}
+              size="xs"
+              variant="secondary"
+              className="absolute bottom-3 right-4 shadow-md"
+              onClick={() => {
+                setStickToBottom(true);
+                const el = scrollRef.current;
+                if (el) el.scrollTop = el.scrollHeight;
+              }}
             >
-              Retry
+              <ArrowDown className="h-3 w-3" />
+              Jump to latest
             </Button>
           )}
         </div>
-      )}
 
-      {/* 3-Pane Cursor-style Agentic Workspace */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* Left Pane: Files & Changes */}
-        {explorerOpen && localAgent && (
-          <aside className="flex w-64 shrink-0 flex-col border-r border-border bg-card/40">
-            <div className="flex items-center justify-between border-b border-border px-2 py-1.5">
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={() => setExplorerTab('files')}
-                  className={cn(
-                    'rounded-md px-2 py-1 text-xs font-medium cursor-pointer',
-                    explorerTab === 'files'
-                      ? 'bg-accent text-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  Files
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setExplorerTab('changes')}
-                  className={cn(
-                    'flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium cursor-pointer',
-                    explorerTab === 'changes'
-                      ? 'bg-accent text-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  Changes
-                  {changedCount > 0 && (
-                    <span className="rounded-full bg-primary/20 px-1.5 text-[10px] text-primary">
-                      {changedCount}
+        {/* Composer */}
+        <form onSubmit={(e) => void handleSend(e)} className="shrink-0 px-4 pb-4">
+          <div className="mx-auto w-full max-w-3xl">
+            {activeApproval && (
+              <div className="mb-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                Resolve the pending tool approval before sending another message.
+              </div>
+            )}
+            <div
+              className={cn(
+                'rounded-2xl border bg-card p-2 transition-colors focus-within:border-ring',
+                isRunning ? 'border-primary/50' : 'border-border',
+              )}
+            >
+              <Textarea
+                aria-label="Prompt message"
+                rows={2}
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={handleKeyDown}
+                maxLength={MAX_PROMPT_LENGTH}
+                placeholder={
+                  !localAgent
+                    ? 'Open in Laconic Desktop to send prompts to this local session…'
+                    : isStopped
+                      ? 'This session is stopped.'
+                      : hostState !== 'connected'
+                        ? 'Connecting to local Claude Code host…'
+                        : 'Ask Claude Code… (Enter to send, Shift+Enter for newline)'
+                }
+                disabled={!localAgent || hostState !== 'connected' || isStopped || Boolean(activeApproval)}
+                className="min-h-[52px] max-h-48 resize-none border-0 bg-transparent px-2 text-sm shadow-none focus-visible:shadow-none focus-visible:outline-none"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 pl-1">
+                <div className="flex max-w-full items-center gap-2 text-[11px] text-muted-foreground">
+                  <SelectNative
+                    aria-label="Permission mode"
+                    value={sanitizeMode(session.permission_mode)}
+                    onChange={(e) => updateModeMutation.mutate(e.target.value as LocalPermissionMode)}
+                    disabled={!localAgent || isStopped || updateModeMutation.isPending}
+                    className="h-7 w-32 text-[11px]"
+                  >
+                    {PERMISSION_MODES.map((m) => (
+                      <option key={m.value} value={m.value}>
+                        {m.value}
+                      </option>
+                    ))}
+                  </SelectNative>
+                  <span className="truncate">{session.model}</span>
+                </div>
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+                  {(stream?.totalEstimatedCostUsd ?? 0) > 0 && (
+                    <span className="hidden text-[11px] text-muted-foreground sm:inline">
+                      {formatEstimatedUsd(stream?.totalEstimatedCostUsd)} est.
                     </span>
                   )}
-                </button>
+                  {pendingApprovals.length > 0 && (
+                    <Badge variant="warning" className="gap-1">
+                      <ShieldAlert className="h-3 w-3" />
+                      {pendingApprovals.length} pending
+                    </Badge>
+                  )}
+                  <StatusBadge status={effectiveStatus} />
+                  {localAgent && hostState !== 'connected' && !isStopped && (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      onClick={() => void connectLocalHost()}
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      Reconnect
+                    </Button>
+                  )}
+                  {localAgent && isRunning && hostState === 'connected' && (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      onClick={() => void handleInterrupt()}
+                    >
+                      <Pause className="h-3 w-3" />
+                      Interrupt
+                    </Button>
+                  )}
+                  {!isStopped && (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      disabled={stopMutation.isPending}
+                      onClick={() => stopMutation.mutate()}
+                    >
+                      <Square className="h-3 w-3" />
+                      Stop
+                    </Button>
+                  )}
+                  <Button
+                    type="submit"
+                    size="icon"
+                    className="h-8 w-8 shrink-0"
+                    aria-label="Send message"
+                    disabled={
+                      !prompt.trim() ||
+                      !localAgent ||
+                      hostState !== 'connected' ||
+                      isStopped ||
+                      Boolean(activeApproval)
+                    }
+                  >
+                    <Send className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-6 w-6"
-                onClick={() => void refreshWorkspace()}
-                aria-label="Refresh files and git changes"
-              >
-                <RefreshCw className={cn('h-3.5 w-3.5', treeLoading && 'animate-spin')} />
-              </Button>
             </div>
+          </div>
+        </form>
+      </section>
 
-            <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
-              {treeError && (
-                <p className="p-2 text-xs text-destructive">{treeError}</p>
-              )}
+      {/* Right panel: this folder's files and changes, plus the opened file, as tabs */}
+      {localAgent && (
+        <>
+          <button
+            type="button"
+            aria-label="Resize panel"
+            onPointerDown={startResize}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowLeft') setDockWidth(dock.width + 40);
+              if (e.key === 'ArrowRight') setDockWidth(dock.width - 40);
+            }}
+            className={cn(
+              'w-1 shrink-0 cursor-col-resize border-l border-border bg-transparent transition-colors hover:bg-primary/50 max-lg:hidden',
+              (maximized || !dock.open) && 'hidden',
+            )}
+          />
+          <section
+            aria-label="Workspace panel"
+            style={{ width: maximized ? '100%' : dock.width }}
+            className={cn(
+              'flex min-h-0 min-w-0 flex-col bg-background max-lg:absolute max-lg:inset-0 max-lg:z-20 max-lg:!w-full',
+              !dock.open && 'hidden',
+            )}
+          >
+            <DockTabStrip
+              tools={tools}
+              availableTools={LOCAL_TOOLS}
+              editorTabs={viewerTabs}
+              activeId={activeTabId}
+              maximized={maximized}
+              onSelect={setActiveTabId}
+              onClose={closePanel}
+              onAddTool={addTool}
+              onToggleMaximized={() => setMaximized((m) => !m)}
+              onHide={() => setDockOpen(false)}
+            />
 
-              {explorerTab === 'files' && treeRoot && (
-                <TreeRow
-                  node={treeRoot}
-                  depth={0}
-                  selectedPath={selectedPath}
-                  expanded={expandedDirs}
-                  onToggleDir={(p) =>
-                    setExpandedDirs((prev) => ({ ...prev, [p]: !(prev[p] ?? p === '') }))
-                  }
-                  onSelectFile={(p) => void openLocalFile(p)}
-                />
-              )}
+            <div className="min-h-0 flex-1 overflow-hidden">
+              {(activeTabId === 'files' || activeTabId === 'changes') && (
+                <div className="flex h-full flex-col">
+                  <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-1.5 text-[11px] text-muted-foreground">
+                    <span title={projectFolder} className="truncate font-mono">
+                      {activeTabId === 'changes' && gitInfo?.isRepo ? (
+                        <>
+                          <GitBranch className="mr-1.5 inline h-3.5 w-3.5" />
+                          {gitInfo.branch}
+                        </>
+                      ) : (
+                        projectFolder
+                      )}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 shrink-0"
+                      onClick={() => void refreshWorkspace()}
+                      aria-label="Refresh files and git changes"
+                    >
+                      <RefreshCw className={cn('h-3.5 w-3.5', treeLoading && 'animate-spin')} />
+                    </Button>
+                  </div>
 
-              {explorerTab === 'changes' && (
-                <div className="space-y-2 p-1">
-                  {gitInfo?.isRepo ? (
-                    <>
-                      <div className="flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground">
-                        <GitBranch className="h-3.5 w-3.5" />
-                        <span className="truncate font-mono">{gitInfo.branch}</span>
-                      </div>
-                      {gitInfo.files.length === 0 ? (
+                  <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
+                    {treeError && <p className="p-2 text-xs text-destructive">{treeError}</p>}
+
+                    {activeTabId === 'files' && treeRoot && (
+                      <TreeRow
+                        node={treeRoot}
+                        depth={0}
+                        selectedPath={selectedPath}
+                        expanded={expandedDirs}
+                        onToggleDir={(p) =>
+                          setExpandedDirs((prev) => ({ ...prev, [p]: !(prev[p] ?? p === '') }))
+                        }
+                        onSelectFile={(p) => void openLocalFile(p)}
+                      />
+                    )}
+
+                    {activeTabId === 'changes' &&
+                      (!gitInfo?.isRepo ? (
+                        <p className="px-2 py-4 text-center text-xs text-muted-foreground">
+                          This folder is not a Git repository.
+                        </p>
+                      ) : gitInfo.files.length === 0 ? (
                         <p className="px-1 py-4 text-center text-xs text-muted-foreground">
                           Working tree is clean.
                         </p>
@@ -856,201 +1024,90 @@ export function LocalSessionPage() {
                             </li>
                           ))}
                         </ul>
-                      )}
+                      ))}
+                  </div>
+                </div>
+              )}
+
+              {activeTabId === VIEWER_TAB && (
+                <div className="flex h-full flex-col">
+                  {inspectorLoading && <LoadingState label="Loading local file…" />}
+
+                  {!inspectorLoading && inspector.kind === 'error' && (
+                    <div className="p-6 text-xs text-destructive">
+                      <div className="font-mono font-medium">{inspector.path}</div>
+                      <p className="mt-1">{inspector.message}</p>
+                    </div>
+                  )}
+
+                  {!inspectorLoading && inspector.kind === 'file' && (
+                    <>
+                      <div className="flex items-center justify-between border-b border-border bg-card/50 px-3 py-1.5 text-xs">
+                        <span className="truncate font-mono text-foreground">{inspector.path}</span>
+                        <div className="flex items-center gap-2">
+                          {inspector.sensitive && (
+                            <Badge variant="warning" className="text-[10px]">
+                              Sensitive file
+                            </Badge>
+                          )}
+                          <span className="text-muted-foreground">{formatBytes(inspector.size)}</span>
+                        </div>
+                      </div>
+                      <div className="min-h-0 flex-1">
+                        <Suspense fallback={<LoadingState label="Loading editor…" />}>
+                          <MonacoCodeEditor
+                            path={inspector.path}
+                            value={inspector.content}
+                            readOnly
+                            onChange={() => {}}
+                            onSave={() => {}}
+                          />
+                        </Suspense>
+                      </div>
                     </>
-                  ) : (
-                    <p className="px-2 py-4 text-center text-xs text-muted-foreground">
-                      This folder is not a Git repository.
-                    </p>
+                  )}
+
+                  {!inspectorLoading && inspector.kind === 'diff' && (
+                    <>
+                      <div className="flex items-center justify-between border-b border-border bg-card/50 px-3 py-1.5 text-xs">
+                        <div className="flex items-center gap-2 truncate">
+                          <span className="truncate font-mono text-foreground">{inspector.path}</span>
+                          <Badge variant="secondary" className="text-[10px]">
+                            HEAD ↔ Working copy
+                          </Badge>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 text-xs"
+                          onClick={() => void openLocalFile(inspector.path)}
+                        >
+                          Open file
+                        </Button>
+                      </div>
+                      <div className="min-h-0 flex-1">
+                        <Suspense fallback={<LoadingState label="Loading diff viewer…" />}>
+                          <MonacoDiffView
+                            path={inspector.path}
+                            original={inspector.original}
+                            modified={inspector.modified}
+                          />
+                        </Suspense>
+                      </div>
+                    </>
                   )}
                 </div>
               )}
-            </div>
-          </aside>
-        )}
 
-        {/* Centre Pane: File & Diff Viewer */}
-        {localAgent && (
-          <section className="flex min-w-0 flex-1 flex-col border-r border-border bg-background">
-            {inspector.kind === 'empty' && !inspectorLoading && (
-              <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-muted-foreground">
-                <GitCompareArrows className="h-8 w-8 opacity-40" />
-                <p className="text-sm font-medium text-foreground">Local file &amp; diff inspector</p>
-                <p className="max-w-sm text-xs">
-                  Select a file in the Files tab or a modified file in Changes to inspect code and
-                  side-by-side diffs while Claude Code works.
+              {tools.length === 0 && viewerTabs.length === 0 && (
+                <p className="p-6 text-center text-xs text-muted-foreground">
+                  Use + to open files or changes.
                 </p>
-              </div>
-            )}
-
-            {inspectorLoading && <LoadingState label="Loading local file…" />}
-
-            {!inspectorLoading && inspector.kind === 'error' && (
-              <div className="p-6 text-xs text-destructive">
-                <div className="font-mono font-medium">{inspector.path}</div>
-                <p className="mt-1">{inspector.message}</p>
-              </div>
-            )}
-
-            {!inspectorLoading && inspector.kind === 'file' && (
-              <>
-                <div className="flex items-center justify-between border-b border-border bg-card/50 px-3 py-1.5 text-xs">
-                  <span className="truncate font-mono text-foreground">{inspector.path}</span>
-                  <div className="flex items-center gap-2">
-                    {inspector.sensitive && (
-                      <Badge variant="warning" className="text-[10px]">
-                        Sensitive file
-                      </Badge>
-                    )}
-                    <span className="text-muted-foreground">{formatBytes(inspector.size)}</span>
-                  </div>
-                </div>
-                <div className="min-h-0 flex-1">
-                  <Suspense fallback={<LoadingState label="Loading editor…" />}>
-                    <MonacoCodeEditor
-                      path={inspector.path}
-                      value={inspector.content}
-                      readOnly
-                      onChange={() => {}}
-                      onSave={() => {}}
-                    />
-                  </Suspense>
-                </div>
-              </>
-            )}
-
-            {!inspectorLoading && inspector.kind === 'diff' && (
-              <>
-                <div className="flex items-center justify-between border-b border-border bg-card/50 px-3 py-1.5 text-xs">
-                  <div className="flex items-center gap-2 truncate">
-                    <GitCompareArrows className="h-3.5 w-3.5 text-primary" />
-                    <span className="truncate font-mono text-foreground">{inspector.path}</span>
-                    <Badge variant="secondary" className="text-[10px]">
-                      HEAD ↔ Working copy
-                    </Badge>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-6 text-xs"
-                    onClick={() => void openLocalFile(inspector.path)}
-                  >
-                    Open file
-                  </Button>
-                </div>
-                <div className="min-h-0 flex-1">
-                  <Suspense fallback={<LoadingState label="Loading diff viewer…" />}>
-                    <MonacoDiffView
-                      path={inspector.path}
-                      original={inspector.original}
-                      modified={inspector.modified}
-                    />
-                  </Suspense>
-                </div>
-              </>
-            )}
+              )}
+            </div>
           </section>
-        )}
-
-        {/* Right Pane: Streaming Agent Chat */}
-        <section
-          className={cn(
-            'relative flex min-h-0 flex-col bg-card/20',
-            localAgent ? 'w-[420px] shrink-0 xl:w-[480px]' : 'flex-1',
-          )}
-        >
-          {pendingApprovals.length > 0 && (
-            <div className="flex items-center justify-between border-b border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
-              <span className="flex items-center gap-1.5 font-medium text-amber-300">
-                <ShieldAlert className="h-4 w-4" />
-                {pendingApprovals.length} pending local tool approval
-                {pendingApprovals.length > 1 ? 's' : ''}
-              </span>
-            </div>
-          )}
-
-          <div
-            ref={scrollRef}
-            onScroll={handleScroll}
-            className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3"
-          >
-            {timeline.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-muted-foreground">
-                <Bot className="h-8 w-8 opacity-40" />
-                <p className="text-sm font-medium text-foreground">Ready on this computer</p>
-                <p className="max-w-xs text-xs">
-                  Ask Claude Code to inspect files, implement features, or run tests in{' '}
-                  <span className="font-mono">{projectFolder || 'your folder'}</span>.
-                </p>
-              </div>
-            ) : (
-              timeline.map((item) => (
-                <ChatEventItem
-                  key={item.key}
-                  item={item}
-                  onOpenFile={localAgent ? (p) => void openLocalFile(p) : undefined}
-                />
-              ))
-            )}
-          </div>
-
-          {!stickToBottom && (
-            <Button
-              size="icon"
-              variant="secondary"
-              className="absolute bottom-24 right-4 h-8 w-8 rounded-full shadow-md"
-              onClick={() => {
-                setStickToBottom(true);
-                const el = scrollRef.current;
-                if (el) el.scrollTop = el.scrollHeight;
-              }}
-              aria-label="Scroll to latest message"
-            >
-              <ArrowDown className="h-4 w-4" />
-            </Button>
-          )}
-
-          <form onSubmit={(e) => void handleSend(e)} className="border-t border-border p-3">
-            <div className="flex flex-col gap-2">
-              <Textarea
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                onKeyDown={handleKeyDown}
-                maxLength={MAX_PROMPT_LENGTH}
-                rows={3}
-                placeholder={
-                  !localAgent
-                    ? 'Open in Laconic Desktop to send prompts to this local session…'
-                    : isStopped
-                      ? 'This session is stopped.'
-                      : hostState !== 'connected'
-                        ? 'Connecting to local Claude Code host…'
-                        : 'Ask Claude Code to work on this local folder… (Enter to send)'
-                }
-                disabled={!localAgent || hostState !== 'connected' || isStopped || Boolean(activeApproval)}
-                className="resize-none text-sm"
-              />
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>All model calls route via Laconic proxy · Local approvals enforced</span>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={
-                    !prompt.trim() ||
-                    !localAgent ||
-                    hostState !== 'connected' ||
-                    isStopped ||
-                    Boolean(activeApproval)
-                  }
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  Send
-                </Button>
-              </div>
-            </div>
-          </form>
-        </section>
-      </div>
+        </>
+      )}
 
       <ApprovalDialog
         approval={activeApproval}

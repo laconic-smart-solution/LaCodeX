@@ -42,6 +42,8 @@ interface DockTabStripProps {
   onAddTool: (tool: ToolId) => void;
   onToggleMaximized: () => void;
   onHide: () => void;
+  /** Panels offered by the + menu; all of them unless the page has fewer. */
+  availableTools?: readonly ToolId[];
 }
 
 const ICON_BUTTON =
@@ -62,6 +64,7 @@ export function DockTabStrip({
   onAddTool,
   onToggleMaximized,
   onHide,
+  availableTools = TOOL_IDS,
 }: DockTabStripProps) {
   const items = [
     ...tools.map((id) => ({
@@ -142,7 +145,7 @@ export function DockTabStrip({
           <Plus className="h-4 w-4" aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
-          {TOOL_IDS.map((id) => {
+          {availableTools.map((id) => {
             const Icon = TOOLS[id].icon;
             return (
               <DropdownMenuItem key={id} onSelect={() => onAddTool(id)}>

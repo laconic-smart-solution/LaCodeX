@@ -133,7 +133,7 @@ export function AppShell() {
   );
 
   // The IDE is a full-height work surface; every other page scrolls and gets an entrance animation.
-  const isIde = /^\/projects\/[^/]+/.test(location.pathname);
+  const isIde = /^\/(projects|local)\/[^/]+/.test(location.pathname);
 
   return (
     <div className="relative flex h-screen w-screen overflow-hidden bg-background text-foreground">
