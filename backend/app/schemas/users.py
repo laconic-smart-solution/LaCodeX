@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, EmailStr, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
 
 from app.models.enums import ClaudeEligibilityStatus, RoleName
 from app.schemas.common import ORMModel
@@ -78,6 +78,18 @@ class ProfileUpdate(BaseModel):
 class DevTokenRequest(BaseModel):
     username: str = Field(max_length=100)
     password: SecretStr = Field(max_length=128)
+
+
+class RegisterRequest(BaseModel):
+    """Public developer self-registration payload. Role and Claude eligibility are server-assigned."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(min_length=2, max_length=100, pattern=r"^[a-z0-9][a-z0-9_.-]*$")
+    email: EmailStr
+    display_name: str = Field(min_length=1, max_length=200)
+    employee_id: str | None = Field(default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")
+    password: SecretStr = Field(min_length=8, max_length=128)
 
 
 class PasswordChange(BaseModel):

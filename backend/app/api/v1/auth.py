@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter
+from fastapi import APIRouter, status
 
 from app.api.deps import ContainerDep, CtxDep, CurrentUser, DbDep, UserServiceDep
 from app.audit.service import record_audit
 from app.core.errors import AuthenticationError, NotFoundError, RateLimitedError
+from app.models.enums import ClaudeEligibilityStatus, RoleName
 from app.schemas.common import ERROR_RESPONSES, Message
-from app.schemas.users import DevTokenRequest, TokenOut
+from app.schemas.users import DevTokenRequest, RegisterRequest, TokenOut, UserCreate
 from app.security.auth import DevTokenAuthProvider
 from app.security.passwords import verify_password
 
@@ -38,6 +39,51 @@ async def issue_dev_token(body: DevTokenRequest, container: ContainerDep, users:
     assert isinstance(container.auth, DevTokenAuthProvider)
     token, exp = container.auth.issue(str(user.id))
     await users.mark_login(user, ctx, "dev")
+    return TokenOut(access_token=token, expires_at=exp)
+
+
+@router.post("/register", response_model=TokenOut, status_code=status.HTTP_201_CREATED,
+             summary="Self-register a new developer account (awaiting Claude access approval)",
+             description="Creates a DEVELOPER account with claude_access_eligible=PENDING so an administrator "
+             "must approve Claude access before local Claude Code sessions can be used.")
+async def register_developer(
+    body: RegisterRequest, container: ContainerDep, users: UserServiceDep, ctx: CtxDep, db: DbDep
+) -> TokenOut:
+    settings = container.settings
+    if not (settings.is_dev_auth and settings.dev_auth_allow_token_issue) or settings.environment == "production":
+        raise NotFoundError("Not found")
+    ip = ctx.ip_address or "unknown"
+    if await container.broker.incr_window(f"ratelimit:register:{ip}", 300) > 10:
+        raise RateLimitedError("Too many registration attempts. Wait a few minutes and try again.")
+
+    clean_username = body.username.strip().lower()
+    employee_id = (body.employee_id or clean_username).strip()
+    user = await users.create(
+        UserCreate(
+            employee_id=employee_id,
+            username=clean_username,
+            email=body.email,
+            display_name=body.display_name.strip(),
+            roles=[RoleName.DEVELOPER],
+            claude_access_eligible=ClaudeEligibilityStatus.PENDING,
+            claude_eligibility_note="Self-registered; awaiting admin approval",
+        ),
+        actor_id=None,
+        ctx=ctx,
+    )
+    await users.set_password(user, body.password.get_secret_value(), actor_id=user.id, ctx=ctx)
+    await record_audit(
+        db,
+        "auth.register",
+        actor_id=user.id,
+        resource_type="user",
+        resource_id=user.id,
+        details={"username": user.username, "role": RoleName.DEVELOPER.value, "claude_access_eligible": "PENDING"},
+        context=ctx,
+    )
+    assert isinstance(container.auth, DevTokenAuthProvider)
+    token, exp = container.auth.issue(str(user.id))
+    await users.mark_login(user, ctx, "register")
     return TokenOut(access_token=token, expires_at=exp)
 
 

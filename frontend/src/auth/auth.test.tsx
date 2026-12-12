@@ -99,4 +99,75 @@ describe('Auth flow and token storage', () => {
     await user.click(screen.getByRole('button', { name: /sign out/i }));
     await waitFor(() => expect(getAccessToken()).toBeNull());
   });
+
+  it('registers a developer without exposing any role field and awaits admin Claude approval', async () => {
+    const user = userEvent.setup();
+    let capturedBody: Record<string, unknown> | null = null;
+
+    server.use(
+      http.post('/api/v1/auth/register', async ({ request }) => {
+        capturedBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(
+          {
+            access_token: 'token-for-jane',
+            token_type: 'bearer',
+            expires_at: Math.floor(Date.now() / 1000) + 3600,
+          },
+          { status: 201 },
+        );
+      }),
+      http.get('/api/v1/users/me', () =>
+        HttpResponse.json({
+          id: 'user-jane',
+          employee_id: 'jane',
+          username: 'jane',
+          email: 'jane@laconic.co.th',
+          display_name: 'Jane Dev',
+          department: null,
+          is_active: true,
+          roles: ['DEVELOPER'],
+          monthly_budget_usd: null,
+          claude_access_eligible: 'PENDING',
+          claude_eligibility_note: 'Self-registered; awaiting admin approval',
+          last_login_at: null,
+          created_at: '2026-12-12T00:00:00Z',
+          updated_at: '2026-12-12T00:00:00Z',
+          permissions: ['coding:use', 'local:sessions'],
+        }),
+      ),
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/login']}>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/" element={<ProtectedProbe />} />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await user.click(screen.getByRole('tab', { name: /^register$/i }));
+    expect(screen.queryByLabelText(/role/i)).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/full name/i), 'Jane Dev');
+    await user.type(screen.getByLabelText(/^username$/i), 'jane');
+    await user.type(screen.getByLabelText(/^email$/i), 'jane@laconic.co.th');
+    await user.type(screen.getByLabelText(/^password$/i), 'password1234');
+    await user.type(screen.getByLabelText(/confirm password/i), 'password1234');
+
+    await user.click(screen.getByRole('button', { name: /^register$/i }));
+
+    await waitFor(() => expect(screen.getByTestId('username')).toHaveTextContent('jane'));
+    expect(capturedBody).not.toHaveProperty('roles');
+    expect(capturedBody).toMatchObject({
+      username: 'jane',
+      email: 'jane@laconic.co.th',
+      display_name: 'Jane Dev',
+    });
+  });
 });

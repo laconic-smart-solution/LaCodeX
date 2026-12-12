@@ -18,7 +18,7 @@ import {
 } from '@/api/client';
 import { authApi, usersApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
-import type { MeOut, PermissionCode } from '@/api/types';
+import type { MeOut, PermissionCode, RegisterRequest } from '@/api/types';
 import { useUiStore } from '@/stores/ui';
 import {
   type AuthMode,
@@ -36,6 +36,7 @@ export interface AuthContextValue {
   trustedHeaderUnauthenticated: boolean;
   authError: ApiError | null;
   login: (username: string, password: string) => Promise<MeOut>;
+  register: (body: RegisterRequest) => Promise<MeOut>;
   logout: () => Promise<void>;
   can: (permission: PermissionCode | string) => boolean;
   canAny: (permissions: Array<PermissionCode | string>) => boolean;
@@ -115,6 +116,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
+  const register = useCallback(
+    async (body: RegisterRequest): Promise<MeOut> => {
+      const tokenOut = await authApi.register(body);
+      setAccessToken(tokenOut.access_token, tokenOut.expires_at);
+      setHasToken(true);
+      setTrustedHeaderUnauthenticated(false);
+      const me = await queryClient.fetchQuery({
+        queryKey: queryKeys.me,
+        queryFn: () => usersApi.me(),
+      });
+      return me;
+    },
+    [queryClient],
+  );
+
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
@@ -156,6 +172,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       trustedHeaderUnauthenticated,
       authError: isApiError(meQuery.error) ? meQuery.error : null,
       login,
+      register,
       logout,
       can,
       canAny,
@@ -169,6 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       meQuery.isPending,
       meQuery.error,
       login,
+      register,
       logout,
       can,
       canAny,

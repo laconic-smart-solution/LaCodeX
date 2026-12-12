@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Pencil, Plus, Search } from 'lucide-react';
+import { Building2, CheckCircle2, Pencil, Plus, Search } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { extractFieldErrors, isApiError } from '@/api/client';
 import { usersApi } from '@/api/endpoints';
@@ -68,6 +68,7 @@ export function AdminUsersPage() {
   const [editRoles, setEditRoles] = useState<RoleName[]>([]);
   const [editEligibility, setEditEligibility] = useState<ClaudeEligibilityStatus>('PENDING');
   const [editEligibilityNote, setEditEligibilityNote] = useState('');
+  const [approvingUserId, setApprovingUserId] = useState<string | null>(null);
 
   // Create department dialog
   const [deptDialogOpen, setDeptDialogOpen] = useState(false);
@@ -168,6 +169,32 @@ export function AdminUsersPage() {
         variant: 'error',
       });
     },
+  });
+
+  const approveClaudeMutation = useMutation({
+    mutationFn: (u: UserOut) =>
+      usersApi.update(u.id, {
+        claude_access_eligible: 'APPROVED',
+        claude_eligibility_note: 'Approved by admin',
+      }),
+    onMutate: (u) => setApprovingUserId(u.id),
+    onSuccess: (updated) => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      addToast({
+        title: 'Claude access approved',
+        description: `@${updated.username} can now use local Claude Code sessions.`,
+        variant: 'success',
+      });
+    },
+    onError: (err) => {
+      addToast({
+        title: 'Could not approve Claude access',
+        description: isApiError(err) ? err.message : 'Unexpected error',
+        requestId: isApiError(err) ? err.requestId : null,
+        variant: 'error',
+      });
+    },
+    onSettled: () => setApprovingUserId(null),
   });
 
   const createDeptMutation = useMutation({
@@ -298,15 +325,30 @@ export function AdminUsersPage() {
             key: 'actions',
             header: '',
             cell: (u: UserOut) => (
-              <Button
-                variant="ghost"
-                size="xs"
-                aria-label={`Edit ${u.username}`}
-                onClick={() => openEditUser(u)}
-              >
-                <Pencil className="h-3.5 w-3.5" />
-                Edit
-              </Button>
+              <div className="flex items-center justify-end gap-1.5">
+                {u.claude_access_eligible !== 'APPROVED' && (
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    className="border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/15 hover:text-emerald-300"
+                    aria-label={`Approve ${u.username}`}
+                    disabled={approvingUserId === u.id}
+                    onClick={() => approveClaudeMutation.mutate(u)}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {approvingUserId === u.id ? 'Approving…' : 'Approve'}
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  aria-label={`Edit ${u.username}`}
+                  onClick={() => openEditUser(u)}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit
+                </Button>
+              </div>
             ),
           },
         ]

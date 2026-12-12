@@ -32,6 +32,7 @@ export type ProjectOut = components['schemas']['ProjectOut'];
 export type ProjectUpdate = components['schemas']['ProjectUpdate'];
 export type PullRequestIn = components['schemas']['PullRequestIn'];
 export type PushIn = components['schemas']['PushIn'];
+export type RegisterRequest = components['schemas']['RegisterRequest'];
 export type RepositoryOut = components['schemas']['RepositoryOut'];
 export type RoleName = components['schemas']['RoleName'];
 export type SessionCreate = components['schemas']['SessionCreate'];

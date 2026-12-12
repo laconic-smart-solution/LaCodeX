@@ -189,3 +189,59 @@ async def test_admin_quota_update(client, api):
     w = await client.put("/files/content", json={"project_id": p["id"], "path": "big.txt", "content": big},
                          headers=dev["headers"])
     assert w.status_code == 429 and w.json()["error"]["code"] == "QUOTA_EXCEEDED"
+
+
+async def test_developer_self_registration_and_admin_approval(client, api):
+    admin = await api.create_user("regadmin", roles=["SUPER_ADMIN"])
+
+    # Cannot pass roles or claude_access_eligible during self-registration
+    bad = await client.post(
+        "/auth/register",
+        json={
+            "username": "sneaky",
+            "email": "sneaky@example.com",
+            "display_name": "Sneaky",
+            "password": "password1234",
+            "roles": ["SUPER_ADMIN"],
+        },
+    )
+    assert bad.status_code == 422
+
+    # Valid developer registration creates DEVELOPER with claude_access_eligible=PENDING
+    r = await client.post(
+        "/auth/register",
+        json={
+            "username": "newdev",
+            "email": "NewDev@Example.com",
+            "display_name": "New Developer",
+            "password": "password1234",
+        },
+    )
+    assert r.status_code == 201, r.text
+    token = r.json()["access_token"]
+    me = (await client.get("/users/me", headers={"Authorization": f"Bearer {token}"})).json()
+    assert me["username"] == "newdev"
+    assert me["roles"] == ["DEVELOPER"]
+    assert me["claude_access_eligible"] == "PENDING"
+    assert me["is_active"] is True
+
+    # Duplicate registration fails with 409
+    dup = await client.post(
+        "/auth/register",
+        json={
+            "username": "newdev",
+            "email": "other@example.com",
+            "display_name": "Dup",
+            "password": "password1234",
+        },
+    )
+    assert dup.status_code == 409
+
+    # Admin approves Claude access
+    approved = await client.patch(
+        f"/users/{me['id']}",
+        headers=admin["headers"],
+        json={"claude_access_eligible": "APPROVED", "claude_eligibility_note": "Approved by admin"},
+    )
+    assert approved.status_code == 200
+    assert approved.json()["claude_access_eligible"] == "APPROVED"

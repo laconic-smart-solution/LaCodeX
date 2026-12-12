@@ -8,6 +8,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Terminal,
+  UserPlus,
   Zap,
 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -21,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { AmbientBackground } from '@/components/immersive/AmbientBackground';
 import { cn } from '@/lib/utils';
 import { prefersReducedMotion } from '@/lib/motion';
+import { useUiStore } from '@/stores/ui';
 import { useAuth } from './AuthProvider';
 
 const DEV_PRESET_USERS = [
@@ -118,11 +120,19 @@ const FEATURES = [
 ];
 
 export function LoginPage() {
-  const { authMode, isAuthenticated, login } = useAuth();
+  const { authMode, isAuthenticated, login, register } = useAuth();
+  const addToast = useUiStore((s) => s.addToast);
   const navigate = useNavigate();
   const location = useLocation();
+  const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [regDisplayName, setRegDisplayName] = useState('');
+  const [regUsername, setRegUsername] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regEmployeeId, setRegEmployeeId] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<{ message: string; code?: string; requestId?: string | null } | null>(
     null,
@@ -191,6 +201,53 @@ export function LoginPage() {
     }
   };
 
+  const handleRegisterSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleanDisplayName = regDisplayName.trim();
+    const cleanUsername = regUsername.trim().toLowerCase();
+    const cleanEmail = regEmail.trim();
+    const cleanEmpId = regEmployeeId.trim();
+
+    if (!cleanDisplayName || !cleanUsername || !cleanEmail || !regPassword) {
+      setError({ message: 'Please fill in all required fields.' });
+      return;
+    }
+    if (regPassword.length < 8) {
+      setError({ message: 'Password must be at least 8 characters.' });
+      return;
+    }
+    if (regPassword !== regConfirmPassword) {
+      setError({ message: 'Passwords do not match.' });
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+    try {
+      await register({
+        display_name: cleanDisplayName,
+        username: cleanUsername,
+        email: cleanEmail,
+        employee_id: cleanEmpId || null,
+        password: regPassword,
+      });
+      addToast({
+        title: 'Account created',
+        description: 'Your account is ready. An administrator must approve Claude access.',
+        variant: 'success',
+      });
+      navigate('/', { replace: true });
+    } catch (err) {
+      if (isApiError(err)) {
+        setError({ message: err.message, code: err.code, requestId: err.requestId });
+      } else {
+        setError({ message: err instanceof Error ? err.message : 'Registration failed' });
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div className="relative flex min-h-screen overflow-hidden">
       <AmbientBackground />
@@ -237,90 +294,257 @@ export function LoginPage() {
           </div>
 
           <Card className="rounded-2xl">
-            <CardHeader>
+            <CardHeader className="space-y-3">
+              <div role="tablist" aria-label="Authentication mode" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'login'}
+                  onClick={() => {
+                    setMode('login');
+                    setError(null);
+                  }}
+                  className={cn(
+                    'rounded-md py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                    mode === 'login'
+                      ? 'bg-background text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'register'}
+                  onClick={() => {
+                    setMode('register');
+                    setError(null);
+                  }}
+                  className={cn(
+                    'rounded-md py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                    mode === 'register'
+                      ? 'bg-background text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  Register
+                </button>
+              </div>
               <div className="flex items-center justify-between">
-                <CardTitle>Sign in</CardTitle>
+                <CardTitle>{mode === 'login' ? 'Sign in' : 'Create account'}</CardTitle>
                 {import.meta.env.DEV && <Badge variant="warning">Dev Mode</Badge>}
               </div>
               <CardDescription>
-                Enter your username and password.
+                {mode === 'login'
+                  ? 'Enter your username and password.'
+                  : 'Register for workspace access. An admin will approve Claude access.'}
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="login-username" className="text-sm font-medium text-foreground">
-                    Username
-                  </label>
-                  <Input
-                    id="login-username"
-                    name="username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="e.g. alice"
-                    autoComplete="username"
-                    disabled={submitting}
-                    className="h-10"
-                  />
-                </div>
+              {mode === 'login' ? (
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor="login-username" className="text-sm font-medium text-foreground">
+                      Username
+                    </label>
+                    <Input
+                      id="login-username"
+                      name="username"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="e.g. alice"
+                      autoComplete="username"
+                      disabled={submitting}
+                      className="h-10"
+                    />
+                  </div>
 
-                <div className="space-y-1.5">
-                  <label htmlFor="login-password" className="text-sm font-medium text-foreground">
-                    Password
-                  </label>
-                  <Input
-                    id="login-password"
-                    name="password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="current-password"
-                    maxLength={128}
-                    disabled={submitting}
-                    className="h-10"
-                  />
-                </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="login-password" className="text-sm font-medium text-foreground">
+                      Password
+                    </label>
+                    <Input
+                      id="login-password"
+                      name="password"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="current-password"
+                      maxLength={128}
+                      disabled={submitting}
+                      className="h-10"
+                    />
+                  </div>
 
-                {error && (
-                  <div
-                    role="alert"
-                    className="animate-[toast-in_0.4s_ease_both] rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
-                  >
-                    <div className="flex items-start gap-2">
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                      <div className="space-y-1">
-                        <p className="font-medium">{error.message}</p>
-                        {(error.code || error.requestId) && (
-                          <div className="flex flex-wrap items-center gap-2 text-[11px] opacity-90">
-                            {error.code && <span className="font-mono">{error.code}</span>}
-                            {error.requestId && (
-                              <span className="inline-flex items-center gap-1">
-                                Req: <CopyId id={error.requestId} />
-                              </span>
-                            )}
-                          </div>
-                        )}
+                  {error && (
+                    <div
+                      role="alert"
+                      className="animate-[toast-in_0.4s_ease_both] rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
+                    >
+                      <div className="flex items-start gap-2">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <div className="space-y-1">
+                          <p className="font-medium">{error.message}</p>
+                          {(error.code || error.requestId) && (
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] opacity-90">
+                              {error.code && <span className="font-mono">{error.code}</span>}
+                              {error.requestId && (
+                                <span className="inline-flex items-center gap-1">
+                                  Req: <CopyId id={error.requestId} />
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
-
-                <Button type="submit" size="lg" className="group h-10 w-full" disabled={submitting}>
-                  {submitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      Signing in…
-                    </>
-                  ) : (
-                    <>
-                      Sign in
-                      <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-                    </>
                   )}
-                </Button>
-              </form>
 
-              {import.meta.env.DEV && (
+                  <Button type="submit" size="lg" className="group h-10 w-full" disabled={submitting}>
+                    {submitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        Signing in…
+                      </>
+                    ) : (
+                      <>
+                        Sign in
+                        <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+                      </>
+                    )}
+                  </Button>
+                </form>
+              ) : (
+                <form onSubmit={handleRegisterSubmit} className="space-y-3">
+                  <div className="space-y-1">
+                    <label htmlFor="reg-display-name" className="text-xs font-medium text-foreground">
+                      Full name
+                    </label>
+                    <Input
+                      id="reg-display-name"
+                      value={regDisplayName}
+                      onChange={(e) => setRegDisplayName(e.target.value)}
+                      placeholder="e.g. Jane Doe"
+                      autoComplete="name"
+                      disabled={submitting}
+                      required
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <label htmlFor="reg-username" className="text-xs font-medium text-foreground">
+                        Username
+                      </label>
+                      <Input
+                        id="reg-username"
+                        value={regUsername}
+                        onChange={(e) => setRegUsername(e.target.value)}
+                        placeholder="e.g. jane"
+                        autoComplete="username"
+                        disabled={submitting}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="reg-emp-id" className="text-xs font-medium text-foreground">
+                        Employee ID <span className="text-muted-foreground">(optional)</span>
+                      </label>
+                      <Input
+                        id="reg-emp-id"
+                        value={regEmployeeId}
+                        onChange={(e) => setRegEmployeeId(e.target.value)}
+                        placeholder="e.g. EMP-101"
+                        disabled={submitting}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label htmlFor="reg-email" className="text-xs font-medium text-foreground">
+                      Email
+                    </label>
+                    <Input
+                      id="reg-email"
+                      type="email"
+                      value={regEmail}
+                      onChange={(e) => setRegEmail(e.target.value)}
+                      placeholder="jane@laconic.co.th"
+                      autoComplete="email"
+                      disabled={submitting}
+                      required
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <label htmlFor="reg-password" className="text-xs font-medium text-foreground">
+                        Password
+                      </label>
+                      <Input
+                        id="reg-password"
+                        type="password"
+                        value={regPassword}
+                        onChange={(e) => setRegPassword(e.target.value)}
+                        autoComplete="new-password"
+                        minLength={8}
+                        maxLength={128}
+                        disabled={submitting}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="reg-confirm-password" className="text-xs font-medium text-foreground">
+                        Confirm password
+                      </label>
+                      <Input
+                        id="reg-confirm-password"
+                        type="password"
+                        value={regConfirmPassword}
+                        onChange={(e) => setRegConfirmPassword(e.target.value)}
+                        autoComplete="new-password"
+                        minLength={8}
+                        maxLength={128}
+                        disabled={submitting}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <p className="rounded-md border border-border bg-muted/40 px-2.5 py-2 text-[11px] text-muted-foreground">
+                    Claude access starts as <strong>Pending</strong> until approved by an administrator.
+                  </p>
+
+                  {error && (
+                    <div
+                      role="alert"
+                      className="animate-[toast-in_0.4s_ease_both] rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
+                    >
+                      <div className="flex items-start gap-2">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <p className="font-medium">{error.message}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  <Button type="submit" size="lg" className="h-10 w-full" disabled={submitting}>
+                    {submitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        Creating account…
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus className="h-4 w-4" aria-hidden="true" />
+                        Register
+                      </>
+                    )}
+                  </Button>
+                </form>
+              )}
+
+              {mode === 'login' && import.meta.env.DEV && (
                 <div className="mt-6 border-t border-border pt-4">
                   <p className="mb-2.5 text-xs font-medium text-muted-foreground">Quick fill dev users</p>
                   <div className="grid grid-cols-3 gap-2">
