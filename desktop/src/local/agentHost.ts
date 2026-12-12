@@ -10,7 +10,9 @@ import type {
   LocalSessionEvent,
   LocalStartConfig,
   MainToHostMessage,
+  MessageAttachment,
 } from './types';
+import { promptWithAttachments } from './attachments';
 
 // Native dynamic import preserved when compiled to CommonJS so ESM-only SDK loads cleanly.
 const importEsm = new Function('specifier', 'return import(specifier)') as (
@@ -154,14 +156,14 @@ async function requestApprovalFromMain(
   });
 }
 
-async function handlePrompt(content: string, commandId: string): Promise<void> {
+async function handlePrompt(content: string, commandId: string, attachments: MessageAttachment[]): Promise<void> {
   if (!config) {
     emitEvent('error', { code: 'NOT_INITIALIZED', message: 'Local agent host is not initialized.' });
     send({ type: 'turn_done', isError: true });
     return;
   }
 
-  emitEvent('user_message', { content, command_id: commandId }, true);
+  emitEvent('user_message', { content, command_id: commandId, ...(attachments.length ? { attachments } : {}) }, true);
   emitEvent('session_status', { status: 'RUNNING', previous: 'CREATED' }, true);
 
   let sdk: Record<string, unknown>;
@@ -235,7 +237,7 @@ async function handlePrompt(content: string, commandId: string): Promise<void> {
 
   let isError = false;
   try {
-    const stream = queryFn({ prompt: content, options: sdkOptions });
+    const stream = queryFn({ prompt: promptWithAttachments(content, attachments), options: sdkOptions });
     activeQuery = stream;
 
     for await (const msg of stream) {
@@ -432,7 +434,7 @@ port.on('message', (ev) => {
       break;
     }
     case 'prompt': {
-      void handlePrompt(msg.content, msg.commandId);
+      void handlePrompt(msg.content, msg.commandId, msg.attachments);
       break;
     }
     case 'approval_result': {

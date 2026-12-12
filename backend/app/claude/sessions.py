@@ -13,6 +13,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.service import RequestContext, record_audit
+from app.claude.attachments import prompt_with_attachments
 from app.claude.events import ClaudeEventService, EventType
 from app.claude.permissions import ClaudePermissionService
 from app.claude.runtime import ClaudeRuntimeService
@@ -320,8 +321,9 @@ class ClaudeAgentService:
         self.permissions = permissions
         self.runtime = runtime
 
-    async def send_message(self, user: User, session: CodingSession, content: str,
-                           ctx: RequestContext | None) -> uuid.UUID:
+    async def send_message(self, user: User, session: CodingSession, content: str, ctx: RequestContext | None,
+                           attachments: list[dict[str, Any]] | None = None) -> uuid.UUID:
+        attachments = attachments or []
         if session.location == SessionLocation.LOCAL.value:
             raise ConflictError(
                 "Local sessions execute on the developer's computer, not on the server runner",
@@ -338,11 +340,15 @@ class ClaudeAgentService:
         await self.runtime_service.check_user_capacity(user.id, session.id)
         command_id = uuid.uuid4()
         await record_audit(self.db, "session.message", actor_id=user.id, resource_type="session",
-                           resource_id=session.id, details={"chars": len(content)}, context=ctx)
+                           resource_id=session.id, details={"chars": len(content), "attachments": len(attachments)}, context=ctx)
         await self.db.commit()
         # The prompt is session history (shown back to its owner), not audit data.
-        await self.events.emit(session.id, EventType.USER_MESSAGE, {"content": content, "command_id": str(command_id)})
-        await self.runtime_service.dispatch(session.id, {"type": "user_message", "content": content,
+        shown = {"content": content, "command_id": str(command_id)}
+        if attachments:
+            shown["attachments"] = attachments
+        await self.events.emit(session.id, EventType.USER_MESSAGE, shown)
+        await self.runtime_service.dispatch(session.id, {"type": "user_message",
+                                                         "content": prompt_with_attachments(content, attachments),
                                                          "command_id": str(command_id)})
         return command_id
 

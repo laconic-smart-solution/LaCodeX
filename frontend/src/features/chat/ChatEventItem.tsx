@@ -36,6 +36,7 @@ import type {
 import type { TimelineItem } from '@/stores/sessionEvents';
 import { MarkdownMessage } from './MarkdownMessage';
 import { ToolCard } from './ToolCard';
+import { SentAttachments } from './attachments';
 
 function ThinkingBlock({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
@@ -62,9 +63,11 @@ function ThinkingBlock({ text }: { text: string }) {
 export interface ChatEventItemProps {
   item: TimelineItem;
   onOpenFile?: (path: string) => void;
+  /** Server project of the session, used to show image attachments. */
+  projectId?: string;
 }
 
-export function ChatEventItem({ item, onOpenFile }: ChatEventItemProps) {
+export function ChatEventItem({ item, onOpenFile, projectId }: ChatEventItemProps) {
   if (item.kind === 'tool') {
     return (
       <ToolCard
@@ -100,7 +103,8 @@ export function ChatEventItem({ item, onOpenFile }: ChatEventItemProps) {
       return (
         <div className="flex justify-end gap-2.5">
           <div className="max-w-[88%] rounded-xl rounded-tr-sm bg-primary px-3.5 py-2.5 text-sm text-primary-foreground animate-fade-up">
-            <div className="whitespace-pre-wrap break-words">{d.content}</div>
+            {d.attachments && <SentAttachments files={d.attachments} projectId={projectId} />}
+            {d.content && <div className="whitespace-pre-wrap break-words">{d.content}</div>}
             <div className="mt-1 text-right text-[10px] opacity-75">
               {formatShortDate(event.created_at)}
             </div>

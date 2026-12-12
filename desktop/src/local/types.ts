@@ -51,9 +51,15 @@ export type HostToMainMessage =
   | { type: 'turn_done'; isError: boolean }
   | { type: 'fatal'; message: string };
 
+export interface MessageAttachment {
+  path: string;
+  name: string;
+  size: number;
+}
+
 export type MainToHostMessage =
   | { type: 'init'; config: LocalStartConfig }
-  | { type: 'prompt'; content: string; commandId: string }
+  | { type: 'prompt'; content: string; commandId: string; attachments: MessageAttachment[] }
   | {
       type: 'approval_result';
       requestId: string;

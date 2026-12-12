@@ -17,6 +17,7 @@ import {
   saveDeviceIdForServer,
   saveSessionDeviceToken,
 } from '../store';
+import { saveAttachments } from './attachments';
 import { evaluateLocalTool, sanitizePermissionMode } from './policy';
 import type {
   HostToMainMessage,
@@ -445,16 +446,27 @@ export async function startLocalSession(
   return { ok: true };
 }
 
-export function sendLocalPrompt(sessionId: string, content: string): { ok: boolean; error?: string } {
+export function sendLocalPrompt(
+  sessionId: string,
+  content: string,
+  files?: unknown,
+): { ok: boolean; error?: string } {
   const active = sessions.get(sessionId);
   if (!active) return { ok: false, error: 'Local session host is not running.' };
   if (active.pendingApprovals.size > 0) {
     return { ok: false, error: 'Resolve pending tool approvals before sending another message.' };
   }
+  let attachments;
+  try {
+    attachments = saveAttachments(active.projectFolder, files);
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Could not save the files.' };
+  }
   active.child.postMessage({
     type: 'prompt',
     content,
     commandId: crypto.randomUUID(),
+    attachments,
   } satisfies MainToHostMessage);
   return { ok: true };
 }

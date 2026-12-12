@@ -42,7 +42,12 @@ import { Button } from '@/components/ui/button';
 import { SelectNative } from '@/components/ui/select-native';
 import { Textarea } from '@/components/ui/textarea';
 import { ApprovalDialog } from '@/features/approvals/ApprovalDialog';
+import {
+  AttachButton,
+  PendingAttachments,
+} from '@/features/chat/attachments';
 import { ChatEventItem } from '@/features/chat/ChatEventItem';
+import { safeFileName, useAttachments } from '@/features/chat/useAttachments';
 import type { EditorTab } from '@/features/editor/EditorTabsPane';
 import { DockTabStrip } from '@/features/projects/DockTabStrip';
 import type { ToolId } from '@/features/projects/tools';
@@ -173,6 +178,9 @@ export function LocalSessionPage() {
   const [hostState, setHostState] = useState<'idle' | 'connecting' | 'connected' | 'disconnected' | 'error'>('idle');
   const [hostError, setHostError] = useState<string | null>(null);
   const [prompt, setPrompt] = useState('');
+  // Older desktop builds ignore files, so the button only shows when they are supported.
+  const canAttach = Boolean(localAgent?.attachments);
+  const attach = useAttachments(canAttach);
   const [submittingApproval, setSubmittingApproval] = useState(false);
 
   // Right panel state, shared with server sessions (same width and open/closed)
@@ -544,12 +552,22 @@ export function LocalSessionPage() {
   const handleSend = async (e?: FormEvent) => {
     e?.preventDefault();
     const content = prompt.trim();
-    if (!content || !sessionId || !localAgent || hostState !== 'connected') return;
+    const pending = attach.items;
+    if (!content && pending.length === 0) return;
+    if (!sessionId || !localAgent || hostState !== 'connected') return;
     setPrompt('');
+    attach.clear();
     setStickToBottom(true);
-    const res = await localAgent.sendPrompt(sessionId, content);
+    const files = await Promise.all(
+      pending.map(async (i) => ({
+        name: safeFileName(i.file.name),
+        data: await i.file.arrayBuffer(),
+      })),
+    );
+    const res = await localAgent.sendPrompt(sessionId, content, files.length ? files : undefined);
     if (!res.ok) {
       setPrompt(content);
+      attach.setItems(pending);
       addToast({
         title: 'Could not send prompt',
         description: res.error || 'Local agent host is not ready.',
@@ -805,12 +823,15 @@ export function LocalSessionPage() {
               </div>
             )}
             <div
+              {...attach.dropProps}
               className={cn(
                 'rounded-2xl border bg-card p-2 transition-colors focus-within:border-ring',
                 isRunning ? 'border-primary/50' : 'border-border',
               )}
             >
+              <PendingAttachments items={attach.items} onRemove={attach.remove} />
               <Textarea
+                onPaste={attach.onPaste}
                 aria-label="Prompt message"
                 rows={2}
                 value={prompt}
@@ -831,6 +852,12 @@ export function LocalSessionPage() {
               />
               <div className="flex flex-wrap items-center justify-between gap-2 pl-1">
                 <div className="flex max-w-full items-center gap-2 text-[11px] text-muted-foreground">
+                  {canAttach && (
+                    <AttachButton
+                      onFiles={attach.add}
+                      disabled={hostState !== 'connected' || isStopped}
+                    />
+                  )}
                   <SelectNative
                     aria-label="Permission mode"
                     value={sanitizeMode(session.permission_mode)}
@@ -899,7 +926,7 @@ export function LocalSessionPage() {
                     className="h-8 w-8 shrink-0"
                     aria-label="Send message"
                     disabled={
-                      !prompt.trim() ||
+                      (!prompt.trim() && attach.items.length === 0) ||
                       !localAgent ||
                       hostState !== 'connected' ||
                       isStopped ||

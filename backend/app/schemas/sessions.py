@@ -88,7 +88,15 @@ class LocalEventBatchOut(BaseModel):
 
 
 class MessageCreate(BaseModel):
-    content: str = Field(min_length=1, max_length=100_000)
+    content: str = Field(default="", max_length=100_000)
+    attachments: list[str] = Field(default_factory=list, max_length=10,
+                                   description="Project paths of files uploaded under .laconic/attachments")
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> MessageCreate:
+        if not self.content and not self.attachments:
+            raise ValueError("Send a message or attach a file")
+        return self
 
 
 class MessageAccepted(BaseModel):

@@ -13,7 +13,7 @@ import {
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { isApiError } from '@/api/client';
-import { sessionsApi } from '@/api/endpoints';
+import { filesApi, sessionsApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
 import type { SessionOut, SessionStatus } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
@@ -43,7 +43,12 @@ import { FakeAgentWebSocket, RECORDED_FIXTURES } from '@/realtime/fakeAgentSocke
 import type { FileChangedData } from '@/realtime/types';
 import { buildTimeline, useSessionEventsStore } from '@/stores/sessionEvents';
 import { useUiStore } from '@/stores/ui';
+import {
+  AttachButton,
+  PendingAttachments,
+} from './attachments';
 import { ChatEventItem } from './ChatEventItem';
+import { rememberPreview, safeFileName, useAttachments } from './useAttachments';
 
 const DEFAULT_MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'];
 const MAX_PROMPT_LENGTH = 100_000;
@@ -118,6 +123,8 @@ export function ChatPanel({
   const [newPermMode, setNewPermMode] = useState<'default' | 'acceptEdits' | 'plan'>('default');
 
   const [prompt, setPrompt] = useState('');
+  const attach = useAttachments(true);
+  const [sending, setSending] = useState(false);
   const [fatalSocketMsg, setFatalSocketMsg] = useState<string | null>(null);
   const [submittingApproval, setSubmittingApproval] = useState(false);
   const [isAtBottom, setIsAtBottom] = useState(true);
@@ -407,7 +414,8 @@ export function ChatPanel({
 
   const handleSendPrompt = async () => {
     const content = prompt.trim();
-    if (!content || !activeSessionId) return;
+    const pending = attach.items;
+    if ((!content && pending.length === 0) || !activeSessionId || sending) return;
     if (content.length > MAX_PROMPT_LENGTH) {
       addToast({
         title: 'Prompt too long',
@@ -416,6 +424,37 @@ export function ChatPanel({
       });
       return;
     }
+
+    if (pending.length > 0 && !isMockMode) {
+      setSending(true);
+      try {
+        const paths: string[] = [];
+        for (const item of pending) {
+          const name = safeFileName(item.file.name);
+          const stored = await filesApi.upload({
+            projectId,
+            directory: `.laconic/attachments/${crypto.randomUUID()}`,
+            file: new File([item.file], name, { type: item.file.type }),
+          });
+          rememberPreview(stored.path, item.preview);
+          paths.push(stored.path);
+        }
+        await sessionsApi.sendMessage(activeSessionId, { content, attachments: paths });
+        setPrompt('');
+        attach.clear();
+      } catch (err) {
+        addToast({
+          title: 'Failed to send files',
+          description: isApiError(err) ? err.message : 'Unexpected error',
+          requestId: isApiError(err) ? err.requestId : null,
+          variant: 'error',
+        });
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
+    if (!content) return;
 
     setPrompt('');
     const sentViaWs = socketRef.current?.send({ type: 'user_message', content }) ?? false;
@@ -562,7 +601,12 @@ export function ChatPanel({
                 </div>
               ) : (
                 timeline.map((item) => (
-                  <ChatEventItem key={item.key} item={item} onOpenFile={onOpenFile} />
+                  <ChatEventItem
+                    key={item.key}
+                    item={item}
+                    onOpenFile={onOpenFile}
+                    projectId={projectId}
+                  />
                 ))
               )}
               </div>
@@ -598,12 +642,15 @@ export function ChatPanel({
               </div>
             )}
             <div
+              {...attach.dropProps}
               className={cn(
                 'rounded-2xl border bg-card p-2 transition-colors focus-within:border-ring',
                 isRunning ? 'border-primary/50' : 'border-border',
               )}
             >
+              <PendingAttachments items={attach.items} onRemove={attach.remove} />
               <Textarea
+                onPaste={attach.onPaste}
                 aria-label="Prompt message"
                 rows={2}
                 value={prompt}
@@ -619,6 +666,10 @@ export function ChatPanel({
               />
               <div className="flex flex-wrap items-center justify-between gap-2 pl-1">
                 <div className="flex max-w-full items-center gap-2 text-[11px] text-muted-foreground">
+                  <AttachButton
+                    onFiles={attach.add}
+                    disabled={effectiveStatus === 'STOPPED' || sending}
+                  />
                   <FolderAccess />
                   {!isMockMode && (
                     <SelectNative
@@ -698,7 +749,12 @@ export function ChatPanel({
                     size="icon"
                     className="h-8 w-8 shrink-0"
                     aria-label="Send message"
-                    disabled={!prompt.trim() || isWaitingApproval || effectiveStatus === 'STOPPED'}
+                    disabled={
+                      (!prompt.trim() && attach.items.length === 0) ||
+                      sending ||
+                      isWaitingApproval ||
+                      effectiveStatus === 'STOPPED'
+                    }
                     onClick={() => void handleSendPrompt()}
                   >
                     <Send className="h-4 w-4" />

@@ -215,11 +215,11 @@ function registerIpc(): void {
     };
     return startLocalSession(target, p);
   });
-  ipcMain.handle('desktop:local-prompt', (event, sessionId: unknown, content: unknown) => {
+  ipcMain.handle('desktop:local-prompt', (event, sessionId: unknown, content: unknown, files: unknown) => {
     if (!asker(event) || typeof sessionId !== 'string' || typeof content !== 'string') {
       return { ok: false, error: 'Bad request' };
     }
-    return sendLocalPrompt(sessionId, content);
+    return sendLocalPrompt(sessionId, content, files);
   });
   ipcMain.handle(
     'desktop:local-approval',

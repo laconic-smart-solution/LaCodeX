@@ -44,8 +44,9 @@ contextBridge.exposeInMainWorld('laconicDesktop', {
       allowAcceptEdits: boolean;
       deviceId?: string;
     }) => ipcRenderer.invoke('desktop:local-start', params),
-    sendPrompt: (sessionId: string, content: string) =>
-      ipcRenderer.invoke('desktop:local-prompt', sessionId, content),
+    sendPrompt: (sessionId: string, content: string, files?: Array<{ name: string; data: ArrayBuffer }>) =>
+      ipcRenderer.invoke('desktop:local-prompt', sessionId, content, files),
+    attachments: true,
     decideApproval: (
       sessionId: string,
       approvalId: string,

@@ -1543,8 +1543,16 @@ export interface components {
         };
         /** MessageCreate */
         MessageCreate: {
-            /** Content */
+            /**
+             * Content
+             * @default
+             */
             content: string;
+            /**
+             * Attachments
+             * @description Project paths of files uploaded under .laconic/attachments
+             */
+            attachments?: string[];
         };
         /** Page[AuditLogOut] */
         Page_AuditLogOut_: {

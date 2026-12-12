@@ -10461,14 +10461,20 @@
           "content": {
             "type": "string",
             "maxLength": 100000,
-            "minLength": 1,
-            "title": "Content"
+            "title": "Content",
+            "default": ""
+          },
+          "attachments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Attachments",
+            "description": "Project paths of files uploaded under .laconic/attachments"
           }
         },
         "type": "object",
-        "required": [
-          "content"
-        ],
         "title": "MessageCreate"
       },
       "Page_AuditLogOut_": {

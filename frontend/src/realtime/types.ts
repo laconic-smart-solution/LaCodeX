@@ -5,9 +5,16 @@ import type { ApprovalStatus, SessionStatus } from '@/api/types';
 
 export type RiskLevel = 'low' | 'medium' | 'high' | 'critical';
 
+export interface MessageAttachment {
+  path: string;
+  name: string;
+  size: number;
+}
+
 export interface UserMessageData {
   content: string;
   command_id?: string;
+  attachments?: MessageAttachment[];
 }
 
 export interface SessionStatusData {

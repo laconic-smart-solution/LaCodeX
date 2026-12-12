@@ -82,7 +82,13 @@ export interface DesktopLocalAgent {
     allowAcceptEdits: boolean;
     deviceId?: string;
   }) => Promise<{ ok: true } | { ok: false; code?: string; error: string }>;
-  sendPrompt: (sessionId: string, content: string) => Promise<{ ok: boolean; error?: string }>;
+  sendPrompt: (
+    sessionId: string,
+    content: string,
+    files?: Array<{ name: string; data: ArrayBuffer }>,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  /** Set by desktop builds whose sendPrompt accepts files. */
+  attachments?: boolean;
   decideApproval: (
     sessionId: string,
     approvalId: string,

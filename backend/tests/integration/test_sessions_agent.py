@@ -288,3 +288,24 @@ async def test_approval_timeout_denies(client, api, container, monkeypatch):
     async with container.database.session() as db:
         a = (await db.scalars(select(ApprovalRequest).where(ApprovalRequest.session_id == uuid.UUID(s["id"])))).one()
         assert a.status == "EXPIRED"
+
+
+async def test_message_with_attachment(client, api, container, fake_factory):
+    u = await api.create_user("attacher")
+    p = await api.project(u)
+    s = await _session(client, u, p)
+    up = await client.post("/files/upload", data={"project_id": p["id"], "directory": ".laconic/attachments/one"},
+                           files={"file": ("photo.png", b"png", "image/png")}, headers=u["headers"])
+    assert up.status_code == 201, up.text
+    path = up.json()["path"]
+
+    outside = await client.post(f"/sessions/{s['id']}/messages", json={"attachments": ["../x"]}, headers=u["headers"])
+    assert outside.status_code >= 400
+
+    r = await client.post(f"/sessions/{s['id']}/messages", json={"attachments": [path]}, headers=u["headers"])
+    assert r.status_code == 202, r.text
+    await wait_for(lambda: _turns(client, u, s["id"], 1))
+    sent = next(e for e in await _events(client, u, s["id"]) if e["type"] == "user_message")
+    assert sent["data"]["content"] == ""
+    assert sent["data"]["attachments"] == [{"path": path, "name": "photo.png", "size": 3}]
+    assert path in fake_factory.prompts[-1]

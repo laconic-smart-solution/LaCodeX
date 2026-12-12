@@ -12,10 +12,12 @@ from app.api.deps import (
     CurrentUser,
     DbDep,
     DeviceServiceDep,
+    FileServiceDep,
     ProjectServiceDep,
     SessionServiceDep,
     WorkspaceServiceDep,
 )
+from app.claude.attachments import resolve_attachments
 from app.claude.sessions import ClaudeAgentService
 from app.devices.service import DeviceService
 from app.models import CodingSession
@@ -164,9 +166,15 @@ async def update_session(session_id: uuid.UUID, body: SessionUpdate, user: Curre
              description="Queues the prompt and returns immediately. Follow progress on `WS /api/v1/agent/{session_id}` "
              "or poll `GET /sessions/{session_id}/events`.")
 async def send_message(session_id: uuid.UUID, body: MessageCreate, user: CurrentUser, sessions: SessionServiceDep,
-                       agent: AgentServiceDep, ctx: CtxDep) -> MessageAccepted:
+                       agent: AgentServiceDep, ctx: CtxDep, files: FileServiceDep, workspaces: WorkspaceServiceDep,
+                       projects: ProjectServiceDep) -> MessageAccepted:
     session = await sessions.get_owned(session_id, user.id)
-    command_id = await agent.send_message(user, session, body.content, ctx)
+    attachments = []
+    if body.attachments and session.project_id:
+        project = await projects.get_owned(session.project_id, user.id)
+        ws = await workspaces.get_for_owner(user.id)
+        attachments = resolve_attachments(files.sandbox(ws, project), body.attachments)
+    command_id = await agent.send_message(user, session, body.content, ctx, attachments)
     return MessageAccepted(session_id=session.id, command_id=command_id, status="queued")
 
 
