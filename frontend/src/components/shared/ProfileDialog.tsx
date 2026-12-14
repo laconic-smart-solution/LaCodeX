@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useUiStore } from '@/stores/ui';
-import { PasswordSection } from './AccountSecurity';
+import { LcnKeySection, PasswordSection } from './AccountSecurity';
 import { CopyId } from './CopyId';
 import { DevicesSection } from './DevicesSection';
 import { StatusBadge } from './StatusBadge';
@@ -66,8 +66,15 @@ export function ProfileDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Your profile</DialogTitle>
-          <DialogDescription>Your password and account details.</DialogDescription>
+          <DialogDescription>Your LCN API key, password, and account details.</DialogDescription>
         </DialogHeader>
+        <LcnKeySection
+          open={open}
+          prefix={user.lcn_key_prefix}
+          onIssued={async () => {
+            await refetchUser();
+          }}
+        />
         {can('local:sessions') && <DevicesSection />}
         {authMode === 'dev' && <PasswordSection />}
         <form onSubmit={handleSubmit} className="space-y-4 border-t border-border pt-4">

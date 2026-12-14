@@ -53,6 +53,12 @@ export const usersApi = {
       suppressGlobalError: true,
     });
   },
+  generateMyLcnKey() {
+    return apiFetch<LcnKeyIssued>('/users/me/lcn-key', {
+      method: 'POST',
+      suppressGlobalError: true,
+    });
+  },
   list(params?: {
     search?: string;
     department?: string;

@@ -406,8 +406,32 @@ describe('Local Claude Code UI (NewLocalSessionDialog & DevicesSection)', () => 
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByText(/your password and account details/i)).toBeInTheDocument();
+    expect(await screen.findByText(/your lcn api key, password, and account details/i)).toBeInTheDocument();
     expect(screen.queryByLabelText(/claude api key/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/claude api key/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /generate lcn key/i })).toBeInTheDocument();
+  });
+
+  it('shows a generated LCN key once in the profile', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get('/api/v1/users/me', () => HttpResponse.json(makeMe('APPROVED'))),
+      http.get('/api/v1/devices', () => HttpResponse.json([])),
+      http.post('/api/v1/users/me/lcn-key', () =>
+        HttpResponse.json({ api_key: 'lcn_profilekey', prefix: 'lcn_profile' }),
+      ),
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <ProfileDialog open onOpenChange={() => {}} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: /generate lcn key/i }));
+    expect(await screen.findByDisplayValue('lcn_profilekey')).toBeInTheDocument();
   });
 });

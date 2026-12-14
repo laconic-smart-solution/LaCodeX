@@ -70,6 +70,26 @@ async def change_password(body: PasswordChange, user: CurrentUser, users: UserSe
     await users.set_password(user, new, actor_id=user.id, ctx=ctx)
 
 
+def _assign_lcn_key(target: User) -> LcnKeyOut:
+    raw, digest, prefix = generate_lcn_key()
+    target.lcn_key_hash = digest
+    target.lcn_key_prefix = prefix
+    target.lcn_key_created_at = datetime.now(UTC)
+    target.lcn_key_last_used_at = None
+    return LcnKeyOut(api_key=raw, prefix=prefix)
+
+
+@router.post("/users/me/lcn-key", response_model=LcnKeyOut, summary="Generate my Laconic API key (returned once)")
+async def generate_my_lcn_key(user: CurrentUser, container: ContainerDep, db: DbDep, ctx: CtxDep) -> LcnKeyOut:
+    if await container.broker.incr_window(f"ratelimit:lcn:{user.id}", 60) > 10:
+        raise RateLimitedError("Too many attempts. Wait a minute and try again.")
+    issued = _assign_lcn_key(user)
+    await record_audit(db, "user.lcn_key_generated", actor_id=user.id, resource_type="user", resource_id=user.id,
+                       details={"prefix": issued.prefix}, context=ctx)
+    await db.flush()
+    return issued
+
+
 def _validate_claude_key(raw: str) -> str:
     key = raw.strip()
     if not key.startswith("sk-ant-") or len(key) < 20 or any(c.isspace() for c in key):
@@ -119,15 +139,11 @@ async def generate_user_lcn_key(user_id: uuid.UUID, users: UserServiceDep, db: D
                                 actor: Annotated[User, Depends(require(Permission.USERS_WRITE))]) -> LcnKeyOut:
     target = await users.get(user_id)
     _guard_key_target(actor, target)
-    raw, digest, prefix = generate_lcn_key()
-    target.lcn_key_hash = digest
-    target.lcn_key_prefix = prefix
-    target.lcn_key_created_at = datetime.now(UTC)
-    target.lcn_key_last_used_at = None
+    issued = _assign_lcn_key(target)
     await record_audit(db, "user.lcn_key_generated", actor_id=actor.id, resource_type="user", resource_id=target.id,
-                       details={"prefix": prefix}, context=ctx)
+                       details={"prefix": issued.prefix}, context=ctx)
     await db.flush()
-    return LcnKeyOut(api_key=raw, prefix=prefix)
+    return issued
 
 
 @router.put("/users/{user_id}/password", status_code=status.HTTP_204_NO_CONTENT,
