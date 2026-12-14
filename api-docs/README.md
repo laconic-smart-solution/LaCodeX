@@ -9,6 +9,7 @@ yarn dev
 
 ```bash
 yarn build
+pm2 startOrReload ecosystem.config.cjs
 ```
 
-The dev server prints a local URL. The documented host is `https://jetpcathzmail.laconic.co.th`.
+PM2 serves `dist` on port `4511` (`API_DOCS_PORT` overrides it). The documented API host is `https://jetpcathzmail.laconic.co.th`.
