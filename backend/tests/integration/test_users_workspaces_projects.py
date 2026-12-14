@@ -135,6 +135,24 @@ async def test_admin_sets_claude_key_and_hashed_lcn_key(client, api, container):
         container.secrets.get(f"secret://anthropic/user-{dev['id']}")
 
 
+async def test_ping_accepts_only_an_lcn_key(client, api):
+    admin = await api.create_user("pingadmin", roles=["SUPER_ADMIN"])
+    dev = await api.create_user("pinguser")
+    assert (await client.get("/ping")).status_code == 401
+    assert (await client.get("/ping", headers={"x-api-key": "lcn_not-real"})).status_code == 401
+    assert (await client.get("/ping", headers=dev["headers"])).status_code == 401
+
+    issued = await client.post(f"/users/{dev['id']}/lcn-key", headers=admin["headers"])
+    assert issued.status_code == 200, issued.text
+    raw = issued.json()["api_key"]
+
+    by_header = await client.get("/ping", headers={"x-api-key": raw})
+    assert by_header.status_code == 200 and by_header.json() == {"message": "Pong"}
+    by_bearer = await client.get("/ping", headers={"Authorization": f"Bearer {raw}"})
+    assert by_bearer.status_code == 200 and by_bearer.json() == {"message": "Pong"}
+    assert raw not in by_header.text and raw not in by_bearer.text
+
+
 async def test_user_creation_provisions_workspace(client, api, container):
     admin = await api.create_user("root", roles=["SUPER_ADMIN"])
     r = await client.post("/departments", json={"code": "ENG", "name": "Engineering"}, headers=admin["headers"])

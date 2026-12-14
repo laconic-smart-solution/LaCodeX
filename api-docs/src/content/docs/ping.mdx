@@ -1,0 +1,102 @@
+---
+title: Ping
+description: GET /api/v1/ping returns Pong when the request carries a valid LCN API key.
+sidebar:
+  badge:
+    text: GET
+    variant: success
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+`GET /api/v1/ping` checks that your LCN API key is valid. A valid key receives **Pong**.
+
+## Request
+
+| | |
+|---|---|
+| Method | `GET` |
+| Path | `/api/v1/ping` |
+| Auth | LCN API key |
+
+Send the key in either header:
+
+| Header | Value |
+|---|---|
+| `x-api-key` | `lcn_…` |
+| `Authorization` | `Bearer lcn_…` |
+
+No body.
+
+<Tabs syncKey="ping-client">
+  <TabItem label="curl">
+    ```bash
+    curl https://jetpcathzmail.laconic.co.th/api/v1/ping \
+      -H "x-api-key: lcn_your_key"
+    ```
+  </TabItem>
+  <TabItem label="JavaScript">
+    ```js
+    const response = await fetch("https://jetpcathzmail.laconic.co.th/api/v1/ping", {
+      headers: { "x-api-key": "lcn_your_key" },
+    });
+    const body = await response.json();
+    // { "message": "Pong" }
+    ```
+  </TabItem>
+  <TabItem label="Python">
+    ```python
+    import urllib.request
+
+    request = urllib.request.Request(
+        "https://jetpcathzmail.laconic.co.th/api/v1/ping",
+        headers={"x-api-key": "lcn_your_key"},
+    )
+    print(urllib.request.urlopen(request).read().decode())
+    ```
+  </TabItem>
+</Tabs>
+
+## Response
+
+`200 OK`
+
+```json
+{
+  "message": "Pong"
+}
+```
+
+## Errors
+
+The body uses the Laconic error envelope. The LCN key is never echoed back.
+
+`401` missing key, unknown key, or a credential that is not an LCN key:
+
+```json
+{
+  "error": {
+    "code": "UNAUTHENTICATED",
+    "message": "Invalid API key",
+    "details": null,
+    "request_id": "…"
+  }
+}
+```
+
+`401` when the account is deactivated:
+
+```json
+{
+  "error": {
+    "code": "UNAUTHENTICATED",
+    "message": "User account is deactivated",
+    "details": null,
+    "request_id": "…"
+  }
+}
+```
+
+<Aside type="caution">
+	Replace `lcn_your_key` with the key from Admin → Users. If an administrator regenerates it, the previous key stops working.
+</Aside>

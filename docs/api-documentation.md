@@ -62,6 +62,7 @@ permission names from [security.md](security.md).
 | PUT | `/users/{id}/password` | `users:write` | Set another user's password |
 | PUT, DELETE | `/users/{id}/claude-key` | `users:write` | Set or remove that user's real Claude API key. Stored encrypted; the response is only the last four characters |
 | POST | `/users/{id}/lcn-key` | `users:write` | Generate a Laconic API key. The raw `lcn_…` key is returned once; PostgreSQL stores only its SHA-256 and a prefix |
+| GET | `/ping` | LCN API key | Returns `{"message":"Pong"}`. Send the key as `x-api-key` or `Authorization: Bearer`. Documented in `api-docs/` |
 | POST | `/auth/logout` | auth | Audit a logout |
 
 ### Users and departments

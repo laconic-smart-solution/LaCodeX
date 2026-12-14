@@ -1,0 +1,17 @@
+:root {
+	--sl-color-accent-low: #2e1065;
+	--sl-color-accent: #7c3aed;
+	--sl-color-accent-high: #ddd6fe;
+	--sl-color-text-accent: #c4b5fd;
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #ede9fe;
+	--sl-color-accent: #6d28d9;
+	--sl-color-accent-high: #4c1d95;
+	--sl-color-text-accent: #5b21b6;
+}
+
+.sl-markdown-content pre {
+	border: 1px solid var(--sl-color-gray-5);
+}

@@ -34,6 +34,12 @@ desktop/.smoke-share-*/
 # frontend
 frontend/node_modules/
 frontend/dist/
+
+# api docs (Astro)
+api-docs/node_modules/
+api-docs/dist/
+api-docs/.astro/
+api-docs/.yarn/
 frontend/playwright-report/
 frontend/test-results/
 frontend/.yarn/install-state.gz

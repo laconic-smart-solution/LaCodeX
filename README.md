@@ -111,6 +111,7 @@ see [docs/deployment.md](docs/deployment.md).
 * [Security](docs/security.md)
 * [Database design](docs/database-design.md)
 * [API documentation](docs/api-documentation.md) and [OpenAPI snapshot](docs/openapi.json)
+* [LCN Ping API docs](api-docs/) (Astro): `yarn --cwd api-docs build`
 * [Frontend integration guide](docs/frontend-integration-guide.md): event contract and WebSocket frames
 * [Frontend build plan and Antigravity prompt](docs/frontend-build-plan.md)
 * [Deployment](docs/deployment.md)
