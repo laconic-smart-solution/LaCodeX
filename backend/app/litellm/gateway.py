@@ -1,6 +1,6 @@
 """ModelGateway abstraction and the LiteLLM proxy implementation.
 
-Each developer supplies their own Anthropic key (see ``user_keys.py``). Only the
+An admin stores each user's Anthropic key (see ``user_keys.py``). Only the
 LiteLLM process uses it; there is no shared provider key.
 Each developer gets a LiteLLM virtual key (budget + rate limits + spend
 attribution). Claude Code is pointed at the gateway with that key via

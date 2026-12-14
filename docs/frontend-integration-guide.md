@@ -168,6 +168,6 @@ cd backend
 .venv\Scripts\python -m app.cli create-user --username alice --email alice@example.com --role DEVELOPER
 ```
 
-Then set a password (`python -m app.cli set-password --username alice`) and sign in. Until the user
-adds a Claude API key in Profile, sessions fail with an error event. Use the backend test fake (`tests/fakes.py`) for UI work
+Then set a password (`python -m app.cli set-password --username alice`) and sign in. Until an admin
+sets that user's Claude API key in Admin → Users, sessions fail with an error event. Use the backend test fake (`tests/fakes.py`) for UI work
 without a model (see developer-guide.md).

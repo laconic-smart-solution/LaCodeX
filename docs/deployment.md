@@ -129,7 +129,7 @@ git pull
 | Symptom | Check |
 |---|---|
 | `/health/ready` shows `checks.gateway.ok = false` | LiteLLM running? `var\logs\litellm.log.err`; `LITELLM_MASTER_KEY` matches |
-| Sessions fail with `ANTHROPIC_KEY_MISSING`, `GATEWAY_ERROR` or model errors | The user added their Claude key in Profile; model names match the config; LiteLLM was restarted after the update |
+| Sessions fail with `ANTHROPIC_KEY_MISSING`, `GATEWAY_ERROR` or model errors | An admin set this user's Claude key in Admin → Users; model names match the config; LiteLLM was restarted after the update |
 | `RUNTIME_ISOLATION_REQUIRED` | `RUNTIME_REQUIRE_ISOLATION=true` with the local provider (expected) |
 | LiteLLM: "Unable to find Prisma binaries" | Rerun `scripts\setup.ps1` (runs `prisma generate`) |
 | LiteLLM: `UnicodeEncodeError` | Scripts set `PYTHONUTF8=1`; set it when running LiteLLM by hand |

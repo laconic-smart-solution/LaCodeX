@@ -20,6 +20,7 @@ from app.litellm.gateway import StaticGateway
 from app.main import create_app
 from app.models import CodingSession, DeviceToken, SessionEvent, UsageRecord, User
 from app.models.enums import ClaudeEligibilityStatus, SessionStatus
+from app.security.lcn_keys import hash_lcn_key
 from app.security.secrets import InMemorySecretStore
 from tests.conftest import TABLES
 from tests.fakes import FakeAgentClientFactory
@@ -513,3 +514,60 @@ async def test_llm_proxy_security_and_compliance_rejections(proxy_env):
     )
     assert r.status_code == 403
     assert r.json()["error"]["code"] == "SESSION_STOPPED"
+
+
+@pytest.mark.asyncio
+async def test_lcn_key_proxies_with_the_stored_claude_key(proxy_env):
+    container, client, recorder = proxy_env
+    admin, admin_headers = await _seed_user(container, "keyadmin", roles=["SUPER_ADMIN"])
+    user, _headers = await _seed_user(container, "bob", eligible=ClaudeEligibilityStatus.APPROVED)
+    real = "sk-ant-test-0123456789-WXYZ"
+
+    issued = await client.post(f"/users/{user.id}/lcn-key", headers=admin_headers)
+    assert issued.status_code == 200, issued.text
+    raw = issued.json()["api_key"]
+
+    missing = await client.post(
+        "/llm/v1/messages",
+        headers={"x-api-key": raw},
+        json={"model": "claude-sonnet-5-5", "max_tokens": 16, "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert missing.status_code == 503
+    assert missing.json()["error"]["code"] == "ANTHROPIC_KEY_MISSING"
+    assert real not in missing.text and raw not in missing.text
+
+    saved = await client.put(
+        f"/users/{user.id}/claude-key", json={"api_key": real}, headers=admin_headers
+    )
+    assert saved.status_code == 200, saved.text
+    assert container.secrets.get(f"secret://anthropic/user-{user.id}") == real
+
+    r = await client.post(
+        "/llm/v1/messages",
+        headers={"Authorization": f"Bearer {raw}", "anthropic-version": "2023-06-01"},
+        json={"model": "claude-sonnet-5-5", "max_tokens": 16, "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["content"][0]["text"] == "Sync ok"
+    # Upstream is LiteLLM (virtual key). The real Claude key stays server-side for the Anthropic hop.
+    sent = recorder["last_request"]["headers"]
+    assert sent["authorization"] == "Bearer vk-user-secret-999"
+    assert real not in str(sent) and raw not in str(sent)
+
+    async with container.database.session() as db:
+        row = await db.get(User, user.id)
+        assert row is not None
+        assert row.lcn_key_hash == hash_lcn_key(raw)
+        assert row.lcn_key_last_used_at is not None
+        assert row.claude_key_hint == "WXYZ"
+
+    stale = raw
+    rotated = await client.post(f"/users/{user.id}/lcn-key", headers=admin_headers)
+    assert rotated.json()["api_key"] != stale
+    rejected = await client.post(
+        "/llm/v1/messages",
+        headers={"x-api-key": stale},
+        json={"model": "claude-sonnet-5-5", "max_tokens": 16, "messages": [{"role": "user", "content": "hi"}]},
+    )
+    assert rejected.status_code == 401
+    assert admin.id != user.id

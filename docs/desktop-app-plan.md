@@ -44,7 +44,7 @@ Every page and feature the website has today must work in the desktop app on day
 | Git: status, diff, branches, commit, GitHub link | Same | Local sessions run git on the user's machine |
 | Server terminal (Command Runner) | Same | None |
 | Usage page | Same | Includes this-computer sessions |
-| Profile: Claude API key, change password, display name | Same | None |
+| Profile: change password, display name | Same | None. Claude keys are set by an admin, not in Profile |
 | Admin: overview, users and departments, workspaces, org usage, audit log | Same | Adds desktop policy settings (§9) |
 | Command palette (Ctrl/Cmd+K) | Same | Adds desktop commands (open folder, new terminal, new browser tab) |
 | Light and dark theme | Same | Follows the OS theme by default |

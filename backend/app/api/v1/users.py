@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
@@ -10,7 +11,7 @@ from sqlalchemy import select
 from app.api.deps import ContainerDep, CtxDep, CurrentUser, DbDep, UserServiceDep, require
 from app.audit.service import record_audit
 from app.core.errors import PermissionDeniedError, RateLimitedError, ValidationFailedError
-from app.litellm.user_keys import delete_user_key, read_user_key, save_user_key
+from app.litellm.user_keys import delete_user_key, save_user_key
 from app.models import Department, User
 from app.models.enums import Permission
 from app.schemas.common import ERROR_RESPONSES, Page
@@ -19,6 +20,7 @@ from app.schemas.users import (
     AnthropicKeyOut,
     DepartmentCreate,
     DepartmentOut,
+    LcnKeyOut,
     MeOut,
     PasswordChange,
     PasswordReset,
@@ -27,6 +29,7 @@ from app.schemas.users import (
     UserOut,
     UserUpdate,
 )
+from app.security.lcn_keys import generate_lcn_key
 from app.security.passwords import verify_password
 
 router = APIRouter(tags=["users"], responses=ERROR_RESPONSES)
@@ -67,34 +70,64 @@ async def change_password(body: PasswordChange, user: CurrentUser, users: UserSe
     await users.set_password(user, new, actor_id=user.id, ctx=ctx)
 
 
-def _key_out(key: str | None) -> AnthropicKeyOut:
-    return AnthropicKeyOut(configured=key is not None, hint=key[-4:] if key else None)
-
-
-@router.get("/users/me/anthropic-key", response_model=AnthropicKeyOut, summary="Whether my Claude API key is set")
-async def get_anthropic_key(user: CurrentUser, container: ContainerDep) -> AnthropicKeyOut:
-    return _key_out(read_user_key(container.secrets, user.id))
-
-
-@router.put("/users/me/anthropic-key", response_model=AnthropicKeyOut, summary="Save my Claude API key")
-async def put_anthropic_key(body: AnthropicKeyIn, user: CurrentUser, container: ContainerDep, db: DbDep,
-                            ctx: CtxDep) -> AnthropicKeyOut:
-    key = body.api_key.get_secret_value().strip()
+def _validate_claude_key(raw: str) -> str:
+    key = raw.strip()
     if not key.startswith("sk-ant-") or len(key) < 20 or any(c.isspace() for c in key):
         raise ValidationFailedError("That does not look like a Claude API key (it should start with sk-ant-)")
-    save_user_key(container.secrets, user.id, key)
-    await record_audit(db, "user.anthropic_key_set", actor_id=user.id, resource_type="user", resource_id=user.id,
+    return key
+
+
+def _guard_key_target(actor: User, target: User) -> None:
+    # Otherwise an admin could replace a super admin's Claude or Laconic key.
+    if "SUPER_ADMIN" in target.role_names and Permission.ROLES_ASSIGN.value not in actor.permissions:
+        raise PermissionDeniedError("Not allowed to manage this user's keys")
+
+
+@router.put("/users/{user_id}/claude-key", response_model=AnthropicKeyOut,
+            summary="Set a user's real Claude API key")
+async def put_claude_key(user_id: uuid.UUID, body: AnthropicKeyIn, users: UserServiceDep, container: ContainerDep,
+                         db: DbDep, ctx: CtxDep,
+                         actor: Annotated[User, Depends(require(Permission.USERS_WRITE))]) -> AnthropicKeyOut:
+    target = await users.get(user_id)
+    _guard_key_target(actor, target)
+    key = _validate_claude_key(body.api_key.get_secret_value())
+    save_user_key(container.secrets, target.id, key)
+    target.claude_key_hint = key[-4:]
+    await record_audit(db, "user.anthropic_key_set", actor_id=actor.id, resource_type="user", resource_id=target.id,
                        context=ctx)
-    return _key_out(key)
+    await db.flush()
+    return AnthropicKeyOut(configured=True, hint=target.claude_key_hint)
 
 
-@router.delete("/users/me/anthropic-key", response_model=AnthropicKeyOut, summary="Remove my Claude API key")
-async def remove_anthropic_key(user: CurrentUser, container: ContainerDep, db: DbDep,
-                               ctx: CtxDep) -> AnthropicKeyOut:
-    delete_user_key(container.secrets, user.id)
-    await record_audit(db, "user.anthropic_key_removed", actor_id=user.id, resource_type="user",
-                       resource_id=user.id, context=ctx)
-    return _key_out(None)
+@router.delete("/users/{user_id}/claude-key", response_model=AnthropicKeyOut,
+               summary="Remove a user's real Claude API key")
+async def delete_claude_key(user_id: uuid.UUID, users: UserServiceDep, container: ContainerDep, db: DbDep, ctx: CtxDep,
+                            actor: Annotated[User, Depends(require(Permission.USERS_WRITE))]) -> AnthropicKeyOut:
+    target = await users.get(user_id)
+    _guard_key_target(actor, target)
+    delete_user_key(container.secrets, target.id)
+    target.claude_key_hint = None
+    await record_audit(db, "user.anthropic_key_removed", actor_id=actor.id, resource_type="user",
+                       resource_id=target.id, context=ctx)
+    await db.flush()
+    return AnthropicKeyOut(configured=False, hint=None)
+
+
+@router.post("/users/{user_id}/lcn-key", response_model=LcnKeyOut,
+             summary="Generate a user's Laconic API key (returned once)")
+async def generate_user_lcn_key(user_id: uuid.UUID, users: UserServiceDep, db: DbDep, ctx: CtxDep,
+                                actor: Annotated[User, Depends(require(Permission.USERS_WRITE))]) -> LcnKeyOut:
+    target = await users.get(user_id)
+    _guard_key_target(actor, target)
+    raw, digest, prefix = generate_lcn_key()
+    target.lcn_key_hash = digest
+    target.lcn_key_prefix = prefix
+    target.lcn_key_created_at = datetime.now(UTC)
+    target.lcn_key_last_used_at = None
+    await record_audit(db, "user.lcn_key_generated", actor_id=actor.id, resource_type="user", resource_id=target.id,
+                       details={"prefix": prefix}, context=ctx)
+    await db.flush()
+    return LcnKeyOut(api_key=raw, prefix=prefix)
 
 
 @router.put("/users/{user_id}/password", status_code=status.HTTP_204_NO_CONTENT,

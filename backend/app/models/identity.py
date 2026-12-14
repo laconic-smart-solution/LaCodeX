@@ -74,6 +74,13 @@ class User(UUIDPk, Timestamps, Base):
     claude_eligibility_updated_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
+    # Last four characters of the admin-set Claude key. The key itself is encrypted in the secret store.
+    claude_key_hint: Mapped[str | None] = mapped_column(String(4))
+    # SHA-256 of the Laconic API key. The raw ``lcn_…`` value is shown once and never stored.
+    lcn_key_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    lcn_key_prefix: Mapped[str | None] = mapped_column(String(16))
+    lcn_key_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lcn_key_last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     profile: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
 
     department: Mapped[Department | None] = relationship(lazy="joined")

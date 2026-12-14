@@ -1,8 +1,9 @@
-"""Each user's own Claude (Anthropic) API key.
+"""Each user's real Claude (Anthropic) API key.
 
-Stored encrypted in the secret store, never in PostgreSQL, never returned to a client and
-never given to Claude Code. The LiteLLM hook (``litellm/laconic_byok.py``) reads the same
-file per request, so the namespace and file name below must stay in step with it.
+An admin sets it. It is stored encrypted in the secret store, never in PostgreSQL, never
+returned to a client and never given to Claude Code. The LiteLLM hook
+(``litellm/laconic_byok.py``) reads the same file per request and sends it to Anthropic,
+so the namespace and file name below must stay in step with it.
 """
 
 from __future__ import annotations
@@ -13,7 +14,9 @@ from app.core.errors import ServiceUnavailableError
 from app.security.secrets import SecretStore
 
 NAMESPACE = "anthropic"
-MISSING_KEY_MESSAGE = "No Claude API key is set for your account. Add it in Profile, then send the message again."
+MISSING_KEY_MESSAGE = (
+    "No Claude API key is set for this account. An admin must set it in Users, then try again."
+)
 
 
 def _name(user_id: uuid.UUID) -> str:

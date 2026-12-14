@@ -47,7 +47,7 @@ Open `.env` and fill in:
 | `SECRETS_ENCRYPTION_KEY` | Output of `python -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"` |
 | `LITELLM_MASTER_KEY` | `sk-` followed by a long random string |
 | `LITELLM_DATABASE_URL` | Same database with `?schema=litellm`; URL-encode special characters in the password (`@` becomes `%40`) |
-| (Claude API keys) | Not in `.env`: each user adds their own in **Profile**. Only LiteLLM uses them |
+| (Claude API keys) | Not in `.env`. An admin sets each user's real Claude key in Admin → Users. See [the key flow](docs/lcn-api-key-flow.md) |
 
 ```powershell
 .\run.bat

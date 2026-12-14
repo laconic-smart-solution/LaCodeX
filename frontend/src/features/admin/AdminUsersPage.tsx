@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, CheckCircle2, Pencil, Plus, Search } from 'lucide-react';
+import { Building2, CheckCircle2, KeyRound, Pencil, Plus, Search } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { extractFieldErrors, isApiError } from '@/api/client';
 import { usersApi } from '@/api/endpoints';
@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { SelectNative } from '@/components/ui/select-native';
-import { formatEstimatedUsd, formatShortDate } from '@/lib/utils';
+import { copyToClipboard, formatEstimatedUsd, formatShortDate } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui';
 
 const ALL_ROLES: RoleName[] = ['DEVELOPER', 'AUDITOR', 'INFRA_ADMIN', 'SUPER_ADMIN'];
@@ -69,6 +69,12 @@ export function AdminUsersPage() {
   const [editEligibility, setEditEligibility] = useState<ClaudeEligibilityStatus>('PENDING');
   const [editEligibilityNote, setEditEligibilityNote] = useState('');
   const [approvingUserId, setApprovingUserId] = useState<string | null>(null);
+
+  const [claudeKeyUser, setClaudeKeyUser] = useState<UserOut | null>(null);
+  const [claudeKeyValue, setClaudeKeyValue] = useState('');
+  const [lcnUser, setLcnUser] = useState<UserOut | null>(null);
+  const [issuedLcnKey, setIssuedLcnKey] = useState<string | null>(null);
+  const [lcnCopied, setLcnCopied] = useState(false);
 
   // Create department dialog
   const [deptDialogOpen, setDeptDialogOpen] = useState(false);
@@ -197,6 +203,74 @@ export function AdminUsersPage() {
     onSettled: () => setApprovingUserId(null),
   });
 
+  const saveClaudeKeyMutation = useMutation({
+    mutationFn: () => {
+      if (!claudeKeyUser) throw new Error('No user');
+      return usersApi.setClaudeKey(claudeKeyUser.id, claudeKeyValue.trim());
+    },
+    onSuccess: (data) => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      setClaudeKeyValue('');
+      setClaudeKeyUser((current) =>
+        current ? { ...current, claude_key_hint: data.hint } : current,
+      );
+      addToast({
+        title: 'Claude API key saved',
+        description: data.hint ? `Stored encrypted. Ends in ${data.hint}.` : undefined,
+        variant: 'success',
+      });
+    },
+    onError: (err) => {
+      addToast({
+        title: 'Could not save the Claude key',
+        description: isApiError(err) ? err.message : 'Unexpected error',
+        requestId: isApiError(err) ? err.requestId : null,
+        variant: 'error',
+      });
+    },
+  });
+
+  const removeClaudeKeyMutation = useMutation({
+    mutationFn: () => {
+      if (!claudeKeyUser) throw new Error('No user');
+      return usersApi.removeClaudeKey(claudeKeyUser.id);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      setClaudeKeyUser((current) => (current ? { ...current, claude_key_hint: null } : current));
+      addToast({ title: 'Claude API key removed', variant: 'success' });
+    },
+    onError: (err) => {
+      addToast({
+        title: 'Could not remove the Claude key',
+        description: isApiError(err) ? err.message : 'Unexpected error',
+        requestId: isApiError(err) ? err.requestId : null,
+        variant: 'error',
+      });
+    },
+  });
+
+  const generateLcnMutation = useMutation({
+    mutationFn: () => {
+      if (!lcnUser) throw new Error('No user');
+      return usersApi.generateLcnKey(lcnUser.id);
+    },
+    onSuccess: (data) => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      setIssuedLcnKey(data.api_key);
+      setLcnCopied(false);
+      setLcnUser((current) => (current ? { ...current, lcn_key_prefix: data.prefix } : current));
+    },
+    onError: (err) => {
+      addToast({
+        title: 'Could not generate the LCN key',
+        description: isApiError(err) ? err.message : 'Unexpected error',
+        requestId: isApiError(err) ? err.requestId : null,
+        variant: 'error',
+      });
+    },
+  });
+
   const createDeptMutation = useMutation({
     mutationFn: () =>
       usersApi.createDepartment({
@@ -220,6 +294,17 @@ export function AdminUsersPage() {
       });
     },
   });
+
+  const openClaudeKey = (u: UserOut) => {
+    setClaudeKeyUser(u);
+    setClaudeKeyValue('');
+  };
+
+  const openLcnKey = (u: UserOut) => {
+    setLcnUser(u);
+    setIssuedLcnKey(null);
+    setLcnCopied(false);
+  };
 
   const openEditUser = (u: UserOut) => {
     setEditingUser(u);
@@ -310,6 +395,26 @@ export function AdminUsersPage() {
       ),
     },
     {
+      key: 'claude_key',
+      header: 'Claude key',
+      cell: (u) =>
+        u.claude_key_hint ? (
+          <span className="font-mono text-xs">…{u.claude_key_hint}</span>
+        ) : (
+          <span className="text-xs text-muted-foreground">Not set</span>
+        ),
+    },
+    {
+      key: 'lcn_key',
+      header: 'LCN key',
+      cell: (u) =>
+        u.lcn_key_prefix ? (
+          <span className="font-mono text-xs">{u.lcn_key_prefix}…</span>
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        ),
+    },
+    {
       key: 'last_login',
       header: 'Last Login',
       cell: (u) => <span className="text-xs text-muted-foreground">{formatShortDate(u.last_login_at)}</span>,
@@ -340,6 +445,23 @@ export function AdminUsersPage() {
                   </Button>
                 )}
                 <Button
+                  variant="outline"
+                  size="xs"
+                  aria-label={`Set Claude key for ${u.username}`}
+                  onClick={() => openClaudeKey(u)}
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  Set Claude key
+                </Button>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  aria-label={`Generate LCN key for ${u.username}`}
+                  onClick={() => openLcnKey(u)}
+                >
+                  LCN key
+                </Button>
+                <Button
                   variant="ghost"
                   size="xs"
                   aria-label={`Edit ${u.username}`}
@@ -367,7 +489,7 @@ export function AdminUsersPage() {
           <h1 className="font-display text-[28px] font-semibold tracking-tight">Users & Departments</h1>
           <p className="text-sm text-muted-foreground">
             {canWrite
-              ? 'Manage user accounts, role assignments, budgets, and departments.'
+              ? 'Manage accounts, roles, and each user’s Claude key and Laconic API key.'
               : 'Read-only directory of platform users and departments.'}
           </p>
         </div>
@@ -807,6 +929,130 @@ export function AdminUsersPage() {
                 </Button>
               </DialogFooter>
             </form>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {canWrite && (
+        <Dialog
+          open={Boolean(claudeKeyUser)}
+          onOpenChange={(o) => {
+            if (!o) {
+              setClaudeKeyUser(null);
+              setClaudeKeyValue('');
+            }
+          }}
+        >
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Set Claude key for @{claudeKeyUser?.username}</DialogTitle>
+              <DialogDescription>
+                The real Anthropic key used when this account calls Claude. It is stored encrypted and is never
+                shown again.
+              </DialogDescription>
+            </DialogHeader>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (claudeKeyValue.trim()) saveClaudeKeyMutation.mutate();
+              }}
+              className="space-y-3"
+            >
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">Current key</span>
+                <span className="font-mono">
+                  {claudeKeyUser?.claude_key_hint ? `…${claudeKeyUser.claude_key_hint}` : 'Not set'}
+                </span>
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="admin-claude-key" className="text-xs font-medium">
+                  Claude API key
+                </label>
+                <Input
+                  id="admin-claude-key"
+                  type="password"
+                  autoComplete="off"
+                  value={claudeKeyValue}
+                  onChange={(e) => setClaudeKeyValue(e.target.value)}
+                  placeholder="sk-ant-…"
+                />
+              </div>
+              <DialogFooter>
+                {claudeKeyUser?.claude_key_hint && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={removeClaudeKeyMutation.isPending}
+                    onClick={() => removeClaudeKeyMutation.mutate()}
+                  >
+                    {removeClaudeKeyMutation.isPending ? 'Removing…' : 'Remove'}
+                  </Button>
+                )}
+                <Button type="submit" disabled={!claudeKeyValue.trim() || saveClaudeKeyMutation.isPending}>
+                  {saveClaudeKeyMutation.isPending ? 'Saving…' : 'Save key'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {canWrite && (
+        <Dialog
+          open={Boolean(lcnUser)}
+          onOpenChange={(o) => {
+            if (!o) {
+              setLcnUser(null);
+              setIssuedLcnKey(null);
+              setLcnCopied(false);
+            }
+          }}
+        >
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>LCN key for @{lcnUser?.username}</DialogTitle>
+              <DialogDescription>
+                Give this key to the user once. They send it to Laconic; Laconic calls Claude with the real Claude
+                key. Generating a new key stops the previous one.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">Stored prefix</span>
+                <span className="font-mono">
+                  {lcnUser?.lcn_key_prefix ? `${lcnUser.lcn_key_prefix}…` : 'Not generated'}
+                </span>
+              </div>
+              {issuedLcnKey ? (
+                <div className="space-y-2">
+                  <label htmlFor="issued-lcn-key" className="text-xs font-medium">
+                    Copy this key now. It will not be shown again.
+                  </label>
+                  <Input id="issued-lcn-key" readOnly value={issuedLcnKey} className="font-mono text-xs" />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      void copyToClipboard(issuedLcnKey).then((ok) => setLcnCopied(ok));
+                    }}
+                  >
+                    {lcnCopied ? 'Copied' : 'Copy key'}
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  disabled={generateLcnMutation.isPending}
+                  onClick={() => generateLcnMutation.mutate()}
+                >
+                  {generateLcnMutation.isPending
+                    ? 'Generating…'
+                    : lcnUser?.lcn_key_prefix
+                      ? 'Regenerate LCN key'
+                      : 'Generate LCN key'}
+                </Button>
+              )}
+            </div>
           </DialogContent>
         </Dialog>
       )}

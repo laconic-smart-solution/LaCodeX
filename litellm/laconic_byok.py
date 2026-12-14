@@ -1,9 +1,9 @@
-"""LiteLLM hook: call Anthropic with the requesting user's own API key.
+"""LiteLLM hook: call Anthropic with the user's real Claude API key.
 
-The backend stores each user's key as an encrypted file (see
+An admin stores each user's key as an encrypted file (see
 ``backend/app/security/secrets.py``). Only this gateway process decrypts it, per
-request, for the user who owns the LiteLLM virtual key. Claude Code never sees it,
-and there is no shared fallback key.
+request, for the user who owns the LiteLLM virtual key. Claude Code and the LCN
+key never see it, and there is no shared fallback key.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from litellm.integrations.custom_logger import CustomLogger
 from litellm.llms.anthropic.count_tokens.token_counter import AnthropicTokenCounter
 
 _USER_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
-_NO_KEY = "No Claude API key is set for your account. Add it in Profile, then send the message again."
+_NO_KEY = "No Claude API key is set for this account. An admin must set it in Users, then try again."
 
 
 def _user_key(user_id: str | None) -> str:

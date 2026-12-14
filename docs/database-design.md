@@ -46,7 +46,7 @@ erDiagram
 |---|---|---|
 | `departments` | `code` (unique), `name`, `description` | |
 | `roles` | `name` (unique), `permissions` (JSONB list), `is_system` | Seeded by the initial migration: SUPER_ADMIN, INFRA_ADMIN, DEVELOPER, AUDITOR |
-| `users` | `employee_id` (unique), `username` (unique), `email` (unique on `lower(email)`), `display_name`, `department_id`, `is_active`, `external_subject` (unique; SSO subject), `auth_provider`, `last_login_at`, `monthly_budget_usd` (null = default), `profile` (JSONB) | |
+| `users` | `employee_id` (unique), `username` (unique), `email` (unique on `lower(email)`), `display_name`, `department_id`, `is_active`, `external_subject` (unique; SSO subject), `auth_provider`, `last_login_at`, `monthly_budget_usd` (null = default), `claude_key_hint` (last 4 of the admin-set Claude key), `lcn_key_hash` (unique SHA-256; raw key is not stored), `lcn_key_prefix`, `profile` (JSONB) | |
 | `user_roles` | `user_id`, `role_id` (unique pair), `assigned_by`, `assigned_at` | |
 | `api_identities` | `user_id` (null for organisation-level identities), `kind` (`LITELLM_VIRTUAL_KEY`, `GITHUB_APP_INSTALLATION`, …), `provider`, `external_id`, `key_alias`, `secret_ref`, `status`, `expires_at`, `metadata` | `secret_ref` is a `secret://…` reference into the encrypted secret store, never the key. Unique `(kind, external_id)`; at most one *active* identity per user and kind (partial unique index) |
 

@@ -1,13 +1,15 @@
-"""Authenticated Anthropic-compatible streaming proxy forwarding local Claude Code requests to LiteLLM.
+"""Authenticated Anthropic-compatible streaming proxy forwarding Claude Code requests to LiteLLM.
 
 Security invariants:
-* Authenticates every request with a short-lived hashed device token (never a LiteLLM master key).
-* Re-verifies active user, active device, active local session, `local:sessions` permission, and
-  explicit `claude_access_eligible == 'APPROVED'` on every request.
+* Authenticates with a short-lived hashed device token or a hashed Laconic API key (``lcn_…``).
+  Never accepts a LiteLLM master key or a real Claude key from the client.
+* Device tokens re-verify active user, active device, active local session, `local:sessions`, and
+  explicit `claude_access_eligible == 'APPROVED'`. LCN keys re-verify an active, approved user.
 * Validates model allowlist, maximum body size, rate limit, concurrency limit, and monthly budget.
-* Resolves the user's LiteLLM virtual key server-side; never exposes it to the desktop app.
+* Resolves the user's LiteLLM virtual key server-side. LiteLLM then calls Anthropic with the real
+  Claude key an admin stored for that user. Neither key is returned to the caller.
 * Streams SSE responses directly without buffering the full body, cancelling upstream on disconnect.
-* Never logs Authorization, x-api-key, ANTHROPIC_AUTH_TOKEN, or LiteLLM keys.
+* Never logs Authorization, x-api-key, ANTHROPIC_AUTH_TOKEN, LCN keys, or LiteLLM keys.
 """
 
 from __future__ import annotations
@@ -18,12 +20,15 @@ import logging
 import time
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
 import httpx
 from fastapi import Request
 from fastapi.responses import Response, StreamingResponse
+from sqlalchemy import select
 
 from app.audit.service import RequestContext, record_audit
 from app.core.container import Container
@@ -36,8 +41,12 @@ from app.core.errors import (
     ServiceUnavailableError,
     ValidationFailedError,
 )
-from app.devices.service import DeviceService, VerifiedDeviceContext
-from app.models.enums import CostSource
+from app.devices.service import CLAUDE_NOT_ENABLED_MESSAGE, DeviceService
+from app.litellm.user_keys import MISSING_KEY_MESSAGE, read_user_key
+from app.models import CodingSession, Device, User
+from app.models.enums import ClaudeEligibilityStatus, CostSource
+from app.security.lcn_keys import PREFIX as LCN_PREFIX
+from app.security.lcn_keys import hash_lcn_key
 from app.usage.service import UsageService
 
 log = logging.getLogger(__name__)
@@ -48,15 +57,23 @@ _PASSTHROUGH_RESPONSE_HEADERS = ("anthropic-ratelimit-requests-limit", "anthropi
                                  "retry-after", "request-id")
 
 
-def extract_device_token(request: Request) -> str:
-    """Extract opaque device token from Authorization: Bearer or x-api-key header."""
+def extract_proxy_credential(request: Request) -> str:
+    """Extract a device token or LCN API key from Authorization: Bearer or x-api-key."""
     auth = request.headers.get("authorization")
     if auth and auth.lower().startswith("bearer "):
         return auth[7:].strip()
     api_key = request.headers.get("x-api-key")
     if api_key:
         return api_key.strip()
-    raise AuthenticationError("Missing device token")
+    raise AuthenticationError("Missing API key")
+
+
+@dataclass
+class ProxyCaller:
+    user: User
+    auth_kind: str
+    device: Device | None = None
+    session: CodingSession | None = None
 
 
 class LLMProxyService:
@@ -107,17 +124,40 @@ class LLMProxyService:
             raise ValidationFailedError("Request body must be a JSON object")
         return raw, parsed
 
+    async def _caller_from_lcn(self, db, raw_key: str) -> ProxyCaller:
+        user = await db.scalar(select(User).where(User.lcn_key_hash == hash_lcn_key(raw_key)))
+        if user is None:
+            raise AuthenticationError("Invalid API key")
+        if not user.is_active:
+            raise AuthenticationError("User account is deactivated")
+        if user.claude_access_eligible != ClaudeEligibilityStatus.APPROVED.value:
+            raise PermissionDeniedError(CLAUDE_NOT_ENABLED_MESSAGE, code="CLAUDE_ACCESS_NOT_ENABLED")
+        # Fail before upstream. LiteLLM calls Anthropic with this stored key, not with the LCN key.
+        if read_user_key(self.container.secrets, user.id) is None:
+            raise ServiceUnavailableError(MISSING_KEY_MESSAGE, code="ANTHROPIC_KEY_MISSING")
+        user.lcn_key_last_used_at = datetime.now(UTC)
+        await db.flush()
+        return ProxyCaller(user=user, auth_kind="lcn")
+
+    async def _caller_from_token(self, db, raw_token: str) -> ProxyCaller:
+        if raw_token.startswith(LCN_PREFIX):
+            return await self._caller_from_lcn(db, raw_token)
+        verified = await DeviceService(db, self.settings).verify_token(raw_token)
+        return ProxyCaller(
+            user=verified.user, auth_kind="device", device=verified.device, session=verified.session
+        )
+
     async def _prepare(
         self, request: Request, *, require_budget: bool
-    ) -> tuple[VerifiedDeviceContext, bytes, dict[str, Any], str, str]:
-        raw_token = extract_device_token(request)
+    ) -> tuple[ProxyCaller, bytes, dict[str, Any], str, str]:
+        raw_token = extract_proxy_credential(request)
         self._reject_master_key(raw_token)
 
         raw_body, payload = await self._read_bounded_json(request)
         model = self._validate_model(payload.get("model"))
 
         async with self.container.database.session() as db:
-            ctx_auth = await DeviceService(db, self.settings).verify_token(raw_token)
+            ctx_auth = await self._caller_from_token(db, raw_token)
             user = ctx_auth.user
 
             rate = await self.container.broker.incr_window(f"ratelimit:llm:{user.id}", 60)
@@ -155,7 +195,7 @@ class LLMProxyService:
 
     async def _record_proxy_usage(
         self,
-        verified: VerifiedDeviceContext,
+        verified: ProxyCaller,
         model: str,
         input_tokens: int,
         output_tokens: int,
@@ -187,17 +227,24 @@ class LLMProxyService:
                         external_id=f"llmproxy:{uuid.uuid4()}",
                         cost_source=CostSource.LITELLM_ESTIMATE,
                     )
+                if verified.session is not None:
+                    resource_type, resource_id = "session", verified.session.id
+                elif verified.device is not None:
+                    resource_type, resource_id = "device", verified.device.id
+                else:
+                    resource_type, resource_id = "user", verified.user.id
                 await record_audit(
                     db,
                     "llm.proxy_request",
                     actor_id=verified.user.id,
-                    resource_type="session" if verified.session else "device",
-                    resource_id=verified.session.id if verified.session else verified.device.id,
+                    resource_type=resource_type,
+                    resource_id=resource_id,
                     status=status_label,
                     details={
                         "endpoint": endpoint,
                         "model": model,
-                        "device_id": str(verified.device.id),
+                        "auth": verified.auth_kind,
+                        "device_id": str(verified.device.id) if verified.device else None,
                         "input_tokens": input_tokens,
                         "output_tokens": output_tokens,
                         "duration_ms": duration_ms,

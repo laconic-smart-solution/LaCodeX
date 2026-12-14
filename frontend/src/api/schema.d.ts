@@ -130,20 +130,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/me/anthropic-key": {
+    "/api/v1/users/{user_id}/claude-key": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Whether my Claude API key is set */
-        get: operations["get_anthropic_key_api_v1_users_me_anthropic_key_get"];
-        /** Save my Claude API key */
-        put: operations["put_anthropic_key_api_v1_users_me_anthropic_key_put"];
+        get?: never;
+        /** Set a user's real Claude API key */
+        put: operations["put_claude_key_api_v1_users__user_id__claude_key_put"];
         post?: never;
-        /** Remove my Claude API key */
-        delete: operations["remove_anthropic_key_api_v1_users_me_anthropic_key_delete"];
+        /** Remove a user's real Claude API key */
+        delete: operations["delete_claude_key_api_v1_users__user_id__claude_key_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}/lcn-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate a user's Laconic API key (returned once) */
+        post: operations["generate_user_lcn_key_api_v1_users__user_id__lcn_key_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1044,7 +1060,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Anthropic Messages API streaming proxy (device-token auth) */
+        /** Anthropic Messages API streaming proxy (device token or LCN key) */
         post: operations["proxy_messages_api_v1_llm_v1_messages_post"];
         delete?: never;
         options?: never;
@@ -1061,7 +1077,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Anthropic token counting proxy (device-token auth) */
+        /** Anthropic token counting proxy (device token or LCN key) */
         post: operations["proxy_count_tokens_api_v1_llm_v1_messages_count_tokens_post"];
         delete?: never;
         options?: never;
@@ -1435,6 +1451,19 @@ export interface components {
             /** Installation Id */
             installation_id: string;
         };
+        /**
+         * LcnKeyOut
+         * @description Returned only when an admin generates a key. Later responses include the prefix alone.
+         */
+        LcnKeyOut: {
+            /**
+             * Api Key
+             * @description Full Laconic API key. Shown once; only its hash is stored
+             */
+            api_key: string;
+            /** Prefix */
+            prefix: string;
+        };
         /** LinkRepositoryIn */
         LinkRepositoryIn: {
             /**
@@ -1506,6 +1535,16 @@ export interface components {
             claude_access_eligible: string;
             /** Claude Eligibility Note */
             claude_eligibility_note?: string | null;
+            /**
+             * Claude Key Hint
+             * @description Last four characters of the admin-set Claude key; null when unset
+             */
+            claude_key_hint?: string | null;
+            /**
+             * Lcn Key Prefix
+             * @description Prefix of the Laconic API key, e.g. lcn_ab12cd. The full key is never returned
+             */
+            lcn_key_prefix?: string | null;
             /** Last Login At */
             last_login_at: string | null;
             /**
@@ -2068,6 +2107,16 @@ export interface components {
             claude_access_eligible: string;
             /** Claude Eligibility Note */
             claude_eligibility_note?: string | null;
+            /**
+             * Claude Key Hint
+             * @description Last four characters of the admin-set Claude key; null when unset
+             */
+            claude_key_hint?: string | null;
+            /**
+             * Lcn Key Prefix
+             * @description Prefix of the Laconic API key, e.g. lcn_ab12cd. The full key is never returned
+             */
+            lcn_key_prefix?: string | null;
             /** Last Login At */
             last_login_at: string | null;
             /**
@@ -2787,103 +2836,13 @@ export interface operations {
             };
         };
     };
-    get_anthropic_key_api_v1_users_me_anthropic_key_get: {
+    put_claude_key_api_v1_users__user_id__claude_key_put: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnthropicKeyOut"];
-                };
+            path: {
+                user_id: string;
             };
-            /** @description Bad request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not authenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not allowed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation failed */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Rate limited or quota exceeded */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Dependency unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    put_anthropic_key_api_v1_users_me_anthropic_key_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
             cookie?: never;
         };
         requestBody: {
@@ -2975,11 +2934,13 @@ export interface operations {
             };
         };
     };
-    remove_anthropic_key_api_v1_users_me_anthropic_key_delete: {
+    delete_claude_key_api_v1_users__user_id__claude_key_delete: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                user_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2991,6 +2952,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnthropicKeyOut"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited or quota exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    generate_user_lcn_key_api_v1_users__user_id__lcn_key_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LcnKeyOut"];
                 };
             };
             /** @description Bad request */

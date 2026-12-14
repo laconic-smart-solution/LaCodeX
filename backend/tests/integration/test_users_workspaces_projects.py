@@ -1,9 +1,13 @@
 """Users, RBAC, workspace provisioning, projects and cross-user isolation (real PostgreSQL)."""
 
+import uuid
+
 import pytest
 from sqlalchemy import func, select
 
-from app.models import AuditLog, Workspace
+from app.core.errors import ServiceUnavailableError
+from app.models import AuditLog, User, Workspace
+from app.security.lcn_keys import hash_lcn_key
 
 pytestmark = pytest.mark.integration
 
@@ -76,19 +80,59 @@ async def test_change_and_reset_password(client, api):
     assert await can_login("reset-pass")
 
 
-async def test_own_claude_api_key_is_write_only(client, api, container):
+async def test_admin_sets_claude_key_and_hashed_lcn_key(client, api, container):
+    admin = await api.create_user("keyadmin", roles=["SUPER_ADMIN"])
     dev = await api.create_user("keyowner")
-    other = await api.create_user("other")
-    path, key = "/users/me/anthropic-key", "sk-ant-test-0123456789-WXYZ"
-    assert (await client.get(path, headers=dev["headers"])).json() == {"configured": False, "hint": None}
-    bad = await client.put(path, json={"api_key": "not-a-key-but-long-enough"}, headers=dev["headers"])
+    real = "sk-ant-test-0123456789-WXYZ"
+
+    assert (await client.get("/users/me/anthropic-key", headers=dev["headers"])).status_code == 404
+    denied = await client.put(
+        f"/users/{dev['id']}/claude-key", json={"api_key": real}, headers=dev["headers"]
+    )
+    assert denied.status_code == 403 and real not in denied.text
+
+    bad = await client.put(
+        f"/users/{dev['id']}/claude-key",
+        json={"api_key": "not-a-key-but-long-enough"},
+        headers=admin["headers"],
+    )
     assert bad.status_code == 422 and "not-a-key" not in bad.text
-    r = await client.put(path, json={"api_key": f"  {key} "}, headers=dev["headers"])
-    assert r.status_code == 200 and r.json() == {"configured": True, "hint": "WXYZ"} and key not in r.text
-    assert container.secrets.get(f"secret://anthropic/user-{dev['id']}") == key
-    assert (await client.get(path, headers=other["headers"])).json()["configured"] is False
-    assert key not in (await client.get("/users/me", headers=dev["headers"])).text
-    assert (await client.delete(path, headers=dev["headers"])).json()["configured"] is False
+
+    saved = await client.put(
+        f"/users/{dev['id']}/claude-key", json={"api_key": f"  {real} "}, headers=admin["headers"]
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json() == {"configured": True, "hint": "WXYZ"} and real not in saved.text
+    assert container.secrets.get(f"secret://anthropic/user-{dev['id']}") == real
+    assert real not in (await client.get("/users/me", headers=dev["headers"])).text
+
+    listed = (await client.get("/users", headers=admin["headers"])).json()
+    row = next(u for u in listed["items"] if u["id"] == dev["id"])
+    assert row["claude_key_hint"] == "WXYZ" and row["lcn_key_prefix"] is None
+
+    issued = await client.post(f"/users/{dev['id']}/lcn-key", headers=admin["headers"])
+    assert issued.status_code == 200, issued.text
+    body = issued.json()
+    raw = body["api_key"]
+    assert raw.startswith("lcn_") and body["prefix"] == raw[:12] and raw not in body["prefix"]
+    detail = (await client.get(f"/users/{dev['id']}", headers=admin["headers"])).text
+    assert raw not in detail and body["prefix"] in detail
+
+    async with container.database.session() as db:
+        stored = await db.get(User, uuid.UUID(dev["id"]))
+        assert stored is not None
+        assert stored.lcn_key_hash == hash_lcn_key(raw)
+        assert raw not in stored.lcn_key_hash
+        assert stored.lcn_key_prefix == raw[:12]
+
+    again = await client.post(f"/users/{dev['id']}/lcn-key", headers=admin["headers"])
+    assert again.status_code == 200 and again.json()["api_key"] != raw
+    assert again.json()["api_key"] not in (await client.get("/users", headers=admin["headers"])).text
+
+    cleared = await client.delete(f"/users/{dev['id']}/claude-key", headers=admin["headers"])
+    assert cleared.status_code == 200 and cleared.json() == {"configured": False, "hint": None}
+    with pytest.raises(ServiceUnavailableError):
+        container.secrets.get(f"secret://anthropic/user-{dev['id']}")
 
 
 async def test_user_creation_provisions_workspace(client, api, container):

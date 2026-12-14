@@ -37,6 +37,8 @@ LiteLLM Gateway (127.0.0.1:4000) ──► Anthropic API (https://api.anthropic.
 
 Server-hosted sessions (`location = "server"`) remain completely unchanged; the server runner and session sweeper skip `location = "local"` sessions.
 
+External tools can call the same proxy with a Laconic API key (`lcn_…`) instead of a device token. The proxy hashes that key, loads the user, and LiteLLM still calls Anthropic with the real Claude key an admin stored for them. See [lcn-api-key-flow.md](lcn-api-key-flow.md).
+
 ---
 
 ## 2. Compliance & Regional Eligibility Gate (Mandatory Before Production)

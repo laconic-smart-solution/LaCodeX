@@ -59,15 +59,15 @@ files or prompts. Requests for someone else's resources return 404, not 403.
 
 | Secret | Where it lives | Who can see it |
 |---|---|---|
-| Users' Claude API keys | Encrypted files under `SECRETS_DIR`, written by the backend from the Profile page; never in PostgreSQL, never returned to the browser, never given to Claude Code | LiteLLM (`laconic_byok.py`), per request |
+| Users' Claude API keys | Encrypted files under `SECRETS_DIR`, written when an admin sets the key in Admin → Users; never in PostgreSQL (only the last four characters), never returned, never given to Claude Code | LiteLLM (`laconic_byok.py`), per request |
+| Laconic API keys (`lcn_…`) | SHA-256 and a short prefix on `users`. The raw key is returned once to the admin who generated it | The user, who sends it to the Laconic LLM proxy |
 | LiteLLM master key | `.env` | Backend (admin calls to LiteLLM) and LiteLLM |
 | Per-user LiteLLM virtual keys | `EncryptedFileSecretStore` (Fernet, `SECRETS_DIR`); `api_identities.secret_ref` holds only a `secret://` reference | Backend; the user's own Claude Code process (environment) |
 | GitHub App private key | PEM file at `GITHUB_APP_PRIVATE_KEY_PATH` | Backend |
 | GitHub installation tokens | Memory only (cached until shortly before expiry); passed to `git` via `GIT_CONFIG_*` environment variables, never on the command line or in `.git/config` | Backend, short-lived git processes |
 | Database / Redis passwords | `.env` | Backend |
 
-No raw key or token is stored in PostgreSQL. None of these values is returned by any API
-endpoint or sent over WebSockets. `.env` is gitignored; `.env.example` contains placeholders only.
+No raw Claude key or LiteLLM token is stored in PostgreSQL. The Laconic API key is the exception that is shown once, at generation, and only its hash is kept. `.env` is gitignored; `.env.example` contains placeholders only.
 
 The Claude Code CLI receives a scrubbed environment: every variable not on an allowlist is
 blanked, then only `ANTHROPIC_BASE_URL` (LiteLLM) and `ANTHROPIC_AUTH_TOKEN` (the user's virtual key)

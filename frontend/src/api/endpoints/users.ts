@@ -15,6 +15,11 @@ export interface ClaudeKeyStatus {
   hint: string | null;
 }
 
+export interface LcnKeyIssued {
+  api_key: string;
+  prefix: string;
+}
+
 export const usersApi = {
   me() {
     return apiFetch<MeOut>('/users/me', { suppressGlobalError: true });
@@ -32,18 +37,21 @@ export const usersApi = {
   setPassword(userId: string, password: string) {
     return apiFetch<void>(`/users/${userId}/password`, { method: 'PUT', body: { password } });
   },
-  claudeKey() {
-    return apiFetch<ClaudeKeyStatus>('/users/me/anthropic-key');
-  },
-  saveClaudeKey(apiKey: string) {
-    return apiFetch<ClaudeKeyStatus>('/users/me/anthropic-key', {
+  setClaudeKey(userId: string, apiKey: string) {
+    return apiFetch<ClaudeKeyStatus>(`/users/${userId}/claude-key`, {
       method: 'PUT',
       body: { api_key: apiKey },
       suppressGlobalError: true,
     });
   },
-  removeClaudeKey() {
-    return apiFetch<ClaudeKeyStatus>('/users/me/anthropic-key', { method: 'DELETE' });
+  removeClaudeKey(userId: string) {
+    return apiFetch<ClaudeKeyStatus>(`/users/${userId}/claude-key`, { method: 'DELETE' });
+  },
+  generateLcnKey(userId: string) {
+    return apiFetch<LcnKeyIssued>(`/users/${userId}/lcn-key`, {
+      method: 'POST',
+      suppressGlobalError: true,
+    });
   },
   list(params?: {
     search?: string;

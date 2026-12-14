@@ -34,6 +34,12 @@ class UserOut(ORMModel):
     monthly_budget_usd: Decimal | None
     claude_access_eligible: str = ClaudeEligibilityStatus.PENDING.value
     claude_eligibility_note: str | None = None
+    claude_key_hint: str | None = Field(
+        default=None, description="Last four characters of the admin-set Claude key; null when unset"
+    )
+    lcn_key_prefix: str | None = Field(
+        default=None, description="Prefix of the Laconic API key, e.g. lcn_ab12cd. The full key is never returned"
+    )
     last_login_at: datetime | None
     created_at: datetime
     updated_at: datetime
@@ -108,6 +114,13 @@ class AnthropicKeyIn(BaseModel):
 class AnthropicKeyOut(BaseModel):
     configured: bool
     hint: str | None = Field(default=None, description="Last four characters; the key itself is never returned")
+
+
+class LcnKeyOut(BaseModel):
+    """Returned only when an admin generates a key. Later responses include the prefix alone."""
+
+    api_key: str = Field(description="Full Laconic API key. Shown once; only its hash is stored")
+    prefix: str
 
 
 class TokenOut(BaseModel):

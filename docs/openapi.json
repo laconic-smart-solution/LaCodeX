@@ -687,121 +687,34 @@
         }
       }
     },
-    "/api/v1/users/me/anthropic-key": {
-      "get": {
-        "tags": [
-          "users"
-        ],
-        "summary": "Whether my Claude API key is set",
-        "operationId": "get_anthropic_key_api_v1_users_me_anthropic_key_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AnthropicKeyOut"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited or quota exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      },
+    "/api/v1/users/{user_id}/claude-key": {
       "put": {
         "tags": [
           "users"
         ],
-        "summary": "Save my Claude API key",
-        "operationId": "put_anthropic_key_api_v1_users_me_anthropic_key_put",
+        "summary": "Set a user's real Claude API key",
+        "operationId": "put_claude_key_api_v1_users__user_id__claude_key_put",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AnthropicKeyIn"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -900,8 +813,20 @@
         "tags": [
           "users"
         ],
-        "summary": "Remove my Claude API key",
-        "operationId": "remove_anthropic_key_api_v1_users_me_anthropic_key_delete",
+        "summary": "Remove a user's real Claude API key",
+        "operationId": "delete_claude_key_api_v1_users__user_id__claude_key_delete",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -909,6 +834,119 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AnthropicKeyOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited or quota exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{user_id}/lcn-key": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Generate a user's Laconic API key (returned once)",
+        "operationId": "generate_user_lcn_key_api_v1_users__user_id__lcn_key_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LcnKeyOut"
                 }
               }
             }
@@ -9128,7 +9166,7 @@
         "tags": [
           "llm-proxy"
         ],
-        "summary": "Anthropic Messages API streaming proxy (device-token auth)",
+        "summary": "Anthropic Messages API streaming proxy (device token or LCN key)",
         "operationId": "proxy_messages_api_v1_llm_v1_messages_post",
         "responses": {
           "200": {
@@ -9227,7 +9265,7 @@
         "tags": [
           "llm-proxy"
         ],
-        "summary": "Anthropic token counting proxy (device-token auth)",
+        "summary": "Anthropic token counting proxy (device token or LCN key)",
         "operationId": "proxy_count_tokens_api_v1_llm_v1_messages_count_tokens_post",
         "responses": {
           "200": {
@@ -10189,6 +10227,26 @@
         ],
         "title": "InstallationIn"
       },
+      "LcnKeyOut": {
+        "properties": {
+          "api_key": {
+            "type": "string",
+            "title": "Api Key",
+            "description": "Full Laconic API key. Shown once; only its hash is stored"
+          },
+          "prefix": {
+            "type": "string",
+            "title": "Prefix"
+          }
+        },
+        "type": "object",
+        "required": [
+          "api_key",
+          "prefix"
+        ],
+        "title": "LcnKeyOut",
+        "description": "Returned only when an admin generates a key. Later responses include the prefix alone."
+      },
       "LinkRepositoryIn": {
         "properties": {
           "connection_id": {
@@ -10369,6 +10427,30 @@
               }
             ],
             "title": "Claude Eligibility Note"
+          },
+          "claude_key_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claude Key Hint",
+            "description": "Last four characters of the admin-set Claude key; null when unset"
+          },
+          "lcn_key_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lcn Key Prefix",
+            "description": "Prefix of the Laconic API key, e.g. lcn_ab12cd. The full key is never returned"
           },
           "last_login_at": {
             "anyOf": [
@@ -11850,6 +11932,30 @@
               }
             ],
             "title": "Claude Eligibility Note"
+          },
+          "claude_key_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claude Key Hint",
+            "description": "Last four characters of the admin-set Claude key; null when unset"
+          },
+          "lcn_key_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lcn Key Prefix",
+            "description": "Prefix of the Laconic API key, e.g. lcn_ab12cd. The full key is never returned"
           },
           "last_login_at": {
             "anyOf": [

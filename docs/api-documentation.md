@@ -60,7 +60,8 @@ permission names from [security.md](security.md).
 | POST | `/auth/dev-token` | — | Dev mode only: sign in with `username` and `password` |
 | POST | `/users/me/password` | signed in | Change own password |
 | PUT | `/users/{id}/password` | `users:write` | Set another user's password |
-| GET, PUT, DELETE | `/users/me/anthropic-key` | signed in | Own Claude API key (write-only) |
+| PUT, DELETE | `/users/{id}/claude-key` | `users:write` | Set or remove that user's real Claude API key. Stored encrypted; the response is only the last four characters |
+| POST | `/users/{id}/lcn-key` | `users:write` | Generate a Laconic API key. The raw `lcn_…` key is returned once; PostgreSQL stores only its SHA-256 and a prefix |
 | POST | `/auth/logout` | auth | Audit a logout |
 
 ### Users and departments
