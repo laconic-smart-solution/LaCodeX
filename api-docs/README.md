@@ -12,4 +12,4 @@ yarn build
 pm2 startOrReload ecosystem.config.cjs
 ```
 
-PM2 serves `dist` on port `4511` (`API_DOCS_PORT` overrides it). The documented API host is `https://jetpcathzmail.laconic.co.th`.
+On the server, `deploy\windows\deploy.bat` installs, builds, and reloads PM2. It serves `dist` on port `4511` (`API_DOCS_PORT` overrides it). The documented API host is `https://jetpcathzmail.laconic.co.th`.

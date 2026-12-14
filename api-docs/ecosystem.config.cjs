@@ -1,5 +1,6 @@
 // PM2 process file for the API docs. Run `yarn build` first, then:
 //   pm2 startOrReload ecosystem.config.cjs
+// deploy\windows\deploy.bat does both.
 // `.cjs` because package.json sets "type": "module" and PM2 loads this with require().
 module.exports = {
   apps: [
