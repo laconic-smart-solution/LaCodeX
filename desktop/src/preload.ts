@@ -47,6 +47,11 @@ contextBridge.exposeInMainWorld('laconicDesktop', {
     sendPrompt: (sessionId: string, content: string, files?: Array<{ name: string; data: ArrayBuffer }>) =>
       ipcRenderer.invoke('desktop:local-prompt', sessionId, content, files),
     attachments: true,
+    mcp: {
+      list: () => ipcRenderer.invoke('desktop:mcp-list'),
+      add: (server: unknown) => ipcRenderer.invoke('desktop:mcp-add', server),
+      remove: (name: string) => ipcRenderer.invoke('desktop:mcp-remove', name),
+    },
     decideApproval: (
       sessionId: string,
       approvalId: string,

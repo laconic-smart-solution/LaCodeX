@@ -64,6 +64,27 @@ export interface LocalHostStatePayload {
   exitCode?: number;
 }
 
+export interface McpServerInput {
+  name: string;
+  type: 'stdio' | 'http';
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  url?: string;
+  headers?: Record<string, string>;
+}
+
+/** A saved server as the page may see it: secret values are never included. */
+export interface McpServerSummary {
+  name: string;
+  type: 'stdio' | 'http';
+  command?: string;
+  args?: string[];
+  url?: string;
+  envKeys: string[];
+  headerKeys: string[];
+}
+
 /** Local ("On this computer") Claude Code host controlled by Electron Main Process. */
 export interface DesktopLocalAgent {
   checkRuntime: () => Promise<LocalRuntimeCheck>;
@@ -89,6 +110,12 @@ export interface DesktopLocalAgent {
   ) => Promise<{ ok: boolean; error?: string }>;
   /** Set by desktop builds whose sendPrompt accepts files. */
   attachments?: boolean;
+  /** MCP servers for local sessions; present in desktop builds that support them. */
+  mcp?: {
+    list: () => Promise<McpServerSummary[]>;
+    add: (server: McpServerInput) => Promise<{ ok: true } | { ok: false; error: string }>;
+    remove: (name: string) => Promise<{ ok: boolean }>;
+  };
   decideApproval: (
     sessionId: string,
     approvalId: string,

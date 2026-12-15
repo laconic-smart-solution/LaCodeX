@@ -18,6 +18,7 @@ import { useUiStore } from '@/stores/ui';
 import { LcnKeySection, PasswordSection } from './AccountSecurity';
 import { CopyId } from './CopyId';
 import { DevicesSection } from './DevicesSection';
+import { McpServersSection } from './McpServersSection';
 import { StatusBadge } from './StatusBadge';
 
 export function ProfileDialog({
@@ -76,6 +77,7 @@ export function ProfileDialog({
           }}
         />
         {can('local:sessions') && <DevicesSection />}
+        {can('local:sessions') && <McpServersSection />}
         {authMode === 'dev' && <PasswordSection />}
         <form onSubmit={handleSubmit} className="space-y-4 border-t border-border pt-4">
           <div className="grid grid-cols-2 gap-3 rounded-md border border-border bg-muted/40 p-3 text-xs">

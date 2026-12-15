@@ -30,6 +30,7 @@ import {
   stopAllLocalSessionsSync,
   stopLocalSession,
 } from './local/manager';
+import { addMcpServer, listMcpSummaries, removeMcpServer } from './local/mcpStore';
 import type { LocalPermissionMode } from './local/types';
 import { addGrant, handlePcRequest, listGrants, removeGrant } from './pc/access';
 import { handleScheme, registerScheme } from './protocol';
@@ -221,6 +222,14 @@ function registerIpc(): void {
     }
     return sendLocalPrompt(sessionId, content, files);
   });
+  ipcMain.handle('desktop:mcp-list', (event) => (asker(event) ? listMcpSummaries() : []));
+  ipcMain.handle('desktop:mcp-add', (event, value: unknown) => {
+    const target = asker(event);
+    return target ? addMcpServer(target, value) : { ok: false, error: 'Not allowed' };
+  });
+  ipcMain.handle('desktop:mcp-remove', (event, name: unknown) =>
+    asker(event) ? removeMcpServer(name) : { ok: false },
+  );
   ipcMain.handle(
     'desktop:local-approval',
     (event, sessionId: unknown, approvalId: unknown, decision: unknown, message: unknown) => {

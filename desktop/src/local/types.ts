@@ -59,7 +59,7 @@ export interface MessageAttachment {
 
 export type MainToHostMessage =
   | { type: 'init'; config: LocalStartConfig }
-  | { type: 'prompt'; content: string; commandId: string; attachments: MessageAttachment[] }
+  | { type: 'prompt'; content: string; commandId: string; attachments: MessageAttachment[]; mcpServers: Record<string, unknown> }
   | {
       type: 'approval_result';
       requestId: string;

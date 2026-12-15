@@ -18,6 +18,7 @@ import {
   saveSessionDeviceToken,
 } from '../store';
 import { saveAttachments } from './attachments';
+import { mcpServersForPrompt } from './mcpStore';
 import { evaluateLocalTool, sanitizePermissionMode } from './policy';
 import type {
   HostToMainMessage,
@@ -467,6 +468,7 @@ export function sendLocalPrompt(
     content,
     commandId: crypto.randomUUID(),
     attachments,
+    mcpServers: mcpServersForPrompt(),
   } satisfies MainToHostMessage);
   return { ok: true };
 }

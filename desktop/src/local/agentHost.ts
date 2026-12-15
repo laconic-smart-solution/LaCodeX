@@ -156,7 +156,12 @@ async function requestApprovalFromMain(
   });
 }
 
-async function handlePrompt(content: string, commandId: string, attachments: MessageAttachment[]): Promise<void> {
+async function handlePrompt(
+  content: string,
+  commandId: string,
+  attachments: MessageAttachment[],
+  mcpServers: Record<string, unknown>,
+): Promise<void> {
   if (!config) {
     emitEvent('error', { code: 'NOT_INITIALIZED', message: 'Local agent host is not initialized.' });
     send({ type: 'turn_done', isError: true });
@@ -230,6 +235,12 @@ async function handlePrompt(content: string, commandId: string, attachments: Mes
       };
     },
   };
+
+  // Only the servers the user added in this app; a project's own .mcp.json is never read.
+  if (Object.keys(mcpServers).length > 0) {
+    sdkOptions.mcpServers = mcpServers;
+    sdkOptions.strictMcpConfig = true;
+  }
 
   if (sdkSessionId) {
     sdkOptions.resume = sdkSessionId;
@@ -434,7 +445,7 @@ port.on('message', (ev) => {
       break;
     }
     case 'prompt': {
-      void handlePrompt(msg.content, msg.commandId, msg.attachments);
+      void handlePrompt(msg.content, msg.commandId, msg.attachments, msg.mcpServers ?? {});
       break;
     }
     case 'approval_result': {

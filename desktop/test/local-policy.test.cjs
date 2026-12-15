@@ -193,3 +193,18 @@ test('listLocalTree and readLocalFile stay confined to the selected folder', asy
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('MCP tools always ask and never get a session-wide approval', () => {
+  const { proj, blocked, base } = makeSandbox();
+  const d = evaluateLocalTool({
+    toolName: 'mcp__tiktok__post_video',
+    toolInput: {},
+    projectFolder: proj,
+    permissionMode: 'acceptEdits',
+    allowAcceptEdits: true,
+    blocked,
+  });
+  assert.equal(d.action, 'ask');
+  assert.equal(d.allowSessionScope, false);
+  fs.rmSync(base, { recursive: true, force: true });
+});
