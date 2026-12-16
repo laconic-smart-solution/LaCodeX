@@ -55,14 +55,34 @@ jobs:
         working-directory: desktop
       - run: npm run dist
         working-directory: desktop
-      - uses: actions/upload-artifact@v4
-        with:
-          name: desktop-${{ runner.os }}
-          retention-days: 1
-          path: |
-            desktop/release/*.exe
-            desktop/release/*.dmg
-            desktop/release/*.zip
-            desktop/release/*.AppImage
-            desktop/release/*.deb
-          if-no-files-found: error
+      # Installers go to our own downloads server; GitHub's artifact storage is too small for them.
+      # Pull requests build and test but never publish.
+      - name: Publish installers to the downloads server
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          DOWNLOADS_URL: ${{ vars.DOWNLOADS_URL }}
+          DOWNLOADS_TOKEN: ${{ secrets.DOWNLOADS_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DOWNLOADS_URL:-}" ] || [ -z "${DOWNLOADS_TOKEN:-}" ]; then
+            echo "::error::Set the DOWNLOADS_URL variable and the DOWNLOADS_TOKEN secret (see downloads/README.md)."
+            exit 1
+          fi
+          version=$(node -p "require('./desktop/package.json').version")
+          count=0
+          for f in desktop/release/*.exe desktop/release/*.dmg desktop/release/*.zip desktop/release/*.AppImage desktop/release/*.deb; do
+            [ -f "$f" ] || continue
+            name=$(basename "$f")
+            echo "Uploading $name"
+            curl --fail --silent --show-error --retry 3 --retry-all-errors -T "$f" \
+              -H "Authorization: Bearer $DOWNLOADS_TOKEN" \
+              -H "X-Commit: $GITHUB_SHA" -H "X-Version: $version" \
+              "${DOWNLOADS_URL%/}/api/builds/$GITHUB_RUN_NUMBER/$name"
+            echo
+            count=$((count + 1))
+          done
+          if [ "$count" -eq 0 ]; then
+            echo "::error::No installers were built."
+            exit 1
+          fi
