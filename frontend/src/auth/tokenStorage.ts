@@ -1,6 +1,6 @@
 import { getDesktop } from '@/platform/desktop';
 
-export type AuthMode = 'dev' | 'trusted_header';
+export type AuthMode = 'dev' | 'sso' | 'trusted_header';
 
 const SESSION_TOKEN_KEY = 'laconic_dev_token';
 const SESSION_EXPIRES_KEY = 'laconic_dev_token_expires_at';
@@ -11,11 +11,18 @@ let memoryExpiresAt: number | null = null;
 let savedTokenReplaced = false;
 
 export function getAuthMode(): AuthMode {
-  return import.meta.env.VITE_AUTH_MODE === 'trusted_header' ? 'trusted_header' : 'dev';
+  const mode = import.meta.env.VITE_AUTH_MODE;
+  if (mode === 'trusted_header' || mode === 'sso') return mode;
+  return 'dev';
+}
+
+/** Dev and authorize-server sessions both send a bearer token. */
+export function usesBearerToken(): boolean {
+  return getAuthMode() !== 'trusted_header';
 }
 
 export function getAccessToken(): string | null {
-  if (getAuthMode() !== 'dev') return null;
+  if (!usesBearerToken()) return null;
 
   let token = memoryToken;
   let expiresAt = memoryExpiresAt;
@@ -55,7 +62,7 @@ export function getTokenExpiresAt(): number | null {
 }
 
 export function setAccessToken(token: string, expiresAt: number): void {
-  if (getAuthMode() !== 'dev') return;
+  if (!usesBearerToken()) return;
   memoryToken = token;
   memoryExpiresAt = expiresAt;
   const desktop = getDesktop();

@@ -18,8 +18,9 @@ stored in `session_events` like any tool result.
 
 | Mode | `AUTH_MODE` | How identity is established | Use |
 |---|---|---|---|
-| Password sign-in | `dev` | `POST /api/v1/auth/dev-token {username, password}` returns an HMAC-SHA256 signed token (`AUTH_SECRET_KEY`, expiry `DEV_TOKEN_TTL_MINUTES`). Passwords are stored as scrypt hashes. Rate limited per IP and per username. Changing a password does not revoke tokens already issued. | Until SSO. Refused when `ENVIRONMENT=production`. |
-| Trusted header | `trusted_header` | Apache (later: company SSO) sets `X-Remote-User` (and optionally `X-Remote-Email`). The backend accepts the header **only** when the TCP peer is in `TRUSTED_PROXY_IPS`; uvicorn runs with `proxy_headers=False` so the peer address cannot be spoofed with `X-Forwarded-For`. | Production, behind Apache. Not end-to-end tested with a real SSO module yet (SSO is out of scope). |
+| Password sign-in | `dev` | `POST /api/v1/auth/dev-token {username, password}` returns an HMAC-SHA256 signed token (`AUTH_SECRET_KEY`, expiry `DEV_TOKEN_TTL_MINUTES`). Passwords are stored as scrypt hashes. Rate limited per IP and per username. Changing a password does not revoke tokens already issued. | Local development. Refused when `ENVIRONMENT=production`. |
+| Authorize server | `sso` | The browser signs in at the Laconic authorize server (`POST /lcn-sso/auth/login` with `X-Application-Code`). The API checks the RS256 access token against `SSO_JWKS_URL`. The user is matched by `external_subject`, then email, then username, and the authorize-server id is stored on first match. | The same sign-in PMS uses. |
+| Trusted header | `trusted_header` | Apache sets `X-Remote-User` (and optionally `X-Remote-Email`). The backend accepts the header **only** when the TCP peer is in `TRUSTED_PROXY_IPS`; uvicorn runs with `proxy_headers=False` so the peer address cannot be spoofed with `X-Forwarded-For`. | Behind Apache. |
 
 Browsers cannot set headers on WebSockets, so a dev token may also be passed as
 `?access_token=` on WebSocket URLs only.

@@ -143,7 +143,7 @@ export function AppShell() {
         onOpenSearch={() => setPaletteOpen(true)}
         onOpenProfile={() => setProfileOpen(true)}
         onToggleTheme={toggleTheme}
-        onSignOut={authMode === 'dev' ? () => void handleLogout() : undefined}
+        onSignOut={authMode === 'trusted_header' ? undefined : () => void handleLogout()}
       />
 
       {/* Main Column */}
@@ -186,7 +186,7 @@ export function AppShell() {
         theme={theme}
         onToggleTheme={toggleTheme}
         onToggleSidebar={toggleSidebar}
-        onSignOut={authMode === 'dev' ? () => void handleLogout() : undefined}
+        onSignOut={authMode === 'trusted_header' ? undefined : () => void handleLogout()}
         canCode={can('coding:use')}
       />
       <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />

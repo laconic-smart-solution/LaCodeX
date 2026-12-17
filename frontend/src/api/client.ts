@@ -1,4 +1,4 @@
-import { getAccessToken, getAuthMode } from '@/auth/tokenStorage';
+import { getAccessToken, usesBearerToken } from '@/auth/tokenStorage';
 import type { ErrorResponse } from './types';
 
 export const API_BASE = '/api/v1';
@@ -146,7 +146,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   const headers = new Headers(customHeaders);
   headers.set('Accept', 'application/json');
 
-  if (!skipAuth && getAuthMode() === 'dev') {
+  if (!skipAuth && usesBearerToken()) {
     const token = getAccessToken();
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
@@ -246,7 +246,7 @@ export async function apiBlob(
 ): Promise<{ blob: Blob; headers: Headers }> {
   const url = buildApiUrl(path, query);
   const headers = new Headers();
-  if (getAuthMode() === 'dev') {
+  if (usesBearerToken()) {
     const token = getAccessToken();
     if (token) headers.set('Authorization', `Bearer ${token}`);
   }

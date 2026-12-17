@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { prefersReducedMotion } from '@/lib/motion';
 import { useUiStore } from '@/stores/ui';
 import { useAuth } from './AuthProvider';
+import { SsoOtpRequired } from './sso';
 
 const DEV_PRESET_USERS = [
   { username: 'alice', role: 'Developer' },
@@ -120,7 +121,7 @@ const FEATURES = [
 ];
 
 export function LoginPage() {
-  const { authMode, isAuthenticated, login, register } = useAuth();
+  const { authMode, isAuthenticated, login, register, confirmOtp } = useAuth();
   const addToast = useUiStore((s) => s.addToast);
   const navigate = useNavigate();
   const location = useLocation();
@@ -133,6 +134,8 @@ export function LoginPage() {
   const [regEmployeeId, setRegEmployeeId] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
+  const [otpEmail, setOtpEmail] = useState<string | null>(null);
+  const [otp, setOtp] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<{ message: string; code?: string; requestId?: string | null } | null>(
     null,
@@ -191,11 +194,39 @@ export function LoginPage() {
           : '/usage';
       navigate(from === '/' ? defaultRoute : from, { replace: true });
     } catch (err) {
+      if (err instanceof SsoOtpRequired) {
+        setOtpEmail(err.email);
+        setError(null);
+        return;
+      }
       if (isApiError(err)) {
         setError({ message: err.message, code: err.code, requestId: err.requestId });
       } else {
         setError({ message: err instanceof Error ? err.message : 'Sign-in failed' });
       }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleOtpSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!otpEmail || !otp.trim()) {
+      setError({ message: 'Enter the verification code from your email.' });
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const me = await confirmOtp(otpEmail, otp);
+      const defaultRoute = me.permissions.includes('coding:use')
+        ? '/'
+        : me.permissions.includes('admin:dashboard')
+          ? '/admin'
+          : '/usage';
+      navigate(from === '/' ? defaultRoute : from, { replace: true });
+    } catch (err) {
+      setError({ message: err instanceof Error ? err.message : 'Verification failed' });
     } finally {
       setSubmitting(false);
     }
@@ -295,6 +326,7 @@ export function LoginPage() {
 
           <Card className="rounded-2xl">
             <CardHeader className="space-y-3">
+              {authMode !== 'sso' && (
               <div role="tablist" aria-label="Authentication mode" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
                 <button
                   type="button"
@@ -331,18 +363,45 @@ export function LoginPage() {
                   Register
                 </button>
               </div>
+              )}
               <div className="flex items-center justify-between">
                 <CardTitle>{mode === 'login' ? 'Sign in' : 'Create account'}</CardTitle>
                 {import.meta.env.DEV && <Badge variant="warning">Dev Mode</Badge>}
               </div>
               <CardDescription>
-                {mode === 'login'
-                  ? 'Enter your username and password.'
-                  : 'Register for workspace access. An admin will approve Claude access.'}
+                {otpEmail
+                  ? `Enter the code sent to ${otpEmail}.`
+                  : mode === 'login'
+                    ? authMode === 'sso'
+                      ? 'Sign in with your Laconic account.'
+                      : 'Enter your username and password.'
+                    : 'Register for workspace access. An admin will approve Claude access.'}
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {mode === 'login' ? (
+              {otpEmail ? (
+                <form onSubmit={handleOtpSubmit} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor="login-otp" className="text-sm font-medium text-foreground">
+                      Verification code
+                    </label>
+                    <Input
+                      id="login-otp"
+                      name="otp"
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value)}
+                      autoComplete="one-time-code"
+                      inputMode="numeric"
+                      disabled={submitting}
+                      className="h-10"
+                    />
+                  </div>
+                  <Button type="submit" className="h-10 w-full" disabled={submitting}>
+                    {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+                    Verify
+                  </Button>
+                </form>
+              ) : mode === 'login' ? (
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div className="space-y-1.5">
                     <label htmlFor="login-username" className="text-sm font-medium text-foreground">

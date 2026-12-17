@@ -20,12 +20,14 @@ import { authApi, usersApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
 import type { MeOut, PermissionCode, RegisterRequest } from '@/api/types';
 import { useUiStore } from '@/stores/ui';
+import { signInToAuthorizeServer, verifyAuthorizeServerOtp } from './sso';
 import {
   type AuthMode,
   clearAccessToken,
   getAccessToken,
   getAuthMode,
   setAccessToken,
+  usesBearerToken,
 } from './tokenStorage';
 
 export interface AuthContextValue {
@@ -36,6 +38,7 @@ export interface AuthContextValue {
   trustedHeaderUnauthenticated: boolean;
   authError: ApiError | null;
   login: (username: string, password: string) => Promise<MeOut>;
+  confirmOtp: (email: string, otp: string) => Promise<MeOut>;
   register: (body: RegisterRequest) => Promise<MeOut>;
   logout: () => Promise<void>;
   can: (permission: PermissionCode | string) => boolean;
@@ -49,12 +52,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const authMode = getAuthMode();
   const [hasToken, setHasToken] = useState<boolean>(() =>
-    authMode === 'dev' ? Boolean(getAccessToken()) : true,
+    usesBearerToken() ? Boolean(getAccessToken()) : true,
   );
   const [trustedHeaderUnauthenticated, setTrustedHeaderUnauthenticated] = useState(false);
 
   const handleUnauthorized = useCallback(() => {
-    if (authMode === 'dev') {
+    if (usesBearerToken()) {
       clearAccessToken();
       setHasToken(false);
       queryClient.removeQueries({ queryKey: queryKeys.me });
@@ -96,24 +99,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const meQuery = useQuery({
     queryKey: queryKeys.me,
     queryFn: () => usersApi.me(),
-    enabled: authMode === 'trusted_header' ? !trustedHeaderUnauthenticated : hasToken,
+    enabled: usesBearerToken() ? hasToken : !trustedHeaderUnauthenticated,
     retry: false,
     staleTime: 60_000,
   });
 
-  const login = useCallback(
-    async (username: string, password: string): Promise<MeOut> => {
-      const tokenOut = await authApi.devToken({ username: username.trim(), password });
-      setAccessToken(tokenOut.access_token, tokenOut.expires_at);
+  const adoptToken = useCallback(
+    async (accessToken: string, expiresAt: number): Promise<MeOut> => {
+      setAccessToken(accessToken, expiresAt);
       setHasToken(true);
       setTrustedHeaderUnauthenticated(false);
-      const me = await queryClient.fetchQuery({
+      return queryClient.fetchQuery({
         queryKey: queryKeys.me,
         queryFn: () => usersApi.me(),
       });
-      return me;
     },
     [queryClient],
+  );
+
+  const login = useCallback(
+    async (username: string, password: string): Promise<MeOut> => {
+      if (getAuthMode() === 'sso') {
+        const session = await signInToAuthorizeServer(username, password);
+        return adoptToken(session.accessToken, session.expiresAt);
+      }
+      const tokenOut = await authApi.devToken({ username: username.trim(), password });
+      return adoptToken(tokenOut.access_token, tokenOut.expires_at);
+    },
+    [adoptToken],
+  );
+
+  const confirmOtp = useCallback(
+    async (email: string, otp: string): Promise<MeOut> => {
+      const session = await verifyAuthorizeServerOtp(email, otp);
+      return adoptToken(session.accessToken, session.expiresAt);
+    },
+    [adoptToken],
   );
 
   const register = useCallback(
@@ -166,12 +187,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       authMode,
       isLoading:
-        (authMode === 'trusted_header' ? !trustedHeaderUnauthenticated : hasToken) &&
+        (usesBearerToken() ? hasToken : !trustedHeaderUnauthenticated) &&
         meQuery.isPending,
       isAuthenticated: Boolean(user),
       trustedHeaderUnauthenticated,
       authError: isApiError(meQuery.error) ? meQuery.error : null,
       login,
+      confirmOtp,
       register,
       logout,
       can,
@@ -186,6 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       meQuery.isPending,
       meQuery.error,
       login,
+      confirmOtp,
       register,
       logout,
       can,

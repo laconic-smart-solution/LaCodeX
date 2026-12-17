@@ -32,9 +32,10 @@ from app.core.errors import AuthenticationError
 
 @dataclass(frozen=True)
 class Identity:
-    subject: str  # local user id (dev) or SSO username/subject (trusted_header)
+    subject: str  # local user id (dev), authorize-server user id (sso), or SSO username (trusted_header)
     provider: str
     email: str | None = None
+    username: str | None = None
     is_local_user_id: bool = False
 
 
@@ -118,9 +119,65 @@ class TrustedHeaderAuthProvider(AuthProvider):
         return Identity(subject=subject.strip(), provider=self.name, email=conn.headers.get(self.email_header))
 
 
+class SsoJwtAuthProvider(AuthProvider):
+    """Accepts an access token from the Laconic authorize server (lcn-sso).
+
+    The token is an RS256 JWT. The public keys come from the server's JWKS,
+    the same endpoint PMS uses. A refresh token is rejected.
+    """
+
+    name = "sso"
+
+    def __init__(self, jwks_url: str, application_code: str) -> None:
+        import jwt
+
+        self._jwt = jwt
+        self._jwks = jwt.PyJWKClient(jwks_url, cache_keys=True)
+        self.application_code = application_code.strip()
+
+    def verify(self, token: str) -> Identity:
+        try:
+            key = self._jwks.get_signing_key_from_jwt(token).key
+            data = self._jwt.decode(
+                token,
+                key,
+                algorithms=["RS256"],
+                options={"verify_aud": False, "verify_iss": False},
+            )
+        except Exception as exc:
+            raise AuthenticationError("Invalid token") from exc
+        if data.get("token_type") == "refresh":
+            raise AuthenticationError("Invalid token")
+        azp = data.get("azp")
+        if self.application_code and azp and str(azp) != self.application_code:
+            raise AuthenticationError("Invalid token")
+        subject = next(
+            (str(data[key]).strip() for key in ("userid", "userId", "user_id", "id", "sub") if data.get(key)),
+            "",
+        )
+        if not subject:
+            raise AuthenticationError("Invalid token")
+        email = data.get("email")
+        username = data.get("preferred_username") or data.get("username")
+        return Identity(
+            subject=subject,
+            provider=self.name,
+            email=str(email).strip() if email else None,
+            username=str(username).strip() if username else None,
+        )
+
+    async def authenticate(self, conn: HTTPConnection) -> Identity:
+        token = extract_bearer(conn)
+        if not token:
+            raise AuthenticationError("Missing bearer token")
+        return self.verify(token)
+
+
 def build_auth_provider(settings: Settings) -> AuthProvider:
     if settings.auth_mode == "dev":
         return DevTokenAuthProvider(settings.auth_secret_key.get_secret_value(), settings.dev_token_ttl_minutes)
+    if settings.auth_mode == "sso":
+        return SsoJwtAuthProvider(settings.sso_jwks_url, settings.sso_application_code)
     return TrustedHeaderAuthProvider(
         settings.trusted_header_user, settings.trusted_header_email, settings.trusted_proxy_ips
     )

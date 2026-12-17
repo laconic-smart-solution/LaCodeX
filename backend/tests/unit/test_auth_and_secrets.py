@@ -65,6 +65,60 @@ async def test_trusted_header_only_from_proxy():
         await auth.authenticate(_request({}, client="10.0.0.5"))
 
 
+def test_sso_jwt_accepts_authorize_server_claims():
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    from app.security.auth import SsoJwtAuthProvider
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    token = jwt.encode(
+        {
+            "sub": "user-1",
+            "userid": "user-1",
+            "email": "Ada@Example.com",
+            "preferred_username": "Ada",
+            "azp": "lacodex",
+        },
+        key,
+        algorithm="RS256",
+    )
+    auth = SsoJwtAuthProvider("https://auth.example/jwks.json", "lacodex")
+
+    class _Key:
+        def __init__(self) -> None:
+            self.key = key.public_key()
+
+    auth._jwks = type("JWKS", (), {"get_signing_key_from_jwt": lambda self, _token: _Key()})()
+    identity = auth.verify(token)
+    assert identity.subject == "user-1"
+    assert identity.email == "Ada@Example.com"
+    assert identity.username == "Ada"
+    assert identity.provider == "sso"
+
+
+def test_sso_jwt_rejects_other_application_and_refresh_tokens():
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    from app.security.auth import SsoJwtAuthProvider
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    auth = SsoJwtAuthProvider("https://auth.example/jwks.json", "lacodex")
+
+    class _Key:
+        def __init__(self) -> None:
+            self.key = key.public_key()
+
+    auth._jwks = type("JWKS", (), {"get_signing_key_from_jwt": lambda self, _token: _Key()})()
+    other = jwt.encode({"sub": "user-1", "azp": "property"}, key, algorithm="RS256")
+    refresh = jwt.encode({"sub": "user-1", "azp": "lacodex", "token_type": "refresh"}, key, algorithm="RS256")
+    with pytest.raises(AuthenticationError):
+        auth.verify(other)
+    with pytest.raises(AuthenticationError):
+        auth.verify(refresh)
+
+
 def test_production_settings_guard():
     with pytest.raises(ValueError):
         Settings(environment="production", auth_mode="dev", _env_file=None)

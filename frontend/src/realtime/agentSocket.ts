@@ -1,4 +1,4 @@
-import { getAccessToken, getAuthMode } from '@/auth/tokenStorage';
+import { getAccessToken, usesBearerToken } from '@/auth/tokenStorage';
 import type { SocketConnectionState } from '@/stores/ui';
 import type { AgentClientFrame, AgentServerFrame, SessionEventEnvelope } from './types';
 import { getDesktop, type PcRequestFrame } from '@/platform/desktop';
@@ -45,7 +45,7 @@ export function buildWsUrl(path: string, params?: Record<string, string | number
   const protocol = base.protocol === 'https:' ? 'wss:' : 'ws:';
   const prefix = base.pathname.replace(/\/+$/, '');
   const url = new URL(`${protocol}//${base.host}${prefix}/api/v1${path}`);
-  if (getAuthMode() === 'dev') {
+  if (usesBearerToken()) {
     const token = getAccessToken();
     if (token) url.searchParams.set('access_token', token);
   }

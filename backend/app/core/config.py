@@ -52,8 +52,12 @@ class Settings(BaseSettings):
 
     # --- authentication ------------------------------------------------------
     # dev:            HMAC-signed development tokens issued by /api/v1/auth/dev-token
+    # sso:            Laconic authorize server (lcn-sso) access token, checked with its JWKS
     # trusted_header: identity asserted by the company Apache/SSO layer in a header
-    auth_mode: Literal["dev", "trusted_header"] = "dev"
+    auth_mode: Literal["dev", "sso", "trusted_header"] = "dev"
+    sso_base_url: str = "https://api-auths.laconic.co.th/v1"
+    sso_jwks_url: str = "https://api-auths.laconic.co.th/v1/lcn-sso/auth/jwks.json"
+    sso_application_code: str = "lacodex"
     auth_secret_key: SecretStr = SecretStr("")
     dev_token_ttl_minutes: int = 480
     dev_auth_allow_token_issue: bool = True
@@ -137,6 +141,8 @@ class Settings(BaseSettings):
             problems = []
             if self.auth_mode == "dev":
                 problems.append("AUTH_MODE=dev is not allowed in production")
+            if self.auth_mode == "sso" and not self.sso_jwks_url.strip():
+                problems.append("SSO_JWKS_URL is required when AUTH_MODE=sso")
             if not self.runtime_require_isolation:
                 problems.append("RUNTIME_REQUIRE_ISOLATION must be true in production")
             if len(self.auth_secret_key.get_secret_value()) < 32:

@@ -40,6 +40,8 @@ class UserService:
                 user = await self.db.get(User, uuid.UUID(identity.subject))
             except ValueError:
                 user = None
+        elif identity.provider == "sso":
+            user = await self._user_for_sso(identity)
         else:
             user = await self.db.scalar(
                 select(User).where(or_(User.external_subject == identity.subject, User.username == identity.subject.lower()))
@@ -48,6 +50,21 @@ class UserService:
             raise AuthenticationError("User is not registered in Laconic AI Workspace")
         if not user.is_active:
             raise AuthenticationError("User account is deactivated")
+        return user
+
+    async def _user_for_sso(self, identity: Identity) -> User | None:
+        user = await self.db.scalar(select(User).where(User.external_subject == identity.subject))
+        if user is None and identity.email:
+            user = await self.db.scalar(select(User).where(func.lower(User.email) == identity.email.lower()))
+        if user is None and identity.username:
+            user = await self.db.scalar(select(User).where(User.username == identity.username.lower()))
+        if user is None:
+            return None
+        if user.external_subject and user.external_subject != identity.subject:
+            raise AuthenticationError("This account is linked to a different sign-in")
+        if not user.external_subject:
+            user.external_subject = identity.subject
+            user.auth_provider = "sso"
         return user
 
     async def list(self, *, search: str | None, department: str | None, active: bool | None,
