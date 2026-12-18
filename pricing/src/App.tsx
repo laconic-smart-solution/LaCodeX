@@ -1,0 +1,366 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { MODEL_CREDITS, creditsText, modelCredit, priceTokens, tokenLabel } from './credits'
+import { PLANS } from './plans'
+import { money, quotationSummary, type QuoteMode } from './quote'
+import { downloadQuotation } from './quotationPdf'
+
+const LEVELS = ['LEVEL 1', 'LEVEL 2', 'LEVEL 3']
+
+export default function App() {
+  const [mode, setMode] = useState<QuoteMode>('plan')
+  const [planName, setPlanName] = useState('Studio')
+  const [planPrice, setPlanPrice] = useState(70)
+  const [enterprisePrice, setEnterprisePrice] = useState('')
+  const [enterpriseLine, setEnterpriseLine] = useState('')
+  const [agreedPrice, setAgreedPrice] = useState(0)
+  const [agreedLine, setAgreedLine] = useState('')
+  const [category, setCategory] = useState('sonnet-5-5')
+  const [creditAmount, setCreditAmount] = useState(0)
+  const [creditPrice, setCreditPrice] = useState(0)
+  const [creditLabel, setCreditLabel] = useState('')
+  const [customCredits, setCustomCredits] = useState('')
+  const [toast, setToast] = useState('')
+
+  const categoryData = modelCredit(category)
+  const summary = quotationSummary({
+    mode,
+    plan: planName,
+    planPrice,
+    enterprisePrice: agreedPrice,
+    enterpriseLine: agreedLine,
+    creditLabel,
+    creditPrice,
+  })
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(''), 2600)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  function showToast(message: string) {
+    setToast(message)
+  }
+
+  function choosePlan(name: string, price: number) {
+    setMode('plan')
+    setPlanName(name)
+    setPlanPrice(price)
+  }
+
+  function chooseCategory(next: string) {
+    setCategory(next)
+    setCreditAmount(0)
+    setCreditPrice(0)
+    setCreditLabel('')
+    setCustomCredits('')
+    if (mode === 'credit') choosePlan('Studio', 70)
+  }
+
+  function choosePackage(count: number, price: number) {
+    const name = modelCredit(category).name
+    setMode('credit')
+    setCreditAmount(count)
+    setCreditPrice(price)
+    setCreditLabel(`${name}, ${tokenLabel(count)} tokens, ${creditsText(count)} credits`)
+    setCustomCredits('')
+    showToast(`${tokenLabel(count)} tokens, ${creditsText(count)} credits of ${name} selected.`)
+  }
+
+  function submitEnterprise(event: FormEvent) {
+    event.preventDefault()
+    const price = Number(enterprisePrice)
+    if (!price || price <= 0) {
+      showToast('Please enter a valid Enterprise price.')
+      document.getElementById('enterprisePrice')?.focus()
+      return
+    }
+    setMode('enterprise')
+    setAgreedPrice(price)
+    setAgreedLine(enterpriseLine.trim())
+    showToast('Enterprise quotation selected.')
+    document.getElementById('summarySection')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
+  function useCustomAmount() {
+    const amount = Number(customCredits)
+    if (!amount || amount <= 0) {
+      showToast('Enter a valid token amount.')
+      return
+    }
+    const count = Math.round(amount)
+    const name = modelCredit(category).name
+    const price = priceTokens(categoryData.id, count)
+    setMode('credit')
+    setCreditAmount(count)
+    setCreditPrice(price)
+    setCreditLabel(`${name}, ${tokenLabel(count)} tokens, ${creditsText(count)} credits`)
+    showToast(`${tokenLabel(count)} tokens, ${creditsText(count)} credits of ${name} selected.`)
+  }
+
+  async function generate() {
+    const details = {
+      type: mode,
+      plan: mode === 'plan' ? planName : null,
+      enterprise: mode === 'enterprise' ? { price: agreedPrice, description: agreedLine } : null,
+      credits: mode === 'credit' ? { category, amount: creditAmount, price: creditPrice } : null,
+    }
+    console.log('Mock quotation:', details)
+    try {
+      await downloadQuotation(summary, mode === 'enterprise' ? agreedLine : '')
+      showToast('Quotation preview generated.')
+    } catch {
+      showToast('The quotation could not be prepared. Try again.')
+    }
+  }
+
+  return (
+    <div className="shell">
+      <main className="page">
+        <header className="hero">
+          <div className="eyebrow">✦ &nbsp; Laconic AI Workspace</div>
+          <div className="brand">Laconic</div>
+          <h1>
+            Simple and flexible
+            <br />
+            workspace options for you
+          </h1>
+          <p>
+            Whether you're working independently, building with a team, or managing an organisation, find the
+            right workspace and credits for the way you work.
+          </p>
+          <div className="hero-note">Transparent pricing · Flexible credits · Built for teams</div>
+        </header>
+
+        <section className="section" id="plans">
+          <div className="section-head">
+            <div>
+              <div className="section-kicker">01 / Workspace plans</div>
+              <h2>Choose your workspace</h2>
+              <p className="section-desc">Select a 30-day plan that matches how you work.</p>
+            </div>
+          </div>
+          <div className="plan-grid">
+            {PLANS.map((plan, index) => {
+              const featured = plan.id === 'office'
+              const selected = mode === 'plan' && planName === plan.name
+              return (
+                <article
+                  key={plan.id}
+                  className={['plan', featured ? 'featured' : '', selected ? 'selected' : ''].filter(Boolean).join(' ')}
+                >
+                  <div className="plan-top">
+                    <span className="level">{LEVELS[index]}</span>
+                    {plan.mark && <span className={featured ? 'plan-badge gold' : 'plan-badge'}>{plan.mark}</span>}
+                  </div>
+                  <h3>{plan.name}</h3>
+                  <p className="plan-desc">{plan.detail}</p>
+                  <div className="price">
+                    <strong>${plan.price}</strong>
+                    <span>USD</span>
+                  </div>
+                  <div className="duration">For 30 days</div>
+                  <button className="choose" type="button" onClick={() => choosePlan(plan.name, plan.price)}>
+                    Choose {plan.name}
+                  </button>
+                  <hr className="feature-divider" />
+                  <div className="feature-label">{plan.includesLabel}</div>
+                  <ul className="features">
+                    {plan.features.map((feature) => (
+                      <li key={feature}>
+                        <span className="check">✓</span>
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              )
+            })}
+          </div>
+        </section>
+
+        <div className="section-rule" />
+
+        <section className="section" id="enterprise">
+          <div className="section-head">
+            <div>
+              <div className="section-kicker">02 / Tailored for your organisation</div>
+              <h2>Need something more specific?</h2>
+              <p className="section-desc">Build an Enterprise quotation around your organisation's requirements.</p>
+            </div>
+          </div>
+          <div className="enterprise-card">
+            <div className="enterprise-copy">
+              <div className="enterprise-title">
+                <div className="building">⌂</div>
+                <h3>Enterprise</h3>
+              </div>
+              <p>A tailored quotation for your organisation. Everything in Office, plus:</p>
+              <ul className="enterprise-list">
+                <li>
+                  <span className="check">✓</span> &nbsp; Limits set for the organisation
+                </li>
+                <li>
+                  <span className="check">✓</span> &nbsp; A price agreed for that group
+                </li>
+                <li>
+                  <span className="check">✓</span> &nbsp; One line you add to this quotation
+                </li>
+                <li>
+                  <span className="check">✓</span> &nbsp; A quotation prepared around your needs
+                </li>
+              </ul>
+            </div>
+            <form className="enterprise-form" onSubmit={submitEnterprise}>
+              <div>
+                <label htmlFor="enterprisePrice">Agreed price, USD</label>
+                <input
+                  id="enterprisePrice"
+                  type="number"
+                  min="1"
+                  step="0.01"
+                  placeholder="e.g. 1200"
+                  value={enterprisePrice}
+                  onChange={(event) => setEnterprisePrice(event.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="enterpriseLine">A line for this quotation</label>
+                <textarea
+                  id="enterpriseLine"
+                  placeholder="Describe the agreed scope or requirements..."
+                  value={enterpriseLine}
+                  onChange={(event) => setEnterpriseLine(event.target.value)}
+                />
+              </div>
+              <button className="outline-btn" type="submit">
+                Choose Enterprise
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <div className="section-rule" />
+
+        <section className="section" id="credits">
+          <div className="section-head">
+            <div>
+              <div className="section-kicker">03 / Flexible usage</div>
+              <h2>Buy tokens</h2>
+              <p className="section-desc">
+                1,000 tokens equal 1 credit. Choose a model, then a package. A plan is not included.
+              </p>
+            </div>
+          </div>
+          <div className="credit-wrap">
+            <div className="credit-head">
+              <div>
+                <div className="credit-title">
+                  <div className="credit-icon">▤</div>
+                  <div>
+                    <h3>Token packages</h3>
+                    <p>Choose a model, then a package.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="credit-tabs">
+              {MODEL_CREDITS.map((item) => (
+                <button
+                  key={item.id}
+                  className={item.id === category ? 'tab active' : 'tab'}
+                  type="button"
+                  onClick={() => chooseCategory(item.id)}
+                >
+                  {item.name}
+                </button>
+              ))}
+            </div>
+            <div className="credit-category">
+              <div className="category-head">
+                <div>
+                  <div className="category-name">
+                    <span className="category-symbol">{categoryData.name.split(' ')[1]?.[0] ?? 'C'}</span>
+                    <span>{categoryData.name}</span>
+                  </div>
+                  <p>{categoryData.description}</p>
+                </div>
+              </div>
+              <div className="package-grid">
+                {categoryData.packages.map((pkg) => {
+                  const selected =
+                    creditLabel ===
+                    `${categoryData.name}, ${tokenLabel(pkg.tokens)} tokens, ${creditsText(pkg.tokens)} credits`
+                  return (
+                    <div key={pkg.tokens} className={selected ? 'package selected' : 'package'}>
+                      {pkg.popular && <span className="popular">POPULAR</span>}
+                      <div className="package-amount">{tokenLabel(pkg.tokens)}</div>
+                      <div className="package-unit">tokens</div>
+                      <div className="package-credits">{creditsText(pkg.tokens)} credits</div>
+                      <div className="package-price">{money(pkg.price)}</div>
+                      <button type="button" onClick={() => choosePackage(pkg.tokens, pkg.price)}>
+                        Choose package
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="custom-credit">
+                <div>
+                  <label htmlFor="customCredits">Custom token amount</label>
+                  <input
+                    id="customCredits"
+                    type="number"
+                    min="1"
+                    placeholder="Enter amount"
+                    value={customCredits}
+                    onChange={(event) => setCustomCredits(event.target.value)}
+                  />
+                </div>
+                <button className="outline-btn" type="button" onClick={useCustomAmount}>
+                  Use custom amount
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="section" id="summarySection" style={{ paddingTop: 0 }}>
+          <div className="section-kicker">04 / Review</div>
+          <h2>Your quotation</h2>
+          <p className="section-desc" style={{ marginBottom: 18 }}>
+            Review your selection before generating the quotation.
+          </p>
+          <div className="summary">
+            <div>
+              <div className="small-label">Quotation summary</div>
+              <h3>{summary.title}</h3>
+              <div className="summary-lines">
+                <span>
+                  Plan: <strong>{summary.planText}</strong>
+                </span>
+                <span>
+                  Duration: <strong>{summary.duration}</strong>
+                </span>
+                <span>{summary.extra}</span>
+              </div>
+            </div>
+            <div className="summary-total">
+              <span>Total quotation</span>
+              <strong>{summary.totalText}</strong>
+              <button type="button" onClick={() => void generate()}>
+                Generate quotation →
+              </button>
+              <div className="disclaimer">This is not a tax invoice.</div>
+            </div>
+          </div>
+        </section>
+        <footer className="footer">
+          <span>© 2026 Laconic · AI Workspace</span>
+          <span>Simple pricing. Flexible workspaces.</span>
+        </footer>
+      </main>
+      <div className={toast ? 'toast show' : 'toast'}>{toast || 'Quotation preview generated.'}</div>
+    </div>
+  )
+}
