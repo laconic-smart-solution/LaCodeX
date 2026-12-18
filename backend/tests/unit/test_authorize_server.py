@@ -85,11 +85,16 @@ async def test_authorize_server_errors_use_its_message():
     def down(request: httpx.Request) -> httpx.Response:
         return httpx.Response(503, json={"message": "nope"})
 
+    def missing(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404, json={"message": "User not found with email: ada@example.com"})
+
     with pytest.raises(ConflictError, match="Username already exists"):
         await _client(conflict).sign_up(
             username="ada", email="ada@example.com", password="secret-pass", first_name="Ada", last_name="-"
         )
     with pytest.raises(AuthenticationError, match="Wrong username or password"):
         await _client(refused).login("ada", "secret-pass")
+    with pytest.raises(AuthenticationError, match="User not found"):
+        await _client(missing).verify_otp("ada@example.com", "000000")
     with pytest.raises(ServiceUnavailableError):
         await _client(down).resend_otp("ada@example.com")

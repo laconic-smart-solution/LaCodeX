@@ -11,7 +11,7 @@ import {
   UserPlus,
   Zap,
 } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { isApiError } from '@/api/client';
 import { authApi } from '@/api/endpoints';
@@ -121,6 +121,79 @@ const FEATURES = [
   { icon: Zap, label: 'Streams as it works' },
 ];
 
+const OTP_LENGTH = 6;
+
+function VerificationCodeInput({
+  value,
+  onChange,
+  onComplete,
+  disabled,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  onComplete: (code: string) => void;
+  disabled?: boolean;
+}) {
+  const refs = useRef<Array<HTMLInputElement | null>>([]);
+  const digits = Array.from({ length: OTP_LENGTH }, (_, index) => value[index] ?? '');
+
+  function write(next: string, focusIndex: number) {
+    const clean = next.replace(/\D/g, '').slice(0, OTP_LENGTH);
+    onChange(clean);
+    refs.current[Math.min(focusIndex, OTP_LENGTH - 1)]?.focus();
+    if (clean.length === OTP_LENGTH) onComplete(clean);
+  }
+
+  return (
+    <div className="flex justify-between gap-2" role="group" aria-label="Verification code">
+      {digits.map((digit, index) => (
+        <input
+          key={index}
+          ref={(element) => {
+            refs.current[index] = element;
+          }}
+          value={digit}
+          inputMode="numeric"
+          autoComplete={index === 0 ? 'one-time-code' : 'off'}
+          maxLength={index === 0 ? OTP_LENGTH : 1}
+          disabled={disabled}
+          aria-label={`Digit ${index + 1}`}
+          className="h-12 w-11 rounded-md border border-input bg-background text-center text-lg font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onChange={(event) => {
+            const raw = event.target.value.replace(/\D/g, '');
+            if (!raw) {
+              const chars = digits.slice();
+              chars[index] = '';
+              write(chars.join(''), index);
+              return;
+            }
+            if (raw.length > 1) {
+              write(raw, raw.length - 1);
+              return;
+            }
+            const chars = digits.slice();
+            chars[index] = raw;
+            write(chars.join(''), index + 1);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Backspace' && !digits[index] && index > 0) {
+              const chars = digits.slice();
+              chars[index - 1] = '';
+              write(chars.join(''), index - 1);
+              event.preventDefault();
+            }
+          }}
+          onPaste={(event) => {
+            event.preventDefault();
+            const text = event.clipboardData.getData('text').replace(/\D/g, '');
+            write(text, text.length - 1);
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function LoginPage() {
   const { authMode, isAuthenticated, login, register, confirmOtp } = useAuth();
   const addToast = useUiStore((s) => s.addToast);
@@ -137,6 +210,7 @@ export function LoginPage() {
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [otpEmail, setOtpEmail] = useState<string | null>(null);
   const [otp, setOtp] = useState('');
+  const triedOtp = useRef('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<{ message: string; code?: string; requestId?: string | null } | null>(
     null,
@@ -210,16 +284,13 @@ export function LoginPage() {
     }
   };
 
-  const handleOtpSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!otpEmail || !otp.trim()) {
-      setError({ message: 'Enter the verification code from your email.' });
-      return;
-    }
+  const verifyCode = async (code: string) => {
+    if (!otpEmail || code.length !== OTP_LENGTH || submitting || triedOtp.current === code) return;
+    triedOtp.current = code;
     setSubmitting(true);
     setError(null);
     try {
-      const me = await confirmOtp(otpEmail, otp);
+      const me = await confirmOtp(otpEmail, code);
       const defaultRoute = me.permissions.includes('coding:use')
         ? '/'
         : me.permissions.includes('admin:dashboard')
@@ -227,7 +298,13 @@ export function LoginPage() {
           : '/usage';
       navigate(from === '/' ? defaultRoute : from, { replace: true });
     } catch (err) {
-      setError({ message: err instanceof Error ? err.message : 'Verification failed' });
+      triedOtp.current = '';
+      setOtp('');
+      if (isApiError(err)) {
+        setError({ message: err.message, code: err.code, requestId: err.requestId });
+      } else {
+        setError({ message: err instanceof Error ? err.message : 'Verification failed' });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -408,22 +485,19 @@ export function LoginPage() {
             </CardHeader>
             <CardContent>
               {otpEmail ? (
-                <form onSubmit={handleOtpSubmit} className="space-y-4">
-                  <div className="space-y-1.5">
-                    <label htmlFor="login-otp" className="text-sm font-medium text-foreground">
-                      Verification code
-                    </label>
-                    <Input
-                      id="login-otp"
-                      name="otp"
-                      value={otp}
-                      onChange={(e) => setOtp(e.target.value)}
-                      autoComplete="one-time-code"
-                      inputMode="numeric"
-                      disabled={submitting}
-                      className="h-10"
-                    />
-                  </div>
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void verifyCode(otp);
+                  }}
+                  className="space-y-4"
+                >
+                  <VerificationCodeInput
+                    value={otp}
+                    onChange={setOtp}
+                    onComplete={(code) => void verifyCode(code)}
+                    disabled={submitting}
+                  />
                   {error && (
                     <div
                       role="alert"
@@ -432,10 +506,12 @@ export function LoginPage() {
                       <p className="font-medium">{error.message}</p>
                     </div>
                   )}
-                  <Button type="submit" className="h-10 w-full" disabled={submitting}>
-                    {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-                    Verify
-                  </Button>
+                  {submitting && (
+                    <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Checking the code
+                    </p>
+                  )}
                   <button
                     type="button"
                     className="w-full text-xs text-muted-foreground underline-offset-2 hover:underline cursor-pointer"

@@ -134,7 +134,7 @@ def _raise_for_status(response: httpx.Response) -> None:
         raise ConflictError(message or "An account with these details already exists.")
     if response.status_code == 422:
         raise ValidationFailedError(message or "The authorize server rejected these details.")
-    if response.status_code in {400, 401, 403}:
+    if 400 <= response.status_code < 500:
         raise AuthenticationError(message or "The authorize server refused the request.")
     raise ServiceUnavailableError("The authorize server is unavailable. Try again.")
 
