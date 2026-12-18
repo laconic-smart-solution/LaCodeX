@@ -135,9 +135,21 @@ class SsoJwtAuthProvider(AuthProvider):
         self._jwks = jwt.PyJWKClient(jwks_url, cache_keys=True)
         self.application_code = application_code.strip()
 
+    def _signing_key(self, token: str):
+        header = self._jwt.get_unverified_header(token)
+        kid = header.get("kid")
+        if kid:
+            return self._jwks.get_signing_key_from_jwt(token).key
+        # The authorize server signs with RS256 and does not put a key id in the token.
+        # Its JWKS document publishes that one key.
+        keys = self._jwks.get_signing_keys()
+        if len(keys) != 1:
+            raise AuthenticationError("Invalid token")
+        return keys[0].key
+
     def verify(self, token: str) -> Identity:
         try:
-            key = self._jwks.get_signing_key_from_jwt(token).key
+            key = self._signing_key(token)
             data = self._jwt.decode(
                 token,
                 key,

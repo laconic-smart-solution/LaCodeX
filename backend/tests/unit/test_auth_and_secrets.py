@@ -89,7 +89,7 @@ def test_sso_jwt_accepts_authorize_server_claims():
         def __init__(self) -> None:
             self.key = key.public_key()
 
-    auth._jwks = type("JWKS", (), {"get_signing_key_from_jwt": lambda self, _token: _Key()})()
+    auth._jwks = type("JWKS", (), {"get_signing_keys": lambda self: [_Key()]})()
     identity = auth.verify(token)
     assert identity.subject == "user-1"
     assert identity.email == "Ada@Example.com"
@@ -115,7 +115,7 @@ def test_sso_jwt_accepts_numeric_subject():
         def __init__(self) -> None:
             self.key = key.public_key()
 
-    auth._jwks = type("JWKS", (), {"get_signing_key_from_jwt": lambda self, _token: _Key()})()
+    auth._jwks = type("JWKS", (), {"get_signing_keys": lambda self: [_Key()]})()
     identity = auth.verify(token)
     assert identity.subject == "42"
     assert identity.email == "ada@example.com"
@@ -134,7 +134,7 @@ def test_sso_jwt_rejects_other_application_and_refresh_tokens():
         def __init__(self) -> None:
             self.key = key.public_key()
 
-    auth._jwks = type("JWKS", (), {"get_signing_key_from_jwt": lambda self, _token: _Key()})()
+    auth._jwks = type("JWKS", (), {"get_signing_keys": lambda self: [_Key()]})()
     other = jwt.encode({"sub": "user-1", "azp": "property"}, key, algorithm="RS256")
     refresh = jwt.encode({"sub": "user-1", "azp": "lacodex", "token_type": "refresh"}, key, algorithm="RS256")
     with pytest.raises(AuthenticationError):
