@@ -1,0 +1,141 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Laconic AI Workspace</title><style>
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Jost:wght@200;300;400&display=swap');
+:root{
+  --ink:#0B0B12; --ink-2:#12121C;
+  --violet:#8B7CFF; --violet-light:#CFC8FF;
+  --gold:#D9B877; --gold-light:#EBD9A8;
+  --cream:#F2EFFA; --warm-white:#FAF8FF; --body:#DAD6EA;
+  --display:'Noto Serif CJK SC','Cormorant Garamond',serif;
+  --sans:'Noto Sans CJK SC','Jost',sans-serif;
+}
+@page{size:1080px 1080px;margin:0}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--ink)}
+body{font-family:var(--sans);color:var(--body);-webkit-font-smoothing:antialiased}
+.page{width:1080px;height:1080px;position:relative;overflow:hidden;background:var(--ink);break-after:page}
+.page:last-child{break-after:auto}
+.bg{position:absolute;inset:0}
+.bg.a{background:
+  radial-gradient(900px 620px at 12% 0%, rgba(139,124,255,.34), transparent 70%),
+  radial-gradient(800px 600px at 100% 100%, rgba(40,190,160,.20), transparent 70%),
+  linear-gradient(180deg,#0B0B12 0%,#0E0E18 100%)}
+.bg.b{background:
+  radial-gradient(800px 560px at 100% 0%, rgba(139,124,255,.28), transparent 70%),
+  radial-gradient(700px 520px at 0% 100%, rgba(217,184,119,.12), transparent 70%),
+  linear-gradient(180deg,#0B0B12 0%,#0D0D17 100%)}
+.grid{position:absolute;inset:0;opacity:.5;background-image:
+  linear-gradient(rgba(207,200,255,.045) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(207,200,255,.045) 1px,transparent 1px);
+  background-size:54px 54px;
+  -webkit-mask-image:radial-gradient(ellipse at 50% 40%,#000 25%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 40%,#000 25%,transparent 75%)}
+.inner{position:absolute;inset:0;padding:68px 84px 60px;display:flex;flex-direction:column}
+.eyebrow{font-family:var(--sans);font-weight:300;font-size:1.05rem;letter-spacing:6px;text-transform:uppercase;color:var(--gold-light)}
+.rule{height:1px;background:linear-gradient(to right,transparent,var(--gold),transparent);margin-top:20px}
+.rule.left{background:linear-gradient(to right,var(--gold),transparent)}
+h1,h2{font-family:var(--display);color:var(--warm-white);margin:0;font-weight:400;letter-spacing:1px}
+h2{font-size:3.1rem;line-height:1.12;margin-top:30px}
+.lede,.body{font-weight:300;line-height:1.8;color:var(--body)}
+.spacer{flex:1}
+.coda{display:flex;justify-content:center;align-items:center;gap:26px;font-size:1.1rem;letter-spacing:5px;text-transform:uppercase;color:var(--gold-light);font-weight:300}
+.coda i{font-style:normal;color:var(--gold)}
+/* cover */
+.cover h1{font-size:6.2rem;line-height:1.02}
+.cover h1 em{font-style:italic;color:var(--violet-light);font-weight:400}
+.cover .lede{font-size:1.65rem;max-width:760px;margin-top:40px}
+.mark{display:flex;align-items:center;gap:16px}
+.mark span.logo{width:44px;height:44px;border-radius:12px;background:var(--violet);display:inline-flex;align-items:center;justify-content:center;color:#fff;font-family:'DejaVu Sans Mono',monospace;font-size:1.25rem}
+/* idea */
+.idea h2{font-size:4.6rem;line-height:1.06;margin-top:36px}
+.idea .body{font-size:1.75rem;max-width:860px;margin-top:44px}
+.pillars{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:80px}
+.pillar{padding:0 30px;border-left:1px solid rgba(217,184,119,.45)}
+.pillar:first-child{padding-left:0;border-left:0}
+.pillar h3{font-family:var(--display);font-weight:400;font-size:2rem;color:var(--warm-white);margin:0 0 16px;line-height:1.15}
+.pillar p{margin:0;font-size:1.32rem;line-height:1.7;font-weight:300}
+.quote{font-family:var(--display);font-style:italic;font-weight:300;font-size:2.1rem;color:var(--violet-light);text-align:center}
+/* screenshot pages */
+.shot{margin:26px auto 0;display:block;border-radius:16px;border:1px solid rgba(207,200,255,.28);box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 90px rgba(139,124,255,.22);max-height:var(--shot,470px);max-width:100%}
+.bul{list-style:none;margin:30px 0 0;padding:0;columns:2;column-gap:56px}
+.bul li{break-inside:avoid;position:relative;padding-left:30px;margin:0 0 14px;font-size:1.28rem;line-height:1.55;font-weight:300}
+.bul li::before{content:'✦';position:absolute;left:0;top:1px;color:var(--gold);font-size:1rem}
+.bul.one{columns:1}
+/* usage split */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-top:26px}
+.split .col{padding:0 34px}
+.split .col:first-child{padding-left:0}
+.split .col:last-child{border-left:1px solid rgba(217,184,119,.45)}
+.split h4{font-family:var(--sans);font-weight:300;font-size:1rem;letter-spacing:4px;text-transform:uppercase;color:var(--gold-light);margin:0 0 16px}
+.split .bul{margin-top:0;columns:1}
+/* plans */
+.plans h2{font-size:3.6rem}
+.tiers{display:grid;grid-template-columns:repeat(3,1fr);margin-top:44px}
+.tier{padding:0 24px;border-left:1px solid rgba(217,184,119,.45)}
+.tier:first-child{padding-left:0;border-left:0}
+.tier .lvl{font-size:.9rem;letter-spacing:5px;text-transform:uppercase;color:var(--gold-light);font-weight:300;min-height:1.2em}
+.tier .nm{font-family:var(--display);font-weight:400;font-size:2.7rem;color:var(--warm-white);margin:8px 0 0;line-height:1.1}
+.tier .tag{display:inline-block;margin-top:8px;font-size:.85rem;letter-spacing:3px;text-transform:uppercase;color:var(--violet-light);font-weight:400;min-height:1.2em}
+.tier .price{font-family:var(--display);font-weight:600;font-size:5.6rem;color:var(--gold-light);line-height:1;margin-top:14px}
+.tier .price sup{font-size:2rem;vertical-align:top;position:relative;top:.45em;margin-right:2px}
+.tier .unit{font-size:.95rem;letter-spacing:2px;text-transform:uppercase;font-weight:300;margin-top:8px;color:var(--body)}
+.tier .dt{font-size:1.3rem;margin:22px 0 20px;font-weight:300;line-height:1.45;font-style:italic;font-family:var(--display);color:var(--cream)}
+.tier ul{list-style:none;margin:0;padding:0}
+.tier li{position:relative;padding-left:26px;margin:0 0 12px;font-size:1.2rem;line-height:1.4;font-weight:300}
+.tier li::before{content:'✦';position:absolute;left:0;top:1px;color:var(--gold);font-size:.8rem}
+.ent{text-align:center;font-family:var(--display);font-style:italic;font-weight:300;font-size:1.6rem;color:var(--cream);margin-top:30px}
+.cta{text-align:center;font-size:1.25rem;font-weight:300;margin-top:14px;line-height:1.6}
+.note{text-align:center;font-size:.95rem;font-weight:300;color:#B9B4CF;margin-top:10px;letter-spacing:1px}
+.tier .dt,.ent,.quote{font-style:normal !important}
+</style></head><body>
+    <section class="page cover"><div class="bg a"></div><div class="grid"></div><div class="inner">
+    <div class="mark"><span class="logo">&gt;_</span><div class="eyebrow">Laconic AI Workspace</div></div><div class="rule left"></div>
+    <div class="spacer"></div>
+    <h1>你的编码工作区，<br><em>Claude</em> 就在身旁。</h1>
+    <div class="lede">个人工作区、编辑器、终端，以及与 Claude 的编码会话。每一次更改，都等待你的批准。</div>
+    <div class="spacer"></div>
+    <div class="rule"></div>
+    <div class="coda" style="margin-top:24px"><span>工作区</span><i>✦</i><span>项目</span><i>✦</i><span>会话</span><i>✦</i><span>用量</span></div>
+  </div></section><section class="page idea"><div class="bg b"></div><div class="grid"></div><div class="inner">
+    <div class="eyebrow">01 · 理念</div><div class="rule left"></div><h2>Claude 负责执行，<br>决定权在你手中。</h2>
+    <div class="body">Claude 可以读取并修改你的项目文件，也可以运行命令。在编辑文件或运行命令之前，它会先询问。你可以批准，也可以拒绝。</div>
+    <div class="pillars"><div class="pillar"><h3>属于你的工作区</h3><p>每个人都有自己的工作区，存放项目和编码会话。</p></div><div class="pillar"><h3>先批准，后执行</h3><p>在文件更改或命令运行之前，批准或拒绝。</p></div><div class="pillar"><h3>用量一目了然</h3><p>在你选择的时间段内，查看预估费用和会话历史。</p></div></div>
+    <div class="spacer"></div>
+    <div class="rule"></div>
+    <div class="quote" style="margin-top:28px">提问。审阅。批准。</div>
+  </div></section><section class="page"><div class="bg a"></div><div class="grid"></div><div class="inner">
+    <div class="eyebrow">02 · 工作区</div><div class="rule left"></div><h2>一个真正属于你的工作区。</h2>
+    <img class="shot" style="--shot:530px" src="file:///home/lcn-tsk/LaCodeX/marketing/pamphlet/assets/workspace-light.png" alt="工作区首页">
+    <ul class="bul "><li>项目和会话集中在个人工作区</li><li>启动和停止工作区</li><li>存储用量和活动会话一目了然</li><li>最近的项目和最近的会话</li><li>整个工作区的备份</li></ul>
+  </div></section><section class="page"><div class="bg b"></div><div class="grid"></div><div class="inner">
+    <div class="eyebrow">03 · 项目</div><div class="rule left"></div><h2>文件、编辑器、Git 和终端，一屏俱全。</h2>
+    <img class="shot" style="--shot:470px" src="file:///home/lcn-tsk/LaCodeX/marketing/pamphlet/assets/project-editor-light.png" alt="在编辑器中打开的项目">
+    <ul class="bul "><li>浏览、创建、重命名和删除文件与文件夹</li><li>搜索文件，以标签页打开多个文件并保留未保存的修改</li><li>Git：查看更改、暂存、提交、创建分支、推送并发起拉取请求</li><li>初始化本地仓库，或关联并克隆 GitHub 仓库</li><li>项目内的终端</li></ul>
+  </div></section><section class="page"><div class="bg a"></div><div class="grid"></div><div class="inner">
+    <div class="eyebrow">04 · 编码会话</div><div class="rule left"></div><h2>向 Claude 提问，由你批准它的操作。</h2>
+    <img class="shot" style="--shot:540px" src="file:///home/lcn-tsk/LaCodeX/marketing/pamphlet/assets/session-dark.png" alt="已打开聊天的编码会话">
+    <ul class="bul "><li>选择 Claude Haiku 5.5、Sonnet 5.5 或 Opus 5.5（以账号权限为准）</li><li>编辑和命令前询问、在项目内自动接受编辑，或只做规划而不更改任何内容</li><li>提问时可附加文件或照片</li><li>中断当前回复，或停止会话</li></ul>
+  </div></section><section class="page"><div class="bg b"></div><div class="grid"></div><div class="inner">
+    <div class="eyebrow">05 · 用量与管控</div><div class="rule left"></div><h2>花了多少，谁做了什么，清清楚楚。</h2>
+    <img class="shot" style="--shot:500px" src="file:///home/lcn-tsk/LaCodeX/marketing/pamphlet/assets/usage-dark.png" alt="用量页面">
+    <div class="split">
+      <div class="col"><h4>面向每位用户</h4><ul class="bul "><li>你自己在所选时间段内的用量</li><li>预估费用和会话历史</li></ul></div>
+      <div class="col"><h4>面向管理员</h4><ul class="bul "><li>用户、部门、角色和 Claude 密钥</li><li>整个组织的用量</li><li>审计日志</li></ul></div>
+    </div>
+  </div></section><section class="page plans"><div class="bg a"></div><div class="grid"></div><div class="inner">
+    <div class="eyebrow">06 · 方案</div><div class="rule left"></div><h2>选择适合你的工作方式。</h2>
+    <div class="tiers"><div class="tier"><div class="lvl">第 1 级</div><div class="nm">个人版</div>
+        <div class="tag"></div>
+        <div class="price"><sup>$</sup>40</div><div class="unit">美元 · 30 天</div>
+        <div class="dt">一个人，在自己的工作区中使用。</div><ul><li>Claude Haiku 5.5 和 Sonnet 5.5</li><li>项目、编辑器、终端和 Git</li><li>同时最多 3 个编码会话</li><li>2 GB 存储</li></ul></div><div class="tier"><div class="lvl">第 2 级</div><div class="nm">工作室版</div>
+        <div class="tag">最受欢迎</div>
+        <div class="price"><sup>$</sup>70</div><div class="unit">美元 · 30 天</div>
+        <div class="dt">在这台电脑上日常工作。</div><ul><li>包含个人版的全部功能</li><li>Claude Opus 5.5</li><li>在本机上编码</li><li>自行添加的 MCP 服务器</li><li>专属 API 密钥</li></ul></div><div class="tier"><div class="lvl">第 3 级</div><div class="nm">办公版</div>
+        <div class="tag">超值之选</div>
+        <div class="price"><sup>$</sup>100</div><div class="unit">美元 · 30 天</div>
+        <div class="dt">面向团队，含管理功能。</div><ul><li>包含工作室版的全部功能</li><li>用户和部门</li><li>所有工作区，含备份</li><li>整个组织的用量</li><li>审计日志</li></ul></div></div>
+    <div class="spacer"></div>
+    <div class="rule"></div>
+    <div class="ent">企业版：为你的组织量身定制报价。</div>
+    <div class="cta">注册以获得工作区访问权限，Claude 的使用权限由管理员批准。</div>
+    <div class="note">金额为报价数字，并非税务发票。</div>
+  </div></section>
+  </body></html>
