@@ -4,6 +4,7 @@ import { MODEL_CREDITS, creditsText, modelCredit, priceTokens, tokenLabel } from
 import { PLANS } from './plans'
 import { money, quotationSummary, type QuoteMode } from './quote'
 import { downloadQuotation } from './quotationPdf'
+import { notifyCheckoutOpener, openPayniCheckoutWindow, watchPayniPopup } from './payni'
 import { SignIn } from './SignIn'
 
 const LEVELS = ['LEVEL 1', 'LEVEL 2', 'LEVEL 3']
@@ -52,10 +53,14 @@ export default function App() {
       })
       .catch(() => clearToken())
     const reference = new URLSearchParams(window.location.search).get('checkout')
+    if (reference && window.opener) {
+      notifyCheckoutOpener(reference)
+      return
+    }
     if (reference) {
       checkoutStatus(reference)
         .then((row) => {
-          if (!gone) showToast(row.status === 'PENDING' ? 'Payment is still pending in Payni.' : `Payment ${row.status.toLowerCase()}.`)
+          if (!gone) showToast(paid(row.status) ? 'Payment received.' : 'Payment is still pending in Payni.')
         })
         .catch(() => undefined)
     }
@@ -63,6 +68,10 @@ export default function App() {
       gone = true
     }
   }, [])
+
+  function paid(status: string) {
+    return ['SUCCESS', 'PAID', 'COMPLETED', 'COMPLETE'].includes(status.toUpperCase())
+  }
 
   function showToast(message: string) {
     setToast(message)
@@ -133,6 +142,11 @@ export default function App() {
       setSignInOpen(true)
       return
     }
+    const popup = openPayniCheckoutWindow('about:blank')
+    if (!popup) {
+      showToast('The browser blocked the Payni window. Allow pop-ups for this site and try again.')
+      return
+    }
     setPaying(true)
     try {
       const returnUrl = window.location.href.split('?')[0]
@@ -149,9 +163,19 @@ export default function App() {
               tokens: creditAmount,
               return_url: returnUrl,
             })
-      window.location.assign(result.redirect_url)
+      popup.location.href = result.redirect_url
+      showToast('Complete payment in the Payni window.')
+      let stopWatch = () => {}
+      stopWatch = watchPayniPopup(popup, () => {
+        stopWatch()
+        checkoutStatus(result.reference)
+          .then((row) => showToast(paid(row.status) ? 'Payment received.' : 'Payment is still pending in Payni.'))
+          .catch(() => undefined)
+      })
     } catch (err) {
+      popup.close()
       showToast(err instanceof Error ? err.message : 'Payni checkout could not be started.')
+    } finally {
       setPaying(false)
     }
   }
