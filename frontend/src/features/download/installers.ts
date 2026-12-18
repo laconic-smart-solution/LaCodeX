@@ -1,4 +1,6 @@
-import { apiDownload, apiFetch } from '@/api/client';
+import { ApiError, apiFetch, buildApiUrl } from '@/api/client';
+import { getAccessToken, usesBearerToken } from '@/auth/tokenStorage';
+import type { ErrorResponse } from '@/api/types';
 
 export type InstallerFile = {
   originalFileName: string;
@@ -14,8 +16,51 @@ export async function listInstallers(): Promise<InstallerFile[]> {
   return body.files ?? [];
 }
 
-export function downloadInstaller(file: InstallerFile): Promise<void> {
-  return apiDownload('/desktop/installers/download', { relativePath: file.relativePath }, file.originalFileName);
+export async function downloadInstaller(
+  file: InstallerFile,
+  onProgress?: (percent: number) => void,
+): Promise<void> {
+  const headers = new Headers();
+  if (usesBearerToken()) {
+    const token = getAccessToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+  }
+  const response = await fetch(
+    buildApiUrl('/desktop/installers/download', { relativePath: file.relativePath }),
+    { headers },
+  );
+  if (!response.ok || !response.body) {
+    let message = 'Download failed';
+    try {
+      const parsed = (await response.json()) as Partial<ErrorResponse>;
+      message = parsed.error?.message || message;
+    } catch {
+      // The body is not an error envelope.
+    }
+    throw new ApiError({ status: response.status, code: `HTTP_${response.status}`, message });
+  }
+
+  const total = Number(response.headers.get('Content-Length')) || file.size;
+  const reader = response.body.getReader();
+  const chunks: ArrayBuffer[] = [];
+  let loaded = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength));
+    loaded += value.byteLength;
+    if (total > 0) onProgress?.(Math.min(100, Math.round((loaded / total) * 100)));
+  }
+
+  const blob = new Blob(chunks);
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = file.originalFileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(objectUrl);
 }
 
 function extension(name: string): string {

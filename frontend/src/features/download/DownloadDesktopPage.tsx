@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Download } from 'lucide-react';
+import { Download, Loader2 } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { isApiError } from '@/api/client';
 import { ErrorState } from '@/components/shared/ErrorState';
@@ -56,6 +56,7 @@ export function DownloadDesktopPage() {
                 hint={t(platform.hint)}
                 file={file}
                 action={t('download.action')}
+                progressLabel={(percent) => t('download.progress', { percent })}
                 empty={t('download.empty')}
               />
             );
@@ -71,27 +72,30 @@ function PlatformCard({
   hint,
   file,
   action,
+  progressLabel,
   empty,
 }: {
   name: string;
   hint: string;
   file?: InstallerFile;
   action: string;
+  progressLabel: (percent: number) => string;
   empty: string;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const busy = progress !== null;
 
   async function onDownload() {
     if (!file || busy) return;
-    setBusy(true);
+    setProgress(0);
     setError('');
     try {
-      await downloadInstaller(file);
+      await downloadInstaller(file, setProgress);
     } catch (err) {
       setError(isApiError(err) ? err.message : 'Download failed');
     } finally {
-      setBusy(false);
+      setProgress(null);
     }
   }
 
@@ -109,9 +113,27 @@ function PlatformCard({
             </p>
             <p className="text-xs text-muted-foreground">{formatInstallerSize(file.size)}</p>
             <Button type="button" disabled={busy} onClick={() => void onDownload()}>
-              <Download className="h-4 w-4" />
-              {action}
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+              {busy ? progressLabel(progress ?? 0) : action}
             </Button>
+            {busy ? (
+              <div
+                className="h-1.5 overflow-hidden rounded-full bg-muted"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progress ?? 0}
+              >
+                <div
+                  className="h-full rounded-full bg-primary transition-[width] duration-150"
+                  style={{ width: `${progress ?? 0}%` }}
+                />
+              </div>
+            ) : null}
             {error ? <p className="text-xs text-destructive">{error}</p> : null}
           </>
         ) : (
