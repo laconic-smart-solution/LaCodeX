@@ -77,7 +77,8 @@ export function McpServersSection() {
         <span className="text-[11px] text-muted-foreground">{servers.length} added</span>
       </div>
       <p className="text-xs text-muted-foreground">
-        Extra tools for &ldquo;On this computer&rdquo; sessions only. They stay on this computer, and Claude asks you
+        Connections for &ldquo;On this computer&rdquo; sessions. Add a server for a service you want Laconic to use.
+        It stays on this computer, and you are asked
         before each tool it runs.
       </p>
 

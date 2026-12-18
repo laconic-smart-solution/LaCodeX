@@ -844,8 +844,8 @@ export function LocalSessionPage() {
                     : isStopped
                       ? 'This session is stopped.'
                       : hostState !== 'connected'
-                        ? 'Connecting to local Claude Code host…'
-                        : 'Ask Claude Code… (Enter to send, Shift+Enter for newline)'
+                        ? 'Connecting to this computer…'
+                        : 'Ask anything… (Enter to send, Shift+Enter for newline)'
                 }
                 disabled={!localAgent || hostState !== 'connected' || isStopped || Boolean(activeApproval)}
                 className="min-h-[52px] max-h-48 resize-none border-0 bg-transparent px-2 text-sm shadow-none focus-visible:shadow-none focus-visible:outline-none"

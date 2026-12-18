@@ -40,8 +40,8 @@ export async function addMcpServer(
     const list = withServer(loadMcpServers(), spec);
     const what =
       spec.type === 'http'
-        ? `Claude Code will connect to:\n${spec.url}\nand send ${Object.keys(spec.headers ?? {}).length} header(s).`
-        : `Claude Code will start this program on this computer whenever you use "On this computer":\n${[spec.command, ...(spec.args ?? [])].join(' ')}`;
+        ? `Laconic will connect to:\n${spec.url}\nand send ${Object.keys(spec.headers ?? {}).length} header(s).`
+        : `Laconic will start this program on this computer whenever you use "On this computer":\n${[spec.command, ...(spec.args ?? [])].join(' ')}`;
     const { response } = await dialog.showMessageBox(parent, {
       type: 'warning',
       buttons: ['Add server', 'Cancel'],

@@ -660,7 +660,7 @@ export function ChatPanel({
                 placeholder={
                   effectiveStatus === 'STOPPED'
                     ? 'Session is stopped — click Resume to continue'
-                    : 'Ask Claude Code… (Enter to send, Shift+Enter for newline)'
+                    : 'Ask anything… (Enter to send, Shift+Enter for newline)'
                 }
                 className="min-h-[52px] max-h-48 resize-none border-0 bg-transparent px-2 text-sm shadow-none focus-visible:shadow-none focus-visible:outline-none"
               />
@@ -780,9 +780,9 @@ export function ChatPanel({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>New coding session</DialogTitle>
+            <DialogTitle>New session</DialogTitle>
             <DialogDescription>
-              Start a Claude Code session scoped to this project directory.
+              Start a session in this project. Ask for any task, not only code.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateSessionSubmit} className="space-y-4">

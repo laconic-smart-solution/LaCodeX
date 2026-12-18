@@ -198,9 +198,17 @@ async function handlePrompt(
   activeAbort = abortController;
 
   const claudeMd = readUntrustedClaudeMd(config.projectFolder);
+  const connected = Object.keys(mcpServers).join(', ');
   const systemAppend =
-    'You are running locally on the developer computer via Laconic AI Workspace. ' +
-    'Respect all path, approval, and safety boundaries.' +
+    'You are Laconic, a general assistant on this person\'s computer. Help with any task they ask: ' +
+    'writing, research, accounts, messages, files, and software when they want software. ' +
+    'Do not treat a request as a coding project unless they asked you to build or change software. ' +
+    (connected
+      ? `These MCP servers are connected: ${connected}. Use their tools to do the task. ` +
+        'Do not replace a connected tool with a script, a manual, or a questionnaire. '
+      : 'No MCP servers are connected. If a task needs an outside service, say that in one or two sentences ' +
+        'and tell them to add that server from their account menu. Do not invent a software project instead. ') +
+    'Respect path, approval, and safety boundaries. Ask before a destructive action.' +
     (claudeMd ?? '');
 
   const claudeExecutable = resolveClaudeExecutable();
