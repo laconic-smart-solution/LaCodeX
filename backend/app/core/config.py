@@ -58,6 +58,11 @@ class Settings(BaseSettings):
     sso_base_url: str = "https://api-auths.laconic.co.th/v1"
     sso_jwks_url: str = "https://api-auths.laconic.co.th/v1/lcn-sso/auth/jwks.json"
     sso_application_code: str = "lacodex"
+    # Hosted checkout for the pricing site. Secret stays on the server.
+    payni_base_url: str = "https://payni.io"
+    payni_app_id: str = ""
+    payni_app_secret: SecretStr = SecretStr("")
+    payni_currency: str = "USD"
     auth_secret_key: SecretStr = SecretStr("")
     dev_token_ttl_minutes: int = 480
     dev_auth_allow_token_issue: bool = True

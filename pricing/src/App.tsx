@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { checkoutStatus, clearToken, currentUser, savedToken, startCheckout, type Account } from './api'
 import { MODEL_CREDITS, creditsText, modelCredit, priceTokens, tokenLabel } from './credits'
 import { PLANS } from './plans'
 import { money, quotationSummary, type QuoteMode } from './quote'
 import { downloadQuotation } from './quotationPdf'
+import { SignIn } from './SignIn'
 
 const LEVELS = ['LEVEL 1', 'LEVEL 2', 'LEVEL 3']
 
@@ -20,6 +22,9 @@ export default function App() {
   const [creditLabel, setCreditLabel] = useState('')
   const [customCredits, setCustomCredits] = useState('')
   const [toast, setToast] = useState('')
+  const [account, setAccount] = useState<Account | null>(null)
+  const [signInOpen, setSignInOpen] = useState(false)
+  const [paying, setPaying] = useState(false)
 
   const categoryData = modelCredit(category)
   const summary = quotationSummary({
@@ -37,6 +42,27 @@ export default function App() {
     const timer = window.setTimeout(() => setToast(''), 2600)
     return () => window.clearTimeout(timer)
   }, [toast])
+
+  useEffect(() => {
+    if (!savedToken()) return
+    let gone = false
+    currentUser()
+      .then((user) => {
+        if (!gone) setAccount(user)
+      })
+      .catch(() => clearToken())
+    const reference = new URLSearchParams(window.location.search).get('checkout')
+    if (reference) {
+      checkoutStatus(reference)
+        .then((row) => {
+          if (!gone) showToast(row.status === 'PENDING' ? 'Payment is still pending in Payni.' : `Payment ${row.status.toLowerCase()}.`)
+        })
+        .catch(() => undefined)
+    }
+    return () => {
+      gone = true
+    }
+  }, [])
 
   function showToast(message: string) {
     setToast(message)
@@ -98,6 +124,38 @@ export default function App() {
     showToast(`${tokenLabel(count)} tokens, ${creditsText(count)} credits of ${name} selected.`)
   }
 
+  async function pay() {
+    if (mode === 'enterprise' || summary.total <= 0) {
+      showToast('Choose a plan or a token package first.')
+      return
+    }
+    if (!account) {
+      setSignInOpen(true)
+      return
+    }
+    setPaying(true)
+    try {
+      const returnUrl = window.location.href.split('?')[0]
+      const result =
+        mode === 'plan'
+          ? await startCheckout({
+              kind: 'plan',
+              plan_id: PLANS.find((plan) => plan.name === planName)?.id,
+              return_url: returnUrl,
+            })
+          : await startCheckout({
+              kind: 'tokens',
+              model_id: category,
+              tokens: creditAmount,
+              return_url: returnUrl,
+            })
+      window.location.assign(result.redirect_url)
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Payni checkout could not be started.')
+      setPaying(false)
+    }
+  }
+
   async function generate() {
     const details = {
       type: mode,
@@ -117,6 +175,26 @@ export default function App() {
   return (
     <div className="shell">
       <main className="page">
+        <div className="account-bar">
+          {account ? (
+            <>
+              <span>{account.display_name}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  clearToken()
+                  setAccount(null)
+                }}
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setSignInOpen(true)}>
+              Sign in
+            </button>
+          )}
+        </div>
         <header className="hero">
           <div className="eyebrow">✦ &nbsp; Laconic AI Workspace</div>
           <div className="brand">Laconic</div>
@@ -348,8 +426,11 @@ export default function App() {
             <div className="summary-total">
               <span>Total quotation</span>
               <strong>{summary.totalText}</strong>
-              <button type="button" onClick={() => void generate()}>
-                Generate quotation →
+              <button type="button" onClick={() => void pay()} disabled={paying}>
+                {paying ? 'Opening Payni…' : 'Pay with Payni'}
+              </button>
+              <button className="quiet" type="button" onClick={() => void generate()}>
+                Generate quotation
               </button>
               <div className="disclaimer">This is not a tax invoice.</div>
             </div>
@@ -361,6 +442,16 @@ export default function App() {
         </footer>
       </main>
       <div className={toast ? 'toast show' : 'toast'}>{toast || 'Quotation preview generated.'}</div>
+      <SignIn
+        open={signInOpen}
+        onClose={() => setSignInOpen(false)}
+        onSignedIn={() => {
+          setSignInOpen(false)
+          currentUser()
+            .then(setAccount)
+            .catch(() => showToast('Signed in, but the account could not be loaded.'))
+        }}
+      />
     </div>
   )
 }
