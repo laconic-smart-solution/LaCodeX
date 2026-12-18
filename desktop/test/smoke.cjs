@@ -42,12 +42,18 @@ function startServer() {
         res.end(typeof data === 'string' ? data : JSON.stringify(data));
       };
       if (req.url === '/api/v1/health/live') return send(200, { status: 'ok' });
-      if (req.url === '/api/v1/auth/dev-token') {
+      if (req.url === '/api/v1/auth/dev-token' || req.url === '/api/v1/auth/sso/login') {
         const input = JSON.parse(body);
         if (input.password !== 'smoke-test-only') {
           return send(401, { error: { code: 'UNAUTHENTICATED', message: 'Wrong username or password' } });
         }
-        return send(200, { access_token: 'smoke-token', token_type: 'bearer', expires_at: Math.floor(Date.now() / 1000) + 3600 });
+        const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+        return send(200, {
+          otp_required: false,
+          access_token: 'smoke-token',
+          token_type: 'bearer',
+          expires_at: expiresAt,
+        });
       }
       if (req.url === '/api/v1/evil') return send(200, '<script>window.pwned = 1</script>', 'text/html');
       if (req.url === '/api/v1/users/me') {
