@@ -50,6 +50,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
+    // Monaco is one chunk and is larger than Vite's 500 kB warning.
+    chunkSizeWarningLimit: 5000,
     rollupOptions: {
       output: {
         manualChunks(id) {

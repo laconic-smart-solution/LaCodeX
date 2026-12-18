@@ -11,7 +11,7 @@
     "build": "tsc -p tsconfig.json",
     "build:web": "cd ../frontend && yarn build",
     "start": "npm run build && electron .",
-    "test": "npm run build && node --test \"test/*.test.cjs\"",
+    "test": "npm run build && node scripts/run-tests.cjs",
     "test:smoke": "npm run build && node test/smoke.cjs",
     "icon": "electron scripts/make-icon.cjs",
     "dist": "npm run build:web && npm run build && electron-builder --publish never"
