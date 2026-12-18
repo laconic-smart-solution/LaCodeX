@@ -26,6 +26,7 @@ export default function App() {
   const [account, setAccount] = useState<Account | null>(null)
   const [signInOpen, setSignInOpen] = useState(false)
   const [paying, setPaying] = useState(false)
+  const [reviewOpen, setReviewOpen] = useState(false)
 
   const categoryData = modelCredit(category)
   const summary = quotationSummary({
@@ -113,15 +114,14 @@ export default function App() {
     setMode('enterprise')
     setAgreedPrice(price)
     setAgreedLine(enterpriseLine.trim())
-    showToast('Enterprise quotation selected.')
-    document.getElementById('summarySection')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setReviewOpen(true)
   }
 
   function useCustomAmount() {
     const amount = Number(customCredits)
     if (!amount || amount <= 0) {
       showToast('Enter a valid token amount.')
-      return
+      return false
     }
     const count = Math.round(amount)
     const name = modelCredit(category).name
@@ -131,6 +131,7 @@ export default function App() {
     setCreditPrice(price)
     setCreditLabel(`${name}, ${tokenLabel(count)} tokens, ${creditsText(count)} credits`)
     showToast(`${tokenLabel(count)} tokens, ${creditsText(count)} credits of ${name} selected.`)
+    return true
   }
 
   async function pay() {
@@ -262,7 +263,14 @@ export default function App() {
                     <span>USD</span>
                   </div>
                   <div className="duration">For 30 days</div>
-                  <button className="choose" type="button" onClick={() => choosePlan(plan.name, plan.price)}>
+                  <button
+                    className="choose"
+                    type="button"
+                    onClick={() => {
+                      choosePlan(plan.name, plan.price)
+                      setReviewOpen(true)
+                    }}
+                  >
                     Choose {plan.name}
                   </button>
                   <hr className="feature-divider" />
@@ -400,7 +408,13 @@ export default function App() {
                       <div className="package-unit">tokens</div>
                       <div className="package-credits">{creditsText(pkg.tokens)} credits</div>
                       <div className="package-price">{money(pkg.price)}</div>
-                      <button type="button" onClick={() => choosePackage(pkg.tokens, pkg.price)}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          choosePackage(pkg.tokens, pkg.price)
+                          setReviewOpen(true)
+                        }}
+                      >
                         Choose package
                       </button>
                     </div>
@@ -419,7 +433,13 @@ export default function App() {
                     onChange={(event) => setCustomCredits(event.target.value)}
                   />
                 </div>
-                <button className="outline-btn" type="button" onClick={useCustomAmount}>
+                <button
+                  className="outline-btn"
+                  type="button"
+                  onClick={() => {
+                    if (useCustomAmount()) setReviewOpen(true)
+                  }}
+                >
                   Use custom amount
                 </button>
               </div>
@@ -427,45 +447,53 @@ export default function App() {
           </div>
         </section>
 
-        <section className="section" id="summarySection" style={{ paddingTop: 0 }}>
-          <div className="section-kicker">04 / Review</div>
-          <h2>Your quotation</h2>
-          <p className="section-desc" style={{ marginBottom: 18 }}>
-            Review your selection before generating the quotation.
-          </p>
-          <div className="summary">
-            <div>
-              <div className="small-label">Quotation summary</div>
-              <h3>{summary.title}</h3>
-              <div className="summary-lines">
-                <span>
-                  Plan: <strong>{summary.planText}</strong>
-                </span>
-                <span>
-                  Duration: <strong>{summary.duration}</strong>
-                </span>
-                <span>{summary.extra}</span>
-              </div>
-            </div>
-            <div className="summary-total">
-              <span>Total quotation</span>
-              <strong>{summary.totalText}</strong>
-              <button type="button" onClick={() => void pay()} disabled={paying}>
-                {paying ? 'Opening Payni…' : 'Pay with Payni'}
-              </button>
-              <button className="quiet" type="button" onClick={() => void generate()}>
-                Generate quotation
-              </button>
-              <div className="disclaimer">This is not a tax invoice.</div>
-            </div>
-          </div>
-        </section>
         <footer className="footer">
           <span>© 2026 Laconic · AI Workspace</span>
           <span>Simple pricing. Flexible workspaces.</span>
         </footer>
       </main>
       <div className={toast ? 'toast show' : 'toast'}>{toast || 'Quotation preview generated.'}</div>
+      {reviewOpen && (
+        <div className="modal-back" role="presentation" onClick={() => setReviewOpen(false)}>
+          <div
+            className="review-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="review-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button type="button" className="review-close" aria-label="Close" onClick={() => setReviewOpen(false)}>
+              ×
+            </button>
+            <div className="summary">
+              <div>
+                <div className="small-label">Quotation summary</div>
+                <h3 id="review-title">{summary.title}</h3>
+                <div className="summary-lines">
+                  <span>
+                    Plan: <strong>{summary.planText}</strong>
+                  </span>
+                  <span>
+                    Duration: <strong>{summary.duration}</strong>
+                  </span>
+                  <span>{summary.extra}</span>
+                </div>
+              </div>
+              <div className="summary-total">
+                <span>Total quotation</span>
+                <strong>{summary.totalText}</strong>
+                <button type="button" onClick={() => void pay()} disabled={paying}>
+                  {paying ? 'Opening Payni…' : 'Pay with Payni'}
+                </button>
+                <button className="quiet" type="button" onClick={() => void generate()}>
+                  Generate quotation
+                </button>
+                <div className="disclaimer">This is not a tax invoice.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       <SignIn
         open={signInOpen}
         onClose={() => setSignInOpen(false)}

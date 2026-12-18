@@ -717,6 +717,34 @@ textarea {
   flex: 1;
 }
 
+.review-dialog {
+  position: relative;
+  width: min(860px, 100%);
+}
+
+.review-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.review-close:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.review-dialog .summary {
+  margin-top: 0;
+}
+
 .summary {
   margin-top: 28px;
   background: #171715;
