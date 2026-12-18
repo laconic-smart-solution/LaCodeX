@@ -50,12 +50,12 @@ jobs:
         if: github.event_name != 'pull_request'
         shell: bash
         env:
-          FILE_SERVICE_URL: ${{ vars.FILE_SERVICE_URL }}
+          FILE_SERVICE_URL: ${{ secrets.FILE_SERVICE_URL }}
           FILE_SERVICE_TOKEN: ${{ secrets.FILE_SERVICE_TOKEN }}
         run: |
           set -euo pipefail
           if [ -z "${FILE_SERVICE_URL:-}" ] || [ -z "${FILE_SERVICE_TOKEN:-}" ]; then
-            echo "::error::Set the FILE_SERVICE_URL variable and the FILE_SERVICE_TOKEN secret. The token is PROPERTY_UPLOAD_TOKEN on file-service."
+            echo "::error::Set the FILE_SERVICE_URL and FILE_SERVICE_TOKEN repository secrets. The token is PROPERTY_UPLOAD_TOKEN on file-service."
             exit 1
           fi
           count=0
