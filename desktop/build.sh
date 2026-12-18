@@ -5,11 +5,21 @@
 # A Windows .exe cannot be made here. Use build.bat on Windows.
 # Unsigned, same as the GitHub workflow.
 #
-# Optional upload. BUILD_ID is 1 to 9 digits; the default is the time (MMddHHmm).
-#   DOWNLOADS_URL=https://your-site/downloads DOWNLOADS_TOKEN=... ./desktop/build.sh
+# Optional upload. Copy .env.example to .env, or export FILE_SERVICE_URL and FILE_SERVICE_TOKEN.
+# BUILD_ID is the folder name. When unset, the script uses the time (MMddHHmm).
 set -euo pipefail
 
 cd "$(dirname "$0")"
+if [[ -f .env ]]; then
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
+    key="${line%%=*}"
+    value="${line#*=}"
+    value="${value%$'\r'}"
+    export "$key=$value"
+  done < .env
+fi
 root="$(cd .. && pwd)"
 export CSC_IDENTITY_AUTO_DISCOVERY=false
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
@@ -52,20 +62,18 @@ fi
 echo "Building the installer"
 npm run dist
 
-if [[ -z "${DOWNLOADS_URL:-}" ]]; then
+if [[ -z "${FILE_SERVICE_URL:-}" ]]; then
   echo
   echo "Installers are in desktop/release"
   exit 0
 fi
-if [[ -z "${DOWNLOADS_TOKEN:-}" ]]; then
-  echo "DOWNLOADS_URL is set but DOWNLOADS_TOKEN is not. The installers were not uploaded."
+if [[ -z "${FILE_SERVICE_TOKEN:-}" ]]; then
+  echo "FILE_SERVICE_URL is set but FILE_SERVICE_TOKEN is not. The installers were not uploaded."
   exit 1
 fi
 
 build_id="${BUILD_ID:-$(date +%m%d%H%M)}"
-version="$(node -p "require('./package.json').version")"
-commit="$(git rev-parse --short=12 HEAD 2>/dev/null || true)"
-base="${DOWNLOADS_URL%/}"
+base="${FILE_SERVICE_URL%/}"
 count=0
 
 echo "Uploading installers to ${base} as build ${build_id}"
@@ -73,11 +81,11 @@ for f in release/*.dmg release/*.zip release/*.AppImage release/*.deb; do
   [[ -f "$f" ]] || continue
   name="$(basename "$f")"
   echo "Uploading ${name}"
-  args=(-f -sS --retry 3 -T "$f" -H "Authorization: Bearer ${DOWNLOADS_TOKEN}" -H "X-Version: ${version}")
-  if [[ -n "$commit" ]]; then
-    args+=(-H "X-Commit: ${commit}")
-  fi
-  curl "${args[@]}" "${base}/api/builds/${build_id}/${name}"
+  curl --fail --silent --show-error --retry 3 \
+    -H "Authorization: Bearer ${FILE_SERVICE_TOKEN}" \
+    -F "folderPath=lacodex/desktop/${build_id}" \
+    -F "file=@${f};filename=${name}" \
+    "${base}/api/file/v1/installer"
   echo
   count=$((count + 1))
 done

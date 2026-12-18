@@ -45,30 +45,29 @@ jobs:
         working-directory: desktop
       - run: npm run dist
         working-directory: desktop
-      # Installers go to our own downloads server; GitHub's artifact storage is too small for them.
-      # Pull requests build and test but never publish.
-      - name: Publish installers to the downloads server
+      # Installers go to file-service. Pull requests build and test but never publish.
+      - name: Publish installers to file-service
         if: github.event_name != 'pull_request'
         shell: bash
         env:
-          DOWNLOADS_URL: ${{ vars.DOWNLOADS_URL }}
-          DOWNLOADS_TOKEN: ${{ secrets.DOWNLOADS_TOKEN }}
+          FILE_SERVICE_URL: ${{ vars.FILE_SERVICE_URL }}
+          FILE_SERVICE_TOKEN: ${{ secrets.FILE_SERVICE_TOKEN }}
         run: |
           set -euo pipefail
-          if [ -z "${DOWNLOADS_URL:-}" ] || [ -z "${DOWNLOADS_TOKEN:-}" ]; then
-            echo "::error::Set the DOWNLOADS_URL variable and the DOWNLOADS_TOKEN secret (see downloads/README.md)."
+          if [ -z "${FILE_SERVICE_URL:-}" ] || [ -z "${FILE_SERVICE_TOKEN:-}" ]; then
+            echo "::error::Set the FILE_SERVICE_URL variable and the FILE_SERVICE_TOKEN secret. The token is PROPERTY_UPLOAD_TOKEN on file-service."
             exit 1
           fi
-          version=$(node -p "require('./desktop/package.json').version")
           count=0
           for f in desktop/release/*.dmg desktop/release/*.zip; do
             [ -f "$f" ] || continue
             name=$(basename "$f")
             echo "Uploading $name"
-            curl --fail --silent --show-error --retry 3 --retry-all-errors -T "$f" \
-              -H "Authorization: Bearer $DOWNLOADS_TOKEN" \
-              -H "X-Commit: $GITHUB_SHA" -H "X-Version: $version" \
-              "${DOWNLOADS_URL%/}/api/builds/$GITHUB_RUN_NUMBER/$name"
+            curl --fail --silent --show-error --retry 3 --retry-all-errors \
+              -H "Authorization: Bearer $FILE_SERVICE_TOKEN" \
+              -F "folderPath=lacodex/desktop/$GITHUB_RUN_NUMBER" \
+              -F "file=@${f};filename=${name}" \
+              "${FILE_SERVICE_URL%/}/api/file/v1/installer"
             echo
             count=$((count + 1))
           done

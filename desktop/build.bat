@@ -4,14 +4,15 @@ rem   desktop\build.bat
 rem Linux and macOS installers cannot be made here. Use build.sh on those machines.
 rem Unsigned, same as the GitHub workflow (CSC_IDENTITY_AUTO_DISCOVERY=false).
 rem
-rem Optional upload to the downloads server, same request the workflow sends.
-rem Set these in the window before running:
-rem   set DOWNLOADS_URL=https://your-site/downloads
-rem   set DOWNLOADS_TOKEN=the-upload-token
-rem   set BUILD_ID=12345
-rem BUILD_ID must be 1 to 9 digits. When unset, the script uses the time (MMddHHmm).
+rem Optional upload. Copy .env.example to .env in this folder.
+rem BUILD_ID is the folder name. When unset, the script uses the time (MMddHHmm).
 setlocal
 cd /d "%~dp0"
+if exist .env (
+  for /f "usebackq eol=# tokens=1,* delims==" %%A in (".env") do (
+    if not "%%A"=="" set "%%A=%%B"
+  )
+)
 set "CSC_IDENTITY_AUTO_DISCOVERY=false"
 set "COREPACK_ENABLE_DOWNLOAD_PROMPT=0"
 
@@ -36,25 +37,18 @@ call npm run test:smoke || exit /b 1
 echo Building the Windows installer
 call npm run dist || exit /b 1
 
-if "%DOWNLOADS_URL%"=="" goto done
-if "%DOWNLOADS_TOKEN%"=="" (
-  echo DOWNLOADS_URL is set but DOWNLOADS_TOKEN is not. The installer was not uploaded.
+if "%FILE_SERVICE_URL%"=="" goto done
+if "%FILE_SERVICE_TOKEN%"=="" (
+  echo FILE_SERVICE_URL is set but FILE_SERVICE_TOKEN is not. The installer was not uploaded.
   exit /b 1
 )
 if "%BUILD_ID%"=="" for /f %%I in ('powershell -NoProfile -Command "Get-Date -Format MMddHHmm"') do set "BUILD_ID=%%I"
-for /f "delims=" %%V in ('node -p "require('./package.json').version"') do set "VERSION=%%V"
-set "COMMIT="
-for /f "delims=" %%C in ('git rev-parse --short=12 HEAD 2^>nul') do set "COMMIT=%%C"
 
-echo Uploading installers to %DOWNLOADS_URL% as build %BUILD_ID%
+echo Uploading installers to %FILE_SERVICE_URL% as build %BUILD_ID%
 set "FOUND=0"
 for %%F in (release\*.exe) do (
   echo Uploading %%~nxF
-  if defined COMMIT (
-    curl --fail --silent --show-error --retry 3 -T "%%F" -H "Authorization: Bearer %DOWNLOADS_TOKEN%" -H "X-Commit: %COMMIT%" -H "X-Version: %VERSION%" "%DOWNLOADS_URL%/api/builds/%BUILD_ID%/%%~nxF" || exit /b 1
-  ) else (
-    curl --fail --silent --show-error --retry 3 -T "%%F" -H "Authorization: Bearer %DOWNLOADS_TOKEN%" -H "X-Version: %VERSION%" "%DOWNLOADS_URL%/api/builds/%BUILD_ID%/%%~nxF" || exit /b 1
-  )
+  curl --fail --silent --show-error --retry 3 -H "Authorization: Bearer %FILE_SERVICE_TOKEN%" -F "folderPath=lacodex/desktop/%BUILD_ID%" -F "file=@%%F;filename=%%~nxF" "%FILE_SERVICE_URL%/api/file/v1/installer" || exit /b 1
   echo.
   set "FOUND=1"
 )
