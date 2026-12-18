@@ -17,10 +17,11 @@ import {
   TOAST_EXPLANATORY_CODES,
 } from '@/api/client';
 import { authApi, usersApi } from '@/api/endpoints';
+import type { SsoSessionOut } from '@/api/endpoints/auth';
 import { queryKeys } from '@/api/queryKeys';
 import type { MeOut, PermissionCode, RegisterRequest } from '@/api/types';
 import { useUiStore } from '@/stores/ui';
-import { signInToAuthorizeServer, verifyAuthorizeServerOtp } from './sso';
+import { SsoOtpRequired } from './sso';
 import {
   type AuthMode,
   clearAccessToken,
@@ -117,28 +118,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
+  const adoptSsoSession = useCallback(
+    async (session: SsoSessionOut, fallbackEmail: string): Promise<MeOut> => {
+      if (session.otp_required || !session.access_token || session.expires_at == null) {
+        throw new SsoOtpRequired(session.email || fallbackEmail);
+      }
+      return adoptToken(session.access_token, session.expires_at);
+    },
+    [adoptToken],
+  );
+
   const login = useCallback(
     async (username: string, password: string): Promise<MeOut> => {
       if (getAuthMode() === 'sso') {
-        const session = await signInToAuthorizeServer(username, password);
-        return adoptToken(session.accessToken, session.expiresAt);
+        const session = await authApi.ssoLogin({ username: username.trim(), password });
+        return adoptSsoSession(session, username.trim());
       }
       const tokenOut = await authApi.devToken({ username: username.trim(), password });
       return adoptToken(tokenOut.access_token, tokenOut.expires_at);
     },
-    [adoptToken],
+    [adoptSsoSession, adoptToken],
   );
 
   const confirmOtp = useCallback(
     async (email: string, otp: string): Promise<MeOut> => {
-      const session = await verifyAuthorizeServerOtp(email, otp);
-      return adoptToken(session.accessToken, session.expiresAt);
+      const session = await authApi.ssoVerifyOtp({ email, otp: otp.trim() });
+      return adoptSsoSession(session, email);
     },
-    [adoptToken],
+    [adoptSsoSession],
   );
 
   const register = useCallback(
     async (body: RegisterRequest): Promise<MeOut> => {
+      if (getAuthMode() === 'sso') {
+        const session = await authApi.ssoRegister(body);
+        return adoptSsoSession(session, body.email);
+      }
       const tokenOut = await authApi.register(body);
       setAccessToken(tokenOut.access_token, tokenOut.expires_at);
       setHasToken(true);
@@ -149,7 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       return me;
     },
-    [queryClient],
+    [adoptSsoSession, queryClient],
   );
 
   const logout = useCallback(async () => {

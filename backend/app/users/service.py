@@ -128,6 +128,50 @@ class UserService:
         await self.db.refresh(user, attribute_names=["department", "roles"])
         return user
 
+    async def register_from_authorize_server(
+        self,
+        *,
+        employee_id: str,
+        username: str,
+        email: str,
+        display_name: str,
+        external_subject: str,
+        ctx: RequestContext | None,
+    ) -> User:
+        """Create the workspace user for an authorize-server account, or link one that already exists."""
+        email = email.lower()
+        username = username.strip().lower()
+        by_name = await self.get_by_username(username)
+        by_email = await self.db.scalar(select(User).where(func.lower(User.email) == email))
+        if by_name is not None and by_email is not None and by_name.id != by_email.id:
+            raise ConflictError("A user with this username or email already exists")
+        existing = by_name or by_email
+        if existing is not None:
+            if existing.external_subject and existing.external_subject != external_subject:
+                raise ConflictError("This account is linked to a different sign-in")
+            if not existing.external_subject:
+                existing.external_subject = external_subject
+                existing.auth_provider = "sso"
+                await self.db.flush()
+            return existing
+        user = await self.create(
+            UserCreate(
+                employee_id=employee_id,
+                username=username,
+                email=email,
+                display_name=display_name,
+                roles=[RoleName.DEVELOPER],
+                external_subject=external_subject,
+                claude_access_eligible=ClaudeEligibilityStatus.PENDING,
+                claude_eligibility_note="Registered through the authorize server; awaiting admin approval",
+            ),
+            actor_id=None,
+            ctx=ctx,
+        )
+        user.auth_provider = "sso"
+        await self.db.flush()
+        return user
+
     async def update(self, user_id: uuid.UUID, data: UserUpdate, *, actor_id: uuid.UUID | None,
                      ctx: RequestContext | None = None) -> User:
         user = await self.get(user_id)

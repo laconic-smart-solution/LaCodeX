@@ -127,3 +127,22 @@ class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"  # noqa: S105
     expires_at: int
+
+
+class SsoSessionOut(BaseModel):
+    """Authorize-server sign-in. A code is still required when otp_required is true."""
+
+    otp_required: bool
+    email: str | None = None
+    access_token: str | None = None
+    token_type: str = "bearer"  # noqa: S105
+    expires_at: int | None = None
+
+
+class SsoOtpRequest(BaseModel):
+    email: EmailStr
+    otp: str = Field(min_length=1, max_length=20)
+
+
+class SsoResendRequest(BaseModel):
+    email: EmailStr

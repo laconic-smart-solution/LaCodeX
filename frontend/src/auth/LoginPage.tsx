@@ -14,6 +14,7 @@ import {
 import { type FormEvent, useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { isApiError } from '@/api/client';
+import { authApi } from '@/api/endpoints';
 import { CopyId } from '@/components/shared/CopyId';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -269,10 +270,33 @@ export function LoginPage() {
       });
       navigate('/', { replace: true });
     } catch (err) {
+      if (err instanceof SsoOtpRequired) {
+        setOtpEmail(err.email);
+        setError(null);
+        return;
+      }
       if (isApiError(err)) {
         setError({ message: err.message, code: err.code, requestId: err.requestId });
       } else {
         setError({ message: err instanceof Error ? err.message : 'Registration failed' });
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (!otpEmail) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const result = await authApi.ssoResendOtp(otpEmail);
+      addToast({ title: 'Verification code sent', description: result.message, variant: 'success' });
+    } catch (err) {
+      if (isApiError(err)) {
+        setError({ message: err.message, code: err.code, requestId: err.requestId });
+      } else {
+        setError({ message: err instanceof Error ? err.message : 'The code could not be sent.' });
       }
     } finally {
       setSubmitting(false);
@@ -326,7 +350,6 @@ export function LoginPage() {
 
           <Card className="rounded-2xl">
             <CardHeader className="space-y-3">
-              {authMode !== 'sso' && (
               <div role="tablist" aria-label="Authentication mode" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
                 <button
                   type="button"
@@ -334,6 +357,8 @@ export function LoginPage() {
                   aria-selected={mode === 'login'}
                   onClick={() => {
                     setMode('login');
+                    setOtpEmail(null);
+                    setOtp('');
                     setError(null);
                   }}
                   className={cn(
@@ -351,6 +376,8 @@ export function LoginPage() {
                   aria-selected={mode === 'register'}
                   onClick={() => {
                     setMode('register');
+                    setOtpEmail(null);
+                    setOtp('');
                     setError(null);
                   }}
                   className={cn(
@@ -363,9 +390,10 @@ export function LoginPage() {
                   Register
                 </button>
               </div>
-              )}
               <div className="flex items-center justify-between">
-                <CardTitle>{mode === 'login' ? 'Sign in' : 'Create account'}</CardTitle>
+                <CardTitle>
+                  {otpEmail ? 'Verification code' : mode === 'login' ? 'Sign in' : 'Create account'}
+                </CardTitle>
                 {import.meta.env.DEV && <Badge variant="warning">Dev Mode</Badge>}
               </div>
               <CardDescription>
@@ -396,10 +424,26 @@ export function LoginPage() {
                       className="h-10"
                     />
                   </div>
+                  {error && (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
+                    >
+                      <p className="font-medium">{error.message}</p>
+                    </div>
+                  )}
                   <Button type="submit" className="h-10 w-full" disabled={submitting}>
                     {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
                     Verify
                   </Button>
+                  <button
+                    type="button"
+                    className="w-full text-xs text-muted-foreground underline-offset-2 hover:underline cursor-pointer"
+                    disabled={submitting}
+                    onClick={() => void handleResendOtp()}
+                  >
+                    Send a new code
+                  </button>
                 </form>
               ) : mode === 'login' ? (
                 <form onSubmit={handleSubmit} className="space-y-4">
