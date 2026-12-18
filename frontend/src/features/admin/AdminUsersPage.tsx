@@ -6,6 +6,7 @@ import { usersApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
 import type { ClaudeEligibilityStatus, RoleName, UserOut } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
+import { useI18n } from '@/i18n';
 import { CopyId } from '@/components/shared/CopyId';
 import { type ColumnDef, DataTable } from '@/components/shared/DataTable';
 import { StatusBadge } from '@/components/shared/StatusBadge';
@@ -30,6 +31,7 @@ const ELIGIBILITY_OPTIONS: ClaudeEligibilityStatus[] = ['PENDING', 'APPROVED', '
 const PAGE_SIZE = 25;
 
 export function AdminUsersPage() {
+  const { t } = useI18n();
   const { can } = useAuth();
   const queryClient = useQueryClient();
   const addToast = useUiStore((s) => s.addToast);
@@ -486,7 +488,7 @@ export function AdminUsersPage() {
     <div className="mx-auto max-w-[1440px] space-y-6 p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-[28px] font-semibold tracking-tight">Users & Departments</h1>
+          <h1 className="font-display text-[28px] font-semibold tracking-tight">{t('admin.users')}</h1>
           <p className="text-sm text-muted-foreground">
             {canWrite
               ? 'Manage accounts, roles, and each user’s Claude key and Laconic API key.'

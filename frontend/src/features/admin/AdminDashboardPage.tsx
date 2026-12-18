@@ -9,6 +9,7 @@ import {
   Users,
 } from 'lucide-react';
 import { adminApi } from '@/api/endpoints';
+import { useI18n } from '@/i18n';
 import { queryKeys } from '@/api/queryKeys';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { LoadingState } from '@/components/shared/LoadingState';
@@ -19,12 +20,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { formatDateTime, formatEstimatedUsd, formatNumber } from '@/lib/utils';
 
 export function AdminDashboardPage() {
+  const { t } = useI18n();
   const query = useQuery({
     queryKey: queryKeys.adminDashboard,
     queryFn: () => adminApi.dashboard(),
   });
 
-  if (query.isPending) return <LoadingState label="Loading platform overview…" />;
+  if (query.isPending) return <LoadingState label={t('admin.overviewLoading')} />;
   if (query.error) {
     return (
       <div className="p-6">
@@ -41,14 +43,12 @@ export function AdminDashboardPage() {
     <div className="mx-auto max-w-[1440px] space-y-6 p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-[28px] font-semibold tracking-tight">Platform Overview</h1>
-          <p className="text-sm text-muted-foreground">
-            Organization-wide health, runtime isolation status, and estimated usage.
-          </p>
+          <h1 className="font-display text-[28px] font-semibold tracking-tight">{t('admin.overview')}</h1>
+          <p className="text-sm text-muted-foreground">{t('admin.overviewBody')}</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
           <RefreshCw className="h-3.5 w-3.5" />
-          Refresh
+          {t('home.refresh')}
         </Button>
       </div>
 

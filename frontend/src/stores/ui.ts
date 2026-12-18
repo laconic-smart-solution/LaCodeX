@@ -27,6 +27,16 @@ export interface ServiceBannerState {
 }
 
 const THEME_STORAGE_KEY = 'laconic_ui_theme';
+const LOCALE_STORAGE_KEY = 'laconic_ui_locale';
+
+export type Locale = 'en' | 'zh-CN' | 'zh-TW';
+
+export function loadLocale(): Locale {
+  if (typeof window === 'undefined') return 'en';
+  const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+  if (saved === 'en' || saved === 'zh-CN' || saved === 'zh-TW') return saved;
+  return 'en';
+}
 const DOCK_STORAGE_KEY = 'laconic_ui_dock';
 export const DOCK_MIN_WIDTH = 320;
 export const DOCK_MAX_WIDTH = 1200;
@@ -74,6 +84,7 @@ export function applyThemeToDom(mode: ThemeMode): void {
 
 interface UiState {
   theme: ThemeMode;
+  locale: Locale;
   sidebarCollapsed: boolean;
   dock: DockState;
   toasts: ToastItem[];
@@ -81,6 +92,7 @@ interface UiState {
   serviceBanner: ServiceBannerState | null;
 
   setTheme: (mode: ThemeMode) => void;
+  setLocale: (locale: Locale) => void;
   toggleSidebar: () => void;
   setDockOpen: (open: boolean) => void;
   setDockWidth: (width: number) => void;
@@ -95,6 +107,7 @@ let toastSeq = 0;
 
 export const useUiStore = create<UiState>((set) => ({
   theme: loadInitialTheme(),
+  locale: loadLocale(),
   sidebarCollapsed: typeof window !== 'undefined' && window.innerWidth < 768,
   dock: loadDock(),
   toasts: [],
@@ -107,6 +120,16 @@ export const useUiStore = create<UiState>((set) => ({
     }
     applyThemeToDom(mode);
     set({ theme: mode });
+  },
+
+  setLocale(locale) {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = locale;
+    }
+    set({ locale });
   },
 
   toggleSidebar() {

@@ -22,6 +22,7 @@ import { isApiError } from '@/api/client';
 import { projectsApi, sessionsApi, usageApi, workspacesApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
 import { useAuth } from '@/auth/AuthProvider';
+import { useI18n } from '@/i18n';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { LoadingState } from '@/components/shared/LoadingState';
@@ -63,6 +64,7 @@ function StatTile({ icon: Icon, label, value, format, sub }: StatTileProps) {
 }
 
 export function DashboardPage() {
+  const { t } = useI18n();
   const { can } = useAuth();
   const queryClient = useQueryClient();
   const addToast = useUiStore((s) => s.addToast);
@@ -176,10 +178,8 @@ export function DashboardPage() {
     <div className="mx-auto max-w-[1440px] space-y-6 p-6 lg:p-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-display text-[28px] font-semibold tracking-tight">Workspace</h1>
-          <p className="text-sm text-muted-foreground">
-            Your personal development environment, projects, sessions, and usage.
-          </p>
+          <h1 className="font-display text-[28px] font-semibold tracking-tight">{t('home.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('home.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -194,18 +194,18 @@ export function DashboardPage() {
             }}
           >
             <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
+            {t('home.refresh')}
           </Button>
           {canLocal && (
             <Button variant="outline" size="sm" onClick={() => setLocalDialogOpen(true)}>
               <Laptop className="h-3.5 w-3.5" />
-              On this computer
+              {t('nav.onThisComputer')}
             </Button>
           )}
           <Button asChild size="sm">
             <Link to="/projects">
               <Plus className="h-3.5 w-3.5" />
-              Projects
+              {t('nav.projects')}
             </Link>
           </Button>
         </div>
@@ -230,31 +230,38 @@ export function DashboardPage() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatTile
           icon={Activity}
-          label="Active sessions"
+          label={t('home.activeSessions')}
           value={ws?.active_sessions ?? 0}
           format={(n) => Math.round(n).toString()}
-          sub={ws ? `Workspace ${ws.status.toLowerCase()}` : 'Loading…'}
+          sub={ws ? t('home.workspaceState', { status: ws.status.toLowerCase() }) : t('home.loading')}
         />
         <StatTile
           icon={FolderKanban}
-          label="Projects"
+          label={t('nav.projects')}
           value={projectsQuery.data?.total ?? projectsQuery.data?.items.length ?? 0}
           format={(n) => Math.round(n).toString()}
-          sub="Open one to start coding"
+          sub={t('home.openToCode')}
         />
         <StatTile
           icon={Coins}
-          label="Month to date (est.)"
+          label={t('home.month')}
           value={Number(usageQuery.data?.month_to_date.estimated_cost_usd ?? 0)}
           format={(n) => `$${n.toFixed(2)}`}
-          sub={budget ? `${(budget.used_ratio * 100).toFixed(1)}% of monthly budget` : 'Loading…'}
+          sub={budget ? t('home.budgetOf', { pct: (budget.used_ratio * 100).toFixed(1) }) : t('home.loading')}
         />
         <StatTile
           icon={HardDrive}
-          label="Storage used"
+          label={t('home.storage')}
           value={storagePct}
           format={(n) => `${n.toFixed(1)}%`}
-          sub={ws ? `${formatBytes(ws.storage_used_bytes)} of ${formatBytes(ws.storage_quota_bytes)}` : 'Loading…'}
+          sub={
+            ws
+              ? t('home.storageOf', {
+                  used: formatBytes(ws.storage_used_bytes),
+                  quota: formatBytes(ws.storage_quota_bytes),
+                })
+              : t('home.loading')
+          }
         />
       </div>
 
@@ -265,9 +272,9 @@ export function DashboardPage() {
             <div>
               <CardTitle className="flex items-center gap-2">
                 <HardDrive className="h-4 w-4 text-primary" />
-                Workspace Status
+                {t('home.statusTitle')}
               </CardTitle>
-              <CardDescription>Lifecycle, storage quota, and active sessions</CardDescription>
+              <CardDescription>{t('home.statusDesc')}</CardDescription>
             </div>
             {ws && <StatusBadge status={ws.status} />}
           </CardHeader>

@@ -12,6 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 import { adminApi } from '@/api/endpoints';
+import { useI18n } from '@/i18n';
 import { queryKeys } from '@/api/queryKeys';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { LoadingState } from '@/components/shared/LoadingState';
@@ -20,6 +21,7 @@ import { SelectNative } from '@/components/ui/select-native';
 import { formatEstimatedUsd, formatNumber } from '@/lib/utils';
 
 export function AdminUsagePage() {
+  const { t } = useI18n();
   const [days, setDays] = useState(30);
 
   const query = useQuery({
@@ -47,7 +49,7 @@ export function AdminUsagePage() {
     <div className="mx-auto max-w-[1440px] space-y-6 p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-[28px] font-semibold tracking-tight">Organization Usage</h1>
+          <h1 className="font-display text-[28px] font-semibold tracking-tight">{t('admin.usage')}</h1>
           <p className="text-sm text-muted-foreground">
             Aggregate token consumption and estimated costs by day, user, and model.
           </p>

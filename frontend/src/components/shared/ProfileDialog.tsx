@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useI18n } from '@/i18n';
 import { useUiStore } from '@/stores/ui';
 import { LcnKeySection, PasswordSection } from './AccountSecurity';
 import { CopyId } from './CopyId';
@@ -28,6 +29,7 @@ export function ProfileDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useI18n();
   const { user, refetchUser, authMode, can } = useAuth();
   const addToast = useUiStore((s) => s.addToast);
   const [displayName, setDisplayName] = useState(user?.display_name ?? '');
@@ -41,13 +43,13 @@ export function ProfileDialog({
     mutationFn: () => usersApi.updateMe({ display_name: displayName.trim() }),
     onSuccess: async () => {
       await refetchUser();
-      addToast({ title: 'Profile updated', variant: 'success' });
+      addToast({ title: t('profile.updated'), variant: 'success' });
       onOpenChange(false);
     },
     onError: (err) => {
       addToast({
-        title: 'Failed to update profile',
-        description: isApiError(err) ? err.message : 'Unexpected error',
+        title: t('profile.updateFailed'),
+        description: isApiError(err) ? err.message : t('profile.unexpected'),
         requestId: isApiError(err) ? err.requestId : null,
         variant: 'error',
       });
@@ -66,8 +68,8 @@ export function ProfileDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Your profile</DialogTitle>
-          <DialogDescription>Your LCN API key, password, and account details.</DialogDescription>
+          <DialogTitle>{t('profile.title')}</DialogTitle>
+          <DialogDescription>{t('profile.desc')}</DialogDescription>
         </DialogHeader>
         <LcnKeySection
           open={open}
@@ -82,30 +84,30 @@ export function ProfileDialog({
         <form onSubmit={handleSubmit} className="space-y-4 border-t border-border pt-4">
           <div className="grid grid-cols-2 gap-3 rounded-md border border-border bg-muted/40 p-3 text-xs">
             <div>
-              <div className="text-muted-foreground">Username</div>
+              <div className="text-muted-foreground">{t('login.username')}</div>
               <div className="font-mono font-medium">{user.username}</div>
             </div>
             <div>
-              <div className="text-muted-foreground">Employee ID</div>
+              <div className="text-muted-foreground">{t('profile.employeeId')}</div>
               <div className="font-mono font-medium">{user.employee_id}</div>
             </div>
             <div>
-              <div className="text-muted-foreground">Email</div>
+              <div className="text-muted-foreground">{t('login.email')}</div>
               <div className="truncate font-medium">{user.email}</div>
             </div>
             <div>
-              <div className="text-muted-foreground">User ID</div>
+              <div className="text-muted-foreground">{t('profile.userId')}</div>
               <CopyId id={user.id} />
             </div>
             <div className="col-span-2 flex items-center justify-between border-t border-border/60 pt-2">
-              <span className="text-muted-foreground">Claude access eligibility</span>
+              <span className="text-muted-foreground">{t('profile.claude')}</span>
               <StatusBadge status={user.claude_access_eligible} />
             </div>
           </div>
 
           <div className="space-y-1.5">
             <label htmlFor="profile-display-name" className="text-sm font-medium">
-              Display name
+              {t('profile.displayName')}
             </label>
             <Input
               id="profile-display-name"
@@ -116,7 +118,7 @@ export function ProfileDialog({
           </div>
 
           <div className="space-y-1.5">
-            <div className="text-xs font-medium text-muted-foreground">Roles</div>
+            <div className="text-xs font-medium text-muted-foreground">{t('profile.roles')}</div>
             <div className="flex flex-wrap gap-1.5">
               {user.roles.map((r) => (
                 <Badge key={r} variant="default">
@@ -127,7 +129,7 @@ export function ProfileDialog({
           </div>
 
           <div className="space-y-1.5">
-            <div className="text-xs font-medium text-muted-foreground">Permissions</div>
+            <div className="text-xs font-medium text-muted-foreground">{t('profile.permissions')}</div>
             <div className="flex flex-wrap gap-1">
               {user.permissions.map((p) => (
                 <Badge key={p} variant="secondary" className="font-mono text-[11px]">
@@ -139,10 +141,10 @@ export function ProfileDialog({
 
           <DialogFooter>
             <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t('profile.cancel')}
             </Button>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? 'Saving…' : 'Save changes'}
+              {mutation.isPending ? t('profile.saving') : t('profile.save')}
             </Button>
           </DialogFooter>
         </form>

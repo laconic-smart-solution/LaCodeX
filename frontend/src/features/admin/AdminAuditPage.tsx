@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Eye } from 'lucide-react';
 import { useState } from 'react';
 import { adminApi } from '@/api/endpoints';
+import { useI18n } from '@/i18n';
 import { queryKeys } from '@/api/queryKeys';
 import type { AuditLogOut } from '@/api/types';
 import { CopyId } from '@/components/shared/CopyId';
@@ -21,6 +22,7 @@ import { formatDateTime } from '@/lib/utils';
 const PAGE_SIZE = 50;
 
 export function AdminAuditPage() {
+  const { t } = useI18n();
   const [action, setAction] = useState('');
   const [actorId, setActorId] = useState('');
   const [resourceType, setResourceType] = useState('');
@@ -98,7 +100,7 @@ export function AdminAuditPage() {
   return (
     <div className="mx-auto max-w-[1440px] space-y-6 p-6 lg:p-8">
       <div>
-        <h1 className="font-display text-[28px] font-semibold tracking-tight">Audit Log</h1>
+        <h1 className="font-display text-[28px] font-semibold tracking-tight">{t('admin.audit')}</h1>
         <p className="text-sm text-muted-foreground">
           Redacted security and activity trail across authentication, files, sessions, git, and
           administration.

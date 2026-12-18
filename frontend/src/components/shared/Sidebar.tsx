@@ -29,6 +29,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { NewLocalSessionDialog } from '@/features/local/NewLocalSessionDialog';
+import { LanguageMenu } from '@/components/shared/LanguageMenu';
+import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui';
 
@@ -107,6 +109,7 @@ function SessionTree({
   canLocal: boolean;
   onNewLocalSession: () => void;
 }) {
+  const { t } = useI18n();
   const location = useLocation();
   const selected = new URLSearchParams(location.search).get('session');
   const localMatch = /^\/local\/([^/]+)/.exec(location.pathname)?.[1] ?? null;
@@ -141,17 +144,17 @@ function SessionTree({
   );
 
   if (projects.isPending) {
-    return <p className="px-2.5 py-2 text-xs text-muted-foreground">Loading sessions…</p>;
+    return <p className="px-2.5 py-2 text-xs text-muted-foreground">{t('sidebar.loadingSessions')}</p>;
   }
   if (projects.error) {
-    return <p className="px-2.5 py-2 text-xs text-muted-foreground">Could not load sessions.</p>;
+    return <p className="px-2.5 py-2 text-xs text-muted-foreground">{t('sidebar.loadSessionsFailed')}</p>;
   }
 
   const localOpen = !closed.__local__;
   const localShown = showAll.__local__ ? localSessions : localSessions.slice(0, SESSIONS_SHOWN);
 
   return (
-    <div aria-label="Projects and sessions" role="group" className="space-y-3">
+    <div aria-label={t('sidebar.projectsAndSessions')} role="group" className="space-y-3">
       {(canLocal || localSessions.length > 0) && (
         <div>
           <div className="group flex items-center">
@@ -162,7 +165,7 @@ function SessionTree({
               className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
             >
               <Laptop className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-              <span className="truncate">On this computer</span>
+              <span className="truncate">{t('nav.onThisComputer')}</span>
               {localOpen ? (
                 <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
               ) : (
@@ -173,7 +176,7 @@ function SessionTree({
               <button
                 type="button"
                 onClick={onNewLocalSession}
-                aria-label="Start a local session on this computer"
+                aria-label={t('sidebar.startLocal')}
                 className="rounded-md p-1 text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -190,7 +193,7 @@ function SessionTree({
                     className={cn(ROW, localMatch === s.id ? ROW_ACTIVE : ROW_IDLE)}
                   >
                     <Laptop className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate">{s.title || s.local_folder || 'Local session'}</span>
+                    <span className="min-w-0 flex-1 truncate">{s.title || s.local_folder || t('sidebar.localSession')}</span>
                     <span
                       className={cn('h-1.5 w-1.5 shrink-0 rounded-full', statusDot(s.status))}
                       title={s.status}
@@ -206,7 +209,7 @@ function SessionTree({
                     onClick={onNewLocalSession}
                     className={cn(ROW, ROW_IDLE, 'italic')}
                   >
-                    Start local session…
+                    {t('sidebar.startLocalInline')}
                   </button>
                 </li>
               )}
@@ -217,7 +220,7 @@ function SessionTree({
                     onClick={() => setShowAll((v) => ({ ...v, __local__: true }))}
                     className={cn(ROW, ROW_IDLE)}
                   >
-                    Show {localSessions.length - localShown.length} more
+                    {t('sidebar.showMore', { count: localSessions.length - localShown.length })}
                   </button>
                 </li>
               )}
@@ -246,7 +249,7 @@ function SessionTree({
               </button>
               <Link
                 to={`/projects/${project.id}?new=1`}
-                aria-label={`Start a session in ${project.name}`}
+                aria-label={t('sidebar.startInProject', { name: project.name })}
                 className="rounded-md p-1 text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -261,7 +264,7 @@ function SessionTree({
                       aria-current={selected === s.id ? 'page' : undefined}
                       className={cn(ROW, selected === s.id ? ROW_ACTIVE : ROW_IDLE)}
                     >
-                      <span className="min-w-0 flex-1 truncate">{s.title || 'Untitled'}</span>
+                      <span className="min-w-0 flex-1 truncate">{s.title || t('sidebar.untitled')}</span>
                       <span
                         className={cn('h-1.5 w-1.5 shrink-0 rounded-full', statusDot(s.status))}
                         title={s.status}
@@ -273,7 +276,7 @@ function SessionTree({
                 {own.length === 0 && (
                   <li>
                     <Link to={`/projects/${project.id}`} className={cn(ROW, ROW_IDLE, 'italic')}>
-                      Open project
+                      {t('sidebar.openProject')}
                     </Link>
                   </li>
                 )}
@@ -284,7 +287,7 @@ function SessionTree({
                       onClick={() => setShowAll((v) => ({ ...v, [project.id]: true }))}
                       className={cn(ROW, ROW_IDLE)}
                     >
-                      Show {own.length - shown.length} more
+                      {t('sidebar.showMore', { count: own.length - shown.length })}
                     </button>
                   </li>
                 )}
@@ -305,6 +308,7 @@ export function Sidebar({
   onToggleTheme,
   onSignOut,
 }: SidebarProps) {
+  const { t } = useI18n();
   const { user, can } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -333,7 +337,7 @@ export function Sidebar({
 
   return (
     <aside
-      aria-label="Main navigation"
+      aria-label={t('nav.main')}
       className={cn(
         'relative z-10 flex shrink-0 flex-col border-r border-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]',
         collapsed ? 'w-14' : 'w-64',
@@ -353,7 +357,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={toggleSidebar}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
           className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
         >
           <PanelLeft className="h-4 w-4" aria-hidden="true" />
@@ -365,37 +369,37 @@ export function Sidebar({
           <button
             type="button"
             onClick={() => void startSession()}
-            aria-label="New session"
-            title={collapsed ? 'New session' : undefined}
+            aria-label={t('nav.newSession')}
+            title={collapsed ? t('nav.newSession') : undefined}
             className={cn(ROW, 'text-foreground hover:bg-accent')}
           >
             <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {!collapsed && 'New session'}
+            {!collapsed && t('nav.newSession')}
           </button>
         )}
         {canLocal && (
           <button
             type="button"
             onClick={() => setLocalDialogOpen(true)}
-            aria-label="New local session (On this computer)"
-            title={collapsed ? 'On this computer' : undefined}
+            aria-label={t('nav.newLocalAria')}
+            title={collapsed ? t('nav.onThisComputer') : undefined}
             className={cn(ROW, ROW_IDLE)}
           >
             <Laptop className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-            {!collapsed && 'On this computer'}
+            {!collapsed && t('nav.onThisComputer')}
           </button>
         )}
         <button
           type="button"
           onClick={onOpenSearch}
-          aria-label="Open command palette"
-          title={collapsed ? 'Search (Ctrl K)' : undefined}
+          aria-label={t('nav.searchAria')}
+          title={collapsed ? t('nav.search') : undefined}
           className={cn(ROW, ROW_IDLE)}
         >
           <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
           {!collapsed && (
             <>
-              <span className="flex-1 text-left">Search</span>
+              <span className="flex-1 text-left">{t('nav.search')}</span>
               <kbd className="font-mono text-[10px]">Ctrl K</kbd>
             </>
           )}
@@ -409,14 +413,14 @@ export function Sidebar({
               type="button"
               aria-expanded={adminOpen}
               onClick={() => setAdminToggled(!adminOpen)}
-              title={collapsed ? 'Administration' : undefined}
-              aria-label="Administration"
+              title={collapsed ? t('nav.administration') : undefined}
+              aria-label={t('nav.administration')}
               className={cn(ROW, ROW_IDLE)}
             >
               <Shield className="h-4 w-4 shrink-0" aria-hidden="true" />
               {!collapsed && (
                 <>
-                  <span className="flex-1 text-left">Administration</span>
+                  <span className="flex-1 text-left">{t('nav.administration')}</span>
                   {adminOpen ? (
                     <ChevronDown className="h-3 w-3" aria-hidden="true" />
                   ) : (
@@ -454,7 +458,7 @@ export function Sidebar({
         {user && (
           <DropdownMenu>
             <DropdownMenuTrigger
-              aria-label={`Account: ${user.display_name}`}
+              aria-label={t('nav.account', { name: user.display_name })}
               className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1.5 text-left hover:bg-accent cursor-pointer"
             >
               <span
@@ -484,7 +488,7 @@ export function Sidebar({
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={onOpenProfile}>
                 <UserIcon className="h-4 w-4" />
-                Profile & Permissions
+                {t('nav.profile')}
               </DropdownMenuItem>
               {onSignOut && (
                 <>
@@ -494,7 +498,7 @@ export function Sidebar({
                     className="text-destructive focus:text-destructive"
                   >
                     <LogOut className="h-4 w-4" />
-                    Sign out
+                    {t('nav.signOut')}
                   </DropdownMenuItem>
                 </>
               )}
@@ -504,11 +508,12 @@ export function Sidebar({
         <button
           type="button"
           onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          aria-label={theme === 'dark' ? t('nav.lightTheme') : t('nav.darkTheme')}
           className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
         >
           {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </button>
+        <LanguageMenu />
       </div>
       {canLocal && (
         <NewLocalSessionDialog open={localDialogOpen} onOpenChange={setLocalDialogOpen} />

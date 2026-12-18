@@ -22,10 +22,15 @@ const queryClient = new QueryClient({
 
 export function App() {
   const theme = useUiStore((s) => s.theme);
+  const locale = useUiStore((s) => s.locale);
 
   useEffect(() => {
     applyThemeToDom(theme);
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   return (
     <QueryClientProvider client={queryClient}>

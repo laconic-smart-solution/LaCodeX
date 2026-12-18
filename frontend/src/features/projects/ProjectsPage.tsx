@@ -14,11 +14,13 @@ import { LoadingState } from '@/components/shared/LoadingState';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useI18n } from '@/i18n';
 import { formatRelativeTime } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui';
 import { ProjectFormDialog } from './ProjectFormDialog';
 
 export function ProjectsPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const addToast = useUiStore((s) => s.addToast);
@@ -37,16 +39,16 @@ export function ProjectsPage() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['projects'] });
       addToast({
-        title: 'Project deleted',
-        description: 'Project files were moved to your workspace .trash directory.',
+        title: t('projects.deleted'),
+        description: t('projects.deletedBody'),
         variant: 'success',
       });
       setDeleting(null);
     },
     onError: (err) => {
       addToast({
-        title: 'Could not delete project',
-        description: isApiError(err) ? err.message : 'Unexpected error',
+        title: t('projects.deleteFailed'),
+        description: isApiError(err) ? err.message : t('profile.unexpected'),
         requestId: isApiError(err) ? err.requestId : null,
         variant: 'error',
       });
@@ -57,30 +59,28 @@ export function ProjectsPage() {
     <div className="mx-auto max-w-[1440px] space-y-6 p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-[28px] font-semibold tracking-tight">Projects</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage your workspace projects and open them in the IDE.
-          </p>
+          <h1 className="font-display text-[28px] font-semibold tracking-tight">{t('projects.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('projects.subtitle')}</p>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
           <Plus className="h-4 w-4" />
-          New project
+          {t('projects.new')}
         </Button>
       </div>
 
       {projectsQuery.isPending ? (
-        <LoadingState label="Loading projects…" />
+        <LoadingState label={t('projects.loading')} />
       ) : projectsQuery.error ? (
         <ErrorState error={projectsQuery.error} onRetry={() => void projectsQuery.refetch()} />
       ) : projectsQuery.data.items.length === 0 ? (
         <EmptyState
           icon={<FolderKanban className="h-8 w-8" />}
-          title="No projects yet"
-          description="Create a project to start editing files, running terminal commands, and collaborating with Claude Code."
+          title={t('projects.empty')}
+          description={t('projects.emptyBody')}
           action={
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="h-4 w-4" />
-              New project
+              {t('projects.new')}
             </Button>
           }
         />

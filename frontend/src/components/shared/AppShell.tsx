@@ -17,30 +17,13 @@ import { CommandPalette } from '@/components/immersive/CommandPalette';
 import { cn } from '@/lib/utils';
 import { useDesktopLinks } from '@/platform/useDesktopLinks';
 import { useUiStore } from '@/stores/ui';
+import { useI18n } from '@/i18n';
 import { CopyId } from './CopyId';
 import { ProfileDialog } from './ProfileDialog';
 import { type NavItem, Sidebar } from './Sidebar';
 
-const MAIN_NAV: NavItem[] = [
-  { to: '/', label: 'Workspace', icon: LayoutDashboard, end: true, permission: 'coding:use' },
-  { to: '/projects', label: 'Projects', icon: FolderKanban, end: true, permission: 'coding:use' },
-  { to: '/usage', label: 'Usage', icon: BarChart3 },
-];
-
-const ADMIN_NAV: NavItem[] = [
-  { to: '/admin', label: 'Overview', icon: Shield, end: true, permission: 'admin:dashboard' },
-  { to: '/admin/users', label: 'Users & Depts', icon: Users, permission: 'users:read' },
-  {
-    to: '/admin/workspaces',
-    label: 'Workspaces',
-    icon: HardDrive,
-    permission: 'workspaces:read_all',
-  },
-  { to: '/admin/usage', label: 'Org Usage', icon: Activity, permission: 'usage:read_all' },
-  { to: '/admin/audit', label: 'Audit Log', icon: FileSearch, permission: 'audit:read' },
-];
-
 function ToastViewport() {
+  const { t } = useI18n();
   const toasts = useUiStore((s) => s.toasts);
   const dismissToast = useUiStore((s) => s.dismissToast);
   if (toasts.length === 0) return null;
@@ -48,33 +31,33 @@ function ToastViewport() {
   return (
     <div
       aria-live="polite"
-      aria-label="Notifications"
+      aria-label={t('shell.notifications')}
       className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2"
     >
-      {toasts.map((t) => (
+      {toasts.map((toast) => (
         <div
-          key={t.id}
-          role={t.variant === 'error' ? 'alert' : 'status'}
+          key={toast.id}
+          role={toast.variant === 'error' ? 'alert' : 'status'}
           className={cn(
             'pointer-events-auto flex items-start justify-between gap-2 rounded-xl border border-border bg-popover p-3.5 text-popover-foreground shadow-[0_16px_40px_-16px_rgb(0_0_0/0.5)] animate-[toast-in_0.24s_cubic-bezier(0.22,1,0.36,1)_both]',
-            t.variant === 'error' && 'border-destructive/40',
-            t.variant === 'warning' && 'border-amber-500/40',
-            t.variant === 'success' && 'border-emerald-500/40',
+            toast.variant === 'error' && 'border-destructive/40',
+            toast.variant === 'warning' && 'border-amber-500/40',
+            toast.variant === 'success' && 'border-emerald-500/40',
           )}
         >
           <div className="min-w-0 flex-1 space-y-0.5 text-xs">
-            <div className="font-semibold text-foreground">{t.title}</div>
-            {t.description && <p className="text-muted-foreground break-words">{t.description}</p>}
-            {t.requestId && (
+            <div className="font-semibold text-foreground">{toast.title}</div>
+            {toast.description && <p className="text-muted-foreground break-words">{toast.description}</p>}
+            {toast.requestId && (
               <div className="pt-0.5 text-[11px] text-muted-foreground">
-                Request ID: <CopyId id={t.requestId} />
+                {t('shell.requestId')} <CopyId id={toast.requestId} />
               </div>
             )}
           </div>
           <button
             type="button"
-            onClick={() => dismissToast(t.id)}
-            aria-label="Dismiss notification"
+            onClick={() => dismissToast(toast.id)}
+            aria-label={t('shell.dismiss')}
             className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
@@ -87,6 +70,7 @@ function ToastViewport() {
 
 export function AppShell() {
   useDesktopLinks();
+  const { t, locale } = useI18n();
   const { can, logout, authMode } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -98,8 +82,22 @@ export function AppShell() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
-  const visibleMain = MAIN_NAV.filter((item) => !item.permission || can(item.permission));
-  const visibleAdmin = ADMIN_NAV.filter((item) => !item.permission || can(item.permission));
+  const visibleMain = (
+    [
+      { to: '/', label: t('nav.workspace'), icon: LayoutDashboard, end: true, permission: 'coding:use' },
+      { to: '/projects', label: t('nav.projects'), icon: FolderKanban, end: true, permission: 'coding:use' },
+      { to: '/usage', label: t('nav.usage'), icon: BarChart3 },
+    ] as NavItem[]
+  ).filter((item) => !item.permission || can(item.permission));
+  const visibleAdmin = (
+    [
+      { to: '/admin', label: t('nav.overview'), icon: Shield, end: true, permission: 'admin:dashboard' },
+      { to: '/admin/users', label: t('nav.users'), icon: Users, permission: 'users:read' },
+      { to: '/admin/workspaces', label: t('nav.workspaces'), icon: HardDrive, permission: 'workspaces:read_all' },
+      { to: '/admin/usage', label: t('nav.orgUsage'), icon: Activity, permission: 'usage:read_all' },
+      { to: '/admin/audit', label: t('nav.audit'), icon: FileSearch, permission: 'audit:read' },
+    ] as NavItem[]
+  ).filter((item) => !item.permission || can(item.permission));
 
   const handleLogout = useCallback(async () => {
     await logout();
@@ -125,11 +123,10 @@ export function AppShell() {
 
   const paletteNav = useMemo(
     () => [
-      ...visibleMain.map((n) => ({ to: n.to, label: n.label, icon: n.icon, group: 'Workspace' })),
-      ...visibleAdmin.map((n) => ({ to: n.to, label: n.label, icon: n.icon, group: 'Administration' })),
+      ...visibleMain.map((n) => ({ to: n.to, label: n.label, icon: n.icon, group: t('shell.groupWorkspace') })),
+      ...visibleAdmin.map((n) => ({ to: n.to, label: n.label, icon: n.icon, group: t('shell.groupAdmin') })),
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visibleMain.length, visibleAdmin.length],
+    [locale, t, visibleMain, visibleAdmin],
   );
 
   // The IDE is a full-height work surface; every other page scrolls and gets an entrance animation.
@@ -156,14 +153,14 @@ export function AppShell() {
           >
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span className="font-semibold">Service unavailable ({serviceBanner.code}):</span>
+              <span className="font-semibold">{t('shell.serviceUnavailable', { code: serviceBanner.code })}</span>
               <span>{serviceBanner.message}</span>
               {serviceBanner.requestId && <CopyId id={serviceBanner.requestId} />}
             </div>
             <button
               type="button"
               onClick={() => setServiceBanner(null)}
-              aria-label="Dismiss service banner"
+              aria-label={t('shell.dismissBanner')}
               className="rounded p-0.5 hover:bg-amber-500/20 cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />

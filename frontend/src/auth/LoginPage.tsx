@@ -24,13 +24,15 @@ import { AmbientBackground } from '@/components/immersive/AmbientBackground';
 import { cn } from '@/lib/utils';
 import { prefersReducedMotion } from '@/lib/motion';
 import { useUiStore } from '@/stores/ui';
+import { LanguageMenu } from '@/components/shared/LanguageMenu';
+import { useI18n, type MessageKey } from '@/i18n';
 import { useAuth } from './AuthProvider';
 import { SsoOtpRequired } from './sso';
 
-const DEV_PRESET_USERS = [
-  { username: 'alice', role: 'Developer' },
-  { username: 'admin', role: 'Super Admin' },
-  { username: 'audrey', role: 'Auditor' },
+const DEV_PRESET_USERS: { username: string; role: MessageKey }[] = [
+  { username: 'alice', role: 'login.roleDeveloper' },
+  { username: 'admin', role: 'login.roleAdmin' },
+  { username: 'audrey', role: 'login.roleAuditor' },
 ];
 
 const DEMO_LINES: { kind: 'prompt' | 'tool' | 'ok' | 'say'; text: string }[] = [
@@ -114,11 +116,11 @@ function TerminalDemo() {
   );
 }
 
-const FEATURES = [
-  { icon: Bot, label: 'Claude Code agent' },
-  { icon: ShieldCheck, label: 'Approvals for risky actions' },
-  { icon: GitBranch, label: 'Git & GitHub built in' },
-  { icon: Zap, label: 'Streams as it works' },
+const FEATURES: { icon: typeof Bot; label: MessageKey }[] = [
+  { icon: Bot, label: 'login.feature.agent' },
+  { icon: ShieldCheck, label: 'login.feature.approvals' },
+  { icon: GitBranch, label: 'login.feature.git' },
+  { icon: Zap, label: 'login.feature.streams' },
 ];
 
 const OTP_LENGTH = 6;
@@ -128,11 +130,15 @@ function VerificationCodeInput({
   onChange,
   onComplete,
   disabled,
+  label,
+  digitLabel,
 }: {
   value: string;
   onChange: (next: string) => void;
   onComplete: (code: string) => void;
   disabled?: boolean;
+  label: string;
+  digitLabel: (index: number) => string;
 }) {
   const refs = useRef<Array<HTMLInputElement | null>>([]);
   const digits = Array.from({ length: OTP_LENGTH }, (_, index) => value[index] ?? '');
@@ -145,7 +151,7 @@ function VerificationCodeInput({
   }
 
   return (
-    <div className="flex justify-between gap-2" role="group" aria-label="Verification code">
+    <div className="flex justify-between gap-2" role="group" aria-label={label}>
       {digits.map((digit, index) => (
         <input
           key={index}
@@ -157,7 +163,7 @@ function VerificationCodeInput({
           autoComplete={index === 0 ? 'one-time-code' : 'off'}
           maxLength={index === 0 ? OTP_LENGTH : 1}
           disabled={disabled}
-          aria-label={`Digit ${index + 1}`}
+          aria-label={digitLabel(index + 1)}
           className="h-12 w-11 rounded-md border border-input bg-background text-center text-lg font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onChange={(event) => {
             const raw = event.target.value.replace(/\D/g, '');
@@ -195,6 +201,7 @@ function VerificationCodeInput({
 }
 
 export function LoginPage() {
+  const { t } = useI18n();
   const { authMode, isAuthenticated, login, register, confirmOtp } = useAuth();
   const addToast = useUiStore((s) => s.addToast);
   const navigate = useNavigate();
@@ -232,19 +239,16 @@ export function LoginPage() {
             <div className="mb-2 flex items-center gap-2 text-amber-500">
               <ShieldAlert className="h-5 w-5" />
               <span className="text-xs font-semibold uppercase tracking-wide">
-                SSO Authentication Required
+                {t('login.ssoRequired')}
               </span>
             </div>
-            <CardTitle>Not signed in</CardTitle>
-            <CardDescription>
-              Identity is managed by the corporate reverse proxy (trusted-header mode). Your
-              session was not authenticated by Apache.
-            </CardDescription>
+            <CardTitle>{t('login.notSignedIn')}</CardTitle>
+            <CardDescription>{t('login.trustedBody')}</CardDescription>
           </CardHeader>
           <CardContent>
             <Button className="w-full" onClick={() => window.location.reload()}>
               <RefreshCw className="h-4 w-4" />
-              Reload page
+              {t('login.reload')}
             </Button>
           </CardContent>
         </Card>
@@ -256,7 +260,7 @@ export function LoginPage() {
     e.preventDefault();
     const trimmed = username.trim();
     if (!trimmed || !password) {
-      setError({ message: 'Please enter your username and password.' });
+      setError({ message: t('login.missingCredentials') });
       return;
     }
     setSubmitting(true);
@@ -278,7 +282,7 @@ export function LoginPage() {
       if (isApiError(err)) {
         setError({ message: err.message, code: err.code, requestId: err.requestId });
       } else {
-        setError({ message: err instanceof Error ? err.message : 'Sign-in failed' });
+        setError({ message: err instanceof Error ? err.message : t('login.signInFailed') });
       }
     } finally {
       setSubmitting(false);
@@ -307,7 +311,7 @@ export function LoginPage() {
       if (isApiError(err)) {
         setError({ message: err.message, code: err.code, requestId: err.requestId });
       } else {
-        setError({ message: err instanceof Error ? err.message : 'Verification failed' });
+        setError({ message: err instanceof Error ? err.message : t('login.verifyFailed') });
       }
     } finally {
       verifyingOtp.current = false;
@@ -323,15 +327,15 @@ export function LoginPage() {
     const cleanEmpId = regEmployeeId.trim();
 
     if (!cleanDisplayName || !cleanUsername || !cleanEmail || !regPassword) {
-      setError({ message: 'Please fill in all required fields.' });
+      setError({ message: t('login.fillRequired') });
       return;
     }
     if (regPassword.length < 8) {
-      setError({ message: 'Password must be at least 8 characters.' });
+      setError({ message: t('login.passwordLength') });
       return;
     }
     if (regPassword !== regConfirmPassword) {
-      setError({ message: 'Passwords do not match.' });
+      setError({ message: t('login.passwordMismatch') });
       return;
     }
 
@@ -346,8 +350,8 @@ export function LoginPage() {
         password: regPassword,
       });
       addToast({
-        title: 'Account created',
-        description: 'Your account is ready. An administrator must approve Claude access.',
+        title: t('login.accountCreated'),
+        description: t('login.accountCreatedBody'),
         variant: 'success',
       });
       navigate('/', { replace: true });
@@ -360,7 +364,7 @@ export function LoginPage() {
       if (isApiError(err)) {
         setError({ message: err.message, code: err.code, requestId: err.requestId });
       } else {
-        setError({ message: err instanceof Error ? err.message : 'Registration failed' });
+        setError({ message: err instanceof Error ? err.message : t('login.registerFailed') });
       }
     } finally {
       setSubmitting(false);
@@ -373,12 +377,12 @@ export function LoginPage() {
     setError(null);
     try {
       const result = await authApi.ssoResendOtp(otpEmail);
-      addToast({ title: 'Verification code sent', description: result.message, variant: 'success' });
+      addToast({ title: t('login.codeSent'), description: result.message, variant: 'success' });
     } catch (err) {
       if (isApiError(err)) {
         setError({ message: err.message, code: err.code, requestId: err.requestId });
       } else {
-        setError({ message: err instanceof Error ? err.message : 'The code could not be sent.' });
+        setError({ message: err instanceof Error ? err.message : t('login.codeFailed') });
       }
     } finally {
       setSubmitting(false);
@@ -392,14 +396,11 @@ export function LoginPage() {
       {/* Hero */}
       <section className="relative hidden flex-1 flex-col justify-center gap-10 px-12 py-16 lg:flex xl:px-20">
         <div className="space-y-6">
-          <p className="text-sm font-medium text-muted-foreground">Laconic AI Workspace</p>
+          <p className="text-sm font-medium text-muted-foreground">{t('login.product')}</p>
           <h2 className="max-w-2xl text-balance font-display text-5xl font-semibold leading-[1.05] tracking-tight xl:text-6xl">
-            Your coding workspace, with <span className="text-primary">Claude Code</span> beside you
+            {t('login.heroLead')} <span className="text-primary">{t('login.heroAccent')}</span> {t('login.heroTail')}
           </h2>
-          <p className="max-w-lg text-lg text-muted-foreground">
-            Your own workspace, an editor, a terminal and Claude Code working beside you. Every
-            risky action waits for your approval.
-          </p>
+          <p className="max-w-lg text-lg text-muted-foreground">{t('login.heroBody')}</p>
           <div className="flex flex-wrap gap-2">
             {FEATURES.map(({ icon: Icon, label }) => (
               <span
@@ -407,7 +408,7 @@ export function LoginPage() {
                 className="inline-flex items-center gap-2 rounded-full border border-border bg-[color-mix(in_srgb,var(--background)_60%,transparent)] px-3 py-1.5 text-xs text-foreground/90"
               >
                 <Icon className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
-                {label}
+                {t(label)}
               </span>
             ))}
           </div>
@@ -423,16 +424,17 @@ export function LoginPage() {
               <Terminal className="h-5 w-5" />
             </span>
             <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
-              Laconic AI Workspace
+              {t('login.product')}
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Internal AI coding platform powered by Claude Code
-            </p>
+            <p className="mt-1 text-sm text-muted-foreground">{t('login.subtitle')}</p>
+          </div>
+          <div className="flex justify-end">
+            <LanguageMenu showLabel />
           </div>
 
           <Card className="rounded-2xl">
             <CardHeader className="space-y-3">
-              <div role="tablist" aria-label="Authentication mode" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+              <div role="tablist" aria-label={t('login.mode')} className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
                 <button
                   type="button"
                   role="tab"
@@ -450,7 +452,7 @@ export function LoginPage() {
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  Sign in
+                  {t('login.signIn')}
                 </button>
                 <button
                   type="button"
@@ -469,23 +471,23 @@ export function LoginPage() {
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  Register
+                  {t('login.register')}
                 </button>
               </div>
               <div className="flex items-center justify-between">
                 <CardTitle>
-                  {otpEmail ? 'Verification code' : mode === 'login' ? 'Sign in' : 'Create account'}
+                  {otpEmail ? t('login.verification') : mode === 'login' ? t('login.signIn') : t('login.createAccount')}
                 </CardTitle>
-                {import.meta.env.DEV && <Badge variant="warning">Dev Mode</Badge>}
+                {import.meta.env.DEV && <Badge variant="warning">{t('login.devMode')}</Badge>}
               </div>
               <CardDescription>
                 {otpEmail
-                  ? `Enter the code sent to ${otpEmail}.`
+                  ? t('login.otpHint', { email: otpEmail })
                   : mode === 'login'
                     ? authMode === 'sso'
-                      ? 'Sign in with your Laconic account.'
-                      : 'Enter your username and password.'
-                    : 'Register for workspace access. An admin will approve Claude access.'}
+                      ? t('login.ssoHint')
+                      : t('login.passwordHint')
+                    : t('login.registerHint')}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -502,6 +504,8 @@ export function LoginPage() {
                     onChange={setOtp}
                     onComplete={(code) => void verifyCode(code)}
                     disabled={submitting}
+                    label={t('login.verificationAria')}
+                    digitLabel={(index) => t('login.digit', { n: index })}
                   />
                   {error && (
                     <div
@@ -514,7 +518,7 @@ export function LoginPage() {
                   {submitting && (
                     <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Checking the code
+                      {t('login.checking')}
                     </p>
                   )}
                   <button
@@ -523,21 +527,21 @@ export function LoginPage() {
                     disabled={submitting}
                     onClick={() => void handleResendOtp()}
                   >
-                    Send a new code
+                    {t('login.resend')}
                   </button>
                 </form>
               ) : mode === 'login' ? (
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div className="space-y-1.5">
                     <label htmlFor="login-username" className="text-sm font-medium text-foreground">
-                      Username
+                      {t('login.username')}
                     </label>
                     <Input
                       id="login-username"
                       name="username"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      placeholder="e.g. alice"
+                      placeholder={t('login.usernamePlaceholder')}
                       autoComplete="username"
                       disabled={submitting}
                       className="h-10"
@@ -546,7 +550,7 @@ export function LoginPage() {
 
                   <div className="space-y-1.5">
                     <label htmlFor="login-password" className="text-sm font-medium text-foreground">
-                      Password
+                      {t('login.password')}
                     </label>
                     <Input
                       id="login-password"
@@ -589,11 +593,11 @@ export function LoginPage() {
                     {submitting ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        Signing in…
+                        {t('login.signingIn')}
                       </>
                     ) : (
                       <>
-                        Sign in
+                        {t('login.signIn')}
                         <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
                       </>
                     )}
@@ -603,13 +607,13 @@ export function LoginPage() {
                 <form onSubmit={handleRegisterSubmit} className="space-y-3">
                   <div className="space-y-1">
                     <label htmlFor="reg-display-name" className="text-xs font-medium text-foreground">
-                      Full name
+                      {t('login.fullName')}
                     </label>
                     <Input
                       id="reg-display-name"
                       value={regDisplayName}
                       onChange={(e) => setRegDisplayName(e.target.value)}
-                      placeholder="e.g. Jane Doe"
+                      placeholder={t('login.namePlaceholder')}
                       autoComplete="name"
                       disabled={submitting}
                       required
@@ -619,13 +623,13 @@ export function LoginPage() {
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="space-y-1">
                       <label htmlFor="reg-username" className="text-xs font-medium text-foreground">
-                        Username
+                        {t('login.username')}
                       </label>
                       <Input
                         id="reg-username"
                         value={regUsername}
                         onChange={(e) => setRegUsername(e.target.value)}
-                        placeholder="e.g. jane"
+                        placeholder={t('login.usernameExample')}
                         autoComplete="username"
                         disabled={submitting}
                         required
@@ -633,13 +637,13 @@ export function LoginPage() {
                     </div>
                     <div className="space-y-1">
                       <label htmlFor="reg-emp-id" className="text-xs font-medium text-foreground">
-                        Employee ID <span className="text-muted-foreground">(optional)</span>
+                        {t('login.employeeId')} <span className="text-muted-foreground">{t('login.optional')}</span>
                       </label>
                       <Input
                         id="reg-emp-id"
                         value={regEmployeeId}
                         onChange={(e) => setRegEmployeeId(e.target.value)}
-                        placeholder="e.g. EMP-101"
+                        placeholder={t('login.empPlaceholder')}
                         disabled={submitting}
                       />
                     </div>
@@ -647,7 +651,7 @@ export function LoginPage() {
 
                   <div className="space-y-1">
                     <label htmlFor="reg-email" className="text-xs font-medium text-foreground">
-                      Email
+                      {t('login.email')}
                     </label>
                     <Input
                       id="reg-email"
@@ -664,7 +668,7 @@ export function LoginPage() {
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="space-y-1">
                       <label htmlFor="reg-password" className="text-xs font-medium text-foreground">
-                        Password
+                        {t('login.password')}
                       </label>
                       <Input
                         id="reg-password"
@@ -680,7 +684,7 @@ export function LoginPage() {
                     </div>
                     <div className="space-y-1">
                       <label htmlFor="reg-confirm-password" className="text-xs font-medium text-foreground">
-                        Confirm password
+                        {t('login.confirmPassword')}
                       </label>
                       <Input
                         id="reg-confirm-password"
@@ -697,7 +701,7 @@ export function LoginPage() {
                   </div>
 
                   <p className="rounded-md border border-border bg-muted/40 px-2.5 py-2 text-[11px] text-muted-foreground">
-                    Claude access starts as <strong>Pending</strong> until approved by an administrator.
+                    {t('login.pendingNote')}
                   </p>
 
                   {error && (
@@ -716,12 +720,12 @@ export function LoginPage() {
                     {submitting ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        Creating account…
+                        {t('login.creating')}
                       </>
                     ) : (
                       <>
                         <UserPlus className="h-4 w-4" aria-hidden="true" />
-                        Register
+                        {t('login.register')}
                       </>
                     )}
                   </Button>
@@ -730,7 +734,7 @@ export function LoginPage() {
 
               {mode === 'login' && import.meta.env.DEV && (
                 <div className="mt-6 border-t border-border pt-4">
-                  <p className="mb-2.5 text-xs font-medium text-muted-foreground">Quick fill dev users</p>
+                  <p className="mb-2.5 text-xs font-medium text-muted-foreground">{t('login.quickFill')}</p>
                   <div className="grid grid-cols-3 gap-2">
                     {DEV_PRESET_USERS.map((preset) => (
                       <button
@@ -752,7 +756,7 @@ export function LoginPage() {
                           {preset.username.slice(0, 2)}
                         </span>
                         <span className="font-medium text-foreground">{preset.username}</span>
-                        <span className="text-[10px] text-muted-foreground">({preset.role})</span>
+                        <span className="text-[10px] text-muted-foreground">({t(preset.role)})</span>
                       </button>
                     ))}
                   </div>

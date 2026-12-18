@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { projectsApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
+import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 export interface PaletteCommand {
@@ -67,6 +68,7 @@ export function CommandPalette({
   onSignOut,
   canCode,
 }: CommandPaletteProps) {
+  const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -80,7 +82,7 @@ export function CommandPalette({
           }}
           className="fixed left-1/2 top-[14vh] z-50 w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-[0_32px_80px_-24px_rgb(0_0_0/0.6)] animate-scale-in focus:outline-none"
         >
-          <DialogPrimitive.Title className="sr-only">Command palette</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="sr-only">{t('palette.title')}</DialogPrimitive.Title>
           <PaletteBody
             inputRef={inputRef}
             close={() => onOpenChange(false)}
@@ -113,6 +115,7 @@ function PaletteBody({
   onSignOut,
   canCode,
 }: PaletteBodyProps) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -140,7 +143,7 @@ function PaletteBody({
         id: `project:${p.id}`,
         label: p.name,
         hint: p.slug,
-        group: 'Projects',
+        group: t('palette.projects'),
         icon: FolderGit2,
         keywords: p.description ?? '',
         run: go(`/projects/${p.id}`),
@@ -149,26 +152,26 @@ function PaletteBody({
     list.push(
       {
         id: 'action:theme',
-        label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
-        group: 'Actions',
+        label: theme === 'dark' ? t('nav.lightTheme') : t('nav.darkTheme'),
+        group: t('palette.actions'),
         icon: theme === 'dark' ? Sun : Moon,
         keywords: 'appearance mode',
         run: onToggleTheme,
       },
       {
         id: 'action:sidebar',
-        label: 'Toggle sidebar',
-        group: 'Actions',
+        label: t('palette.toggleSidebar'),
+        group: t('palette.actions'),
         icon: PanelLeft,
         keywords: 'collapse expand navigation',
         run: onToggleSidebar,
       },
     );
     if (onSignOut) {
-      list.push({ id: 'action:signout', label: 'Sign out', group: 'Actions', icon: LogOut, run: onSignOut });
+      list.push({ id: 'action:signout', label: t('nav.signOut'), group: t('palette.actions'), icon: LogOut, run: onSignOut });
     }
     return list;
-  }, [navItems, projectsQuery.data, theme, onToggleTheme, onToggleSidebar, onSignOut, navigate]);
+  }, [navItems, projectsQuery.data, theme, onToggleTheme, onToggleSidebar, onSignOut, navigate, t]);
 
   const results = useMemo(() => {
     const q = query.trim();
@@ -218,8 +221,8 @@ function PaletteBody({
             setQuery(e.target.value);
             setActive(0);
           }}
-          placeholder="Jump to a page, project or action…"
-          aria-label="Search commands"
+          placeholder={t('palette.placeholder')}
+          aria-label={t('palette.search')}
           role="combobox"
           aria-expanded="true"
           aria-controls="command-results"

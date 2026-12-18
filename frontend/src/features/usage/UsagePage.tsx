@@ -12,6 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 import { usageApi } from '@/api/endpoints';
+import { useI18n } from '@/i18n';
 import { queryKeys } from '@/api/queryKeys';
 import type { UsageRecordOut } from '@/api/types';
 import { CopyId } from '@/components/shared/CopyId';
@@ -29,6 +30,7 @@ import { formatDateTime, formatEstimatedUsd, formatNumber } from '@/lib/utils';
 const HISTORY_LIMIT = 25;
 
 export function UsagePage() {
+  const { t } = useI18n();
   const [days, setDays] = useState(30);
   const [since, setSince] = useState('');
   const [until, setUntil] = useState('');
@@ -116,25 +118,23 @@ export function UsagePage() {
     <div className="mx-auto max-w-[1440px] space-y-6 p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-[28px] font-semibold tracking-tight">My Usage</h1>
-          <p className="text-sm text-muted-foreground">
-            Token counts, monthly budget progress, and estimated costs.
-          </p>
+          <h1 className="font-display text-[28px] font-semibold tracking-tight">{t('usage.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('usage.subtitle')}</p>
         </div>
         <SelectNative
-          aria-label="Chart range"
+          aria-label={t('usage.range')}
           value={String(days)}
           onChange={(e) => setDays(Number(e.target.value))}
           className="w-36"
         >
-          <option value="7">Last 7 days</option>
-          <option value="30">Last 30 days</option>
-          <option value="90">Last 90 days</option>
+          <option value="7">{t('usage.days7')}</option>
+          <option value="30">{t('usage.days30')}</option>
+          <option value="90">{t('usage.days90')}</option>
         </SelectNative>
       </div>
 
       {summaryQuery.isPending ? (
-        <LoadingState label="Loading usage summary…" />
+        <LoadingState label={t('usage.loading')} />
       ) : summaryQuery.error ? (
         <ErrorState error={summaryQuery.error} onRetry={() => void summaryQuery.refetch()} />
       ) : data ? (

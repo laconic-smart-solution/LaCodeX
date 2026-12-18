@@ -6,6 +6,7 @@ import { adminApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
 import type { WorkspaceOut } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
+import { useI18n } from '@/i18n';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { CopyId } from '@/components/shared/CopyId';
 import { type ColumnDef, DataTable } from '@/components/shared/DataTable';
@@ -27,6 +28,7 @@ import { useUiStore } from '@/stores/ui';
 const PAGE_SIZE = 25;
 
 export function AdminWorkspacesPage() {
+  const { t } = useI18n();
   const { can } = useAuth();
   const queryClient = useQueryClient();
   const addToast = useUiStore((s) => s.addToast);
@@ -207,7 +209,7 @@ export function AdminWorkspacesPage() {
     <div className="mx-auto max-w-[1440px] space-y-6 p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-[28px] font-semibold tracking-tight">Workspaces</h1>
+          <h1 className="font-display text-[28px] font-semibold tracking-tight">{t('admin.workspaces')}</h1>
           <p className="text-sm text-muted-foreground">
             Inspect quotas, resource limits, and manage workspace backups.
           </p>
