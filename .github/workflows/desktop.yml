@@ -63,11 +63,28 @@ jobs:
             [ -f "$f" ] || continue
             name=$(basename "$f")
             echo "Uploading $name"
-            curl --fail --silent --show-error --retry 3 --retry-all-errors \
-              -H "Authorization: Bearer $FILE_SERVICE_TOKEN" \
-              -F "folderPath=lacodex/desktop/$GITHUB_RUN_NUMBER" \
-              -F "file=@${f};filename=${name}" \
-              "${FILE_SERVICE_URL%/}/api/file/v1/installer"
+            body=$(mktemp)
+            ok=0
+            for attempt in 1 2 3; do
+              code=$(curl -sS --show-error --http1.1 -H "Expect:" \
+                -H "Authorization: Bearer $FILE_SERVICE_TOKEN" \
+                -F "folderPath=lacodex/desktop/$GITHUB_RUN_NUMBER" \
+                -F "file=@${f};filename=${name}" \
+                -o "$body" -w "%{http_code}" \
+                "${FILE_SERVICE_URL%/}/api/file/v1/installer" || true)
+              if [ "$code" = "201" ]; then
+                ok=1
+                break
+              fi
+              echo "Upload attempt $attempt for $name returned HTTP $code"
+              cat "$body"
+              echo
+            done
+            if [ "$ok" != "1" ]; then
+              echo "::error::Upload of $name failed."
+              exit 1
+            fi
+            cat "$body"
             echo
             count=$((count + 1))
           done

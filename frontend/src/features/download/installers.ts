@@ -1,3 +1,5 @@
+import { apiDownload, apiFetch } from '@/api/client';
+
 export type InstallerFile = {
   originalFileName: string;
   relativePath: string;
@@ -5,26 +7,15 @@ export type InstallerFile = {
   modifiedAt?: string;
 };
 
-const FILE_SERVICE = (
-  import.meta.env.VITE_FILE_SERVICE_URL || 'https://pdn-api-files.laconic.co.th'
-).replace(/\/$/, '');
-
 export type PlatformId = 'windows' | 'mac' | 'linux';
 
-export function installerDownloadUrl(relativePath: string): string {
-  return `${FILE_SERVICE}/api/file/v1/installers/download?relativePath=${encodeURIComponent(relativePath)}`;
+export async function listInstallers(): Promise<InstallerFile[]> {
+  const body = await apiFetch<{ files?: InstallerFile[] }>('/desktop/installers');
+  return body.files ?? [];
 }
 
-export async function listInstallers(): Promise<InstallerFile[]> {
-  const response = await fetch(`${FILE_SERVICE}/api/file/v1/installers`);
-  const body = (await response.json()) as {
-    success?: boolean;
-    data?: { files?: InstallerFile[] };
-  };
-  if (!response.ok || body.success === false) {
-    throw new Error('Could not load installers');
-  }
-  return body.data?.files ?? [];
+export function downloadInstaller(file: InstallerFile): Promise<void> {
+  return apiDownload('/desktop/installers/download', { relativePath: file.relativePath }, file.originalFileName);
 }
 
 function extension(name: string): string {

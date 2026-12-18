@@ -1,13 +1,15 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { useI18n } from '@/i18n';
+import { isApiError } from '@/api/client';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { LoadingState } from '@/components/shared/LoadingState';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
+  downloadInstaller,
   formatInstallerSize,
-  installerDownloadUrl,
   latestInstaller,
   listInstallers,
   type InstallerFile,
@@ -77,6 +79,22 @@ function PlatformCard({
   action: string;
   empty: string;
 }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function onDownload() {
+    if (!file || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await downloadInstaller(file);
+    } catch (err) {
+      setError(isApiError(err) ? err.message : 'Download failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -90,12 +108,11 @@ function PlatformCard({
               {file.originalFileName}
             </p>
             <p className="text-xs text-muted-foreground">{formatInstallerSize(file.size)}</p>
-            <Button asChild>
-              <a href={installerDownloadUrl(file.relativePath)}>
-                <Download className="h-4 w-4" />
-                {action}
-              </a>
+            <Button type="button" disabled={busy} onClick={() => void onDownload()}>
+              <Download className="h-4 w-4" />
+              {action}
             </Button>
+            {error ? <p className="text-xs text-destructive">{error}</p> : null}
           </>
         ) : (
           <p className="text-sm text-muted-foreground">{empty}</p>

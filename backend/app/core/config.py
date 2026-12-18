@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     sso_base_url: str = "https://api-auths.laconic.co.th/v1"
     sso_jwks_url: str = "https://api-auths.laconic.co.th/v1/lcn-sso/auth/jwks.json"
     sso_application_code: str = "lacodex"
+    # File server that stores desktop installers. The browser never calls it directly.
+    file_service_base_url: str = "https://pdn-api-files.laconic.co.th"
     # Hosted checkout for the pricing site. Secret stays on the server.
     payni_base_url: str = "https://payni.io"
     payni_app_id: str = ""
