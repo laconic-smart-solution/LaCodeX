@@ -1,6 +1,6 @@
 name: Desktop app
 
-# Builds unsigned installers for Windows, macOS and Linux. Signing comes with release (phase 7).
+# Builds the unsigned macOS installer. Windows and Linux are built on our own machines.
 on:
   workflow_dispatch:
   push:
@@ -19,11 +19,7 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-22.04]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
@@ -40,18 +36,12 @@ jobs:
       - run: npm ci
         working-directory: desktop
       - name: Include Intel macOS Claude Code binary for universal build
-        if: runner.os == 'macOS'
         run: npm install --no-save --force @anthropic-ai/claude-agent-sdk-darwin-x64@0.3.341
         working-directory: desktop
       - run: npm test
         working-directory: desktop
       - name: Smoke test
-        if: runner.os != 'Linux'
         run: npm run test:smoke
-        working-directory: desktop
-      - name: Smoke test (virtual display)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a npm run test:smoke
         working-directory: desktop
       - run: npm run dist
         working-directory: desktop
@@ -71,7 +61,7 @@ jobs:
           fi
           version=$(node -p "require('./desktop/package.json').version")
           count=0
-          for f in desktop/release/*.exe desktop/release/*.dmg desktop/release/*.zip desktop/release/*.AppImage desktop/release/*.deb; do
+          for f in desktop/release/*.dmg desktop/release/*.zip; do
             [ -f "$f" ] || continue
             name=$(basename "$f")
             echo "Uploading $name"
