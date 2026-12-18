@@ -16,8 +16,20 @@ if exist .env (
 set "CSC_IDENTITY_AUTO_DISCOVERY=false"
 set "COREPACK_ENABLE_DOWNLOAD_PROMPT=0"
 
-where node >nul 2>&1 || (echo Node.js is not installed. Node 24 is what the workflow uses. & exit /b 1)
+where node >nul 2>&1 || (echo Node.js is not installed. Install Node.js 24, then run this again. & exit /b 1)
 where corepack >nul 2>&1 || (echo Corepack was not found. It ships with Node.js. & exit /b 1)
+for /f "tokens=1,2 delims=." %%A in ('node -p "process.versions.node"') do (
+  set "NODE_MAJOR=%%A"
+  set "NODE_MINOR=%%B"
+)
+if %NODE_MAJOR% LSS 22 goto oldnode
+if %NODE_MAJOR% EQU 22 if %NODE_MINOR% LSS 12 goto oldnode
+goto nodeok
+:oldnode
+echo Node.js is too old for Electron 45. Install Node.js 24, delete desktop\node_modules, and run this again.
+node -v
+exit /b 1
+:nodeok
 
 echo Preparing Yarn 4.16.0
 call corepack enable || exit /b 1

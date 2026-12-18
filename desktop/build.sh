@@ -24,8 +24,16 @@ root="$(cd .. && pwd)"
 export CSC_IDENTITY_AUTO_DISCOVERY=false
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
-command -v node >/dev/null || { echo "Node.js is not installed. Node 24 is what the workflow uses."; exit 1; }
+command -v node >/dev/null || { echo "Node.js is not installed. Install Node.js 24, then run this again."; exit 1; }
 command -v corepack >/dev/null || { echo "Corepack was not found. It ships with Node.js."; exit 1; }
+node_ver="$(node -p "process.versions.node")"
+node_major="${node_ver%%.*}"
+node_rest="${node_ver#*.}"
+node_minor="${node_rest%%.*}"
+if (( node_major < 22 || (node_major == 22 && node_minor < 12) )); then
+  echo "Node.js ${node_ver} is too old for Electron 45. Install Node.js 24, delete desktop/node_modules, and run this again."
+  exit 1
+fi
 
 echo "Preparing Yarn 4.16.0"
 corepack enable
