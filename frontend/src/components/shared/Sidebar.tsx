@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ChevronDown,
   ChevronRight,
+  Download,
   Laptop,
   type LucideIcon,
   LogOut,
@@ -449,9 +450,22 @@ export function Sidebar({
         )}
       </div>
 
+      <div className="border-t border-border p-2">
+        <Link
+          to="/download"
+          title={t('nav.downloadApp')}
+          aria-label={t('nav.downloadApp')}
+          className={cn(
+            'mb-1 flex items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] font-medium text-foreground hover:bg-accent',
+            collapsed && 'justify-center px-1.5',
+          )}
+        >
+          <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {!collapsed && <span className="truncate">{t('nav.downloadApp')}</span>}
+        </Link>
       <div
         className={cn(
-          'flex items-center gap-1 border-t border-border p-2',
+          'flex items-center gap-1',
           collapsed && 'flex-col',
         )}
       >
@@ -514,6 +528,7 @@ export function Sidebar({
           {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </button>
         <LanguageMenu />
+      </div>
       </div>
       {canLocal && (
         <NewLocalSessionDialog open={localDialogOpen} onOpenChange={setLocalDialogOpen} />
