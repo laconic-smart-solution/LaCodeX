@@ -211,6 +211,7 @@ export function LoginPage() {
   const [otpEmail, setOtpEmail] = useState<string | null>(null);
   const [otp, setOtp] = useState('');
   const triedOtp = useRef('');
+  const verifyingOtp = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<{ message: string; code?: string; requestId?: string | null } | null>(
     null,
@@ -285,7 +286,8 @@ export function LoginPage() {
   };
 
   const verifyCode = async (code: string) => {
-    if (!otpEmail || code.length !== OTP_LENGTH || submitting || triedOtp.current === code) return;
+    if (!otpEmail || code.length !== OTP_LENGTH || verifyingOtp.current || triedOtp.current === code) return;
+    verifyingOtp.current = true;
     triedOtp.current = code;
     setSubmitting(true);
     setError(null);
@@ -298,6 +300,8 @@ export function LoginPage() {
           : '/usage';
       navigate(from === '/' ? defaultRoute : from, { replace: true });
     } catch (err) {
+      const cancelled = err instanceof Error && /cancel/i.test(`${err.name} ${err.message}`);
+      if (cancelled) return;
       triedOtp.current = '';
       setOtp('');
       if (isApiError(err)) {
@@ -306,6 +310,7 @@ export function LoginPage() {
         setError({ message: err instanceof Error ? err.message : 'Verification failed' });
       }
     } finally {
+      verifyingOtp.current = false;
       setSubmitting(false);
     }
   };

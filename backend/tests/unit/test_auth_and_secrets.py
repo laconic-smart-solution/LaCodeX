@@ -97,6 +97,30 @@ def test_sso_jwt_accepts_authorize_server_claims():
     assert identity.provider == "sso"
 
 
+def test_sso_jwt_accepts_numeric_subject():
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    from app.security.auth import SsoJwtAuthProvider
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    token = jwt.encode(
+        {"sub": 42, "userid": 42, "email": "ada@example.com", "azp": "lacodex"},
+        key,
+        algorithm="RS256",
+    )
+    auth = SsoJwtAuthProvider("https://auth.example/jwks.json", "lacodex")
+
+    class _Key:
+        def __init__(self) -> None:
+            self.key = key.public_key()
+
+    auth._jwks = type("JWKS", (), {"get_signing_key_from_jwt": lambda self, _token: _Key()})()
+    identity = auth.verify(token)
+    assert identity.subject == "42"
+    assert identity.email == "ada@example.com"
+
+
 def test_sso_jwt_rejects_other_application_and_refresh_tokens():
     import jwt
     from cryptography.hazmat.primitives.asymmetric import rsa

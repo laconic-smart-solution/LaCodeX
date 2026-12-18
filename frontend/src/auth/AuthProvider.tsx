@@ -110,10 +110,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAccessToken(accessToken, expiresAt);
       setHasToken(true);
       setTrustedHeaderUnauthenticated(false);
-      return queryClient.fetchQuery({
-        queryKey: queryKeys.me,
-        queryFn: () => usersApi.me(),
-      });
+      const me = await usersApi.me();
+      queryClient.setQueryData(queryKeys.me, me);
+      return me;
     },
     [queryClient],
   );

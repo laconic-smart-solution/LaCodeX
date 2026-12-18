@@ -142,7 +142,8 @@ class SsoJwtAuthProvider(AuthProvider):
                 token,
                 key,
                 algorithms=["RS256"],
-                options={"verify_aud": False, "verify_iss": False},
+                # The authorize server sends a numeric subject. PyJWT rejects that unless this is off.
+                options={"verify_aud": False, "verify_iss": False, "verify_sub": False},
             )
         except Exception as exc:
             raise AuthenticationError("Invalid token") from exc
