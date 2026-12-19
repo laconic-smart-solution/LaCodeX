@@ -41,7 +41,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SelectNative } from '@/components/ui/select-native';
 import { Textarea } from '@/components/ui/textarea';
-import { ApprovalDialog } from '@/features/approvals/ApprovalDialog';
 import {
   AttachButton,
   PendingAttachments,
@@ -178,6 +177,10 @@ export function LocalSessionPage() {
   const [hostState, setHostState] = useState<'idle' | 'connecting' | 'connected' | 'disconnected' | 'error'>('idle');
   const [hostError, setHostError] = useState<string | null>(null);
   const [prompt, setPrompt] = useState('');
+  const [pendingConnect, setPendingConnect] = useState<{
+    content: string;
+    files: Array<{ name: string; data: ArrayBuffer }>;
+  } | null>(null);
   // Older desktop builds ignore files, so the button only shows when they are supported.
   const canAttach = Boolean(localAgent?.attachments);
   const attach = useAttachments(canAttach);
@@ -564,10 +567,42 @@ export function LocalSessionPage() {
         data: await i.file.arrayBuffer(),
       })),
     );
+    if (localAgent.mcp?.connect && /\btiktok\b/i.test(content) && /\b(connect|link|log ?in|sign in)\b/i.test(content)) {
+      const servers = await localAgent.mcp.list();
+      if (!servers.some((server) => server.name === 'tiktok')) {
+        setPendingConnect({ content, files });
+        return;
+      }
+    }
     const res = await localAgent.sendPrompt(sessionId, content, files.length ? files : undefined);
     if (!res.ok) {
       setPrompt(content);
       attach.setItems(pending);
+      addToast({
+        title: 'Could not send prompt',
+        description: res.error || 'Local agent host is not ready.',
+        variant: 'error',
+      });
+    }
+  };
+
+  const approveTikTok = async () => {
+    if (!sessionId || !localAgent?.mcp?.connect || !pendingConnect) return;
+    const held = pendingConnect;
+    setPendingConnect(null);
+    const connected = await localAgent.mcp.connect('tiktok');
+    if (!connected.ok) {
+      setPrompt(held.content);
+      addToast({
+        title: 'Could not connect TikTok',
+        description: connected.error || 'The connection was not saved.',
+        variant: 'error',
+      });
+      return;
+    }
+    const res = await localAgent.sendPrompt(sessionId, held.content, held.files.length ? held.files : undefined);
+    if (!res.ok) {
+      setPrompt(held.content);
       addToast({
         title: 'Could not send prompt',
         description: res.error || 'Local agent host is not ready.',
@@ -791,9 +826,36 @@ export function LocalSessionPage() {
                     key={item.key}
                     item={item}
                     onOpenFile={localAgent ? (p) => void openLocalFile(p) : undefined}
+                    pendingApprovals={stream?.pendingApprovals}
+                    submittingApproval={submittingApproval}
+                    onDecideApproval={(id, decision, msg) => void handleDecideApproval(id, decision, msg)}
                   />
                 ))
               )}
+              {pendingConnect ? (
+                <div className="rounded-xl border border-primary/40 bg-card p-3 text-sm">
+                  <p className="font-medium">Connect TikTok?</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    I will connect your TikTok account. You sign in with TikTok, then I continue.
+                  </p>
+                  <div className="mt-3 flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setPrompt(pendingConnect.content);
+                        setPendingConnect(null);
+                      }}
+                    >
+                      Deny
+                    </Button>
+                    <Button type="button" size="sm" onClick={() => void approveTikTok()}>
+                      Approve
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -1136,11 +1198,6 @@ export function LocalSessionPage() {
         </>
       )}
 
-      <ApprovalDialog
-        approval={activeApproval}
-        submitting={submittingApproval}
-        onDecide={(id, decision, msg) => void handleDecideApproval(id, decision, msg)}
-      />
     </div>
   );
 }

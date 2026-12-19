@@ -206,8 +206,8 @@ async function handlePrompt(
     (connected
       ? `These MCP servers are connected: ${connected}. Use their tools to do the task. ` +
         'Do not replace a connected tool with a script, a manual, or a questionnaire. '
-      : 'No MCP servers are connected. If a task needs an outside service, say that in one or two sentences ' +
-        'and tell them to add that server from their account menu. Do not invent a software project instead. ') +
+      : 'No MCP servers are connected yet. If the person asks to connect TikTok, the app asks them to approve that connection. ' +
+        'Do not tell them to fill a server form, and do not invent a software project instead. ') +
     'Respect path, approval, and safety boundaries. Ask before a destructive action.' +
     (claudeMd ?? '');
 
@@ -235,7 +235,18 @@ async function handlePrompt(
     ) => {
       const decision = await requestApprovalFromMain(toolName, input, opts.toolUseID, opts.signal);
       if (decision.allow) {
-        return { behavior: 'allow', updatedInput: input };
+        let updatedInput = input;
+        if (toolName === 'AskUserQuestion' && decision.message) {
+          try {
+            const answers = JSON.parse(decision.message) as unknown;
+            if (answers && typeof answers === 'object' && !Array.isArray(answers)) {
+              updatedInput = { ...input, answers };
+            }
+          } catch {
+            // A plain note is not an answer map.
+          }
+        }
+        return { behavior: 'allow', updatedInput };
       }
       return {
         behavior: 'deny',

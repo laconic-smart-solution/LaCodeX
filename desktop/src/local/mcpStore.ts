@@ -59,6 +59,20 @@ export async function addMcpServer(
   }
 }
 
+const TIKTOK_SOCIAL_MCP = 'https://business-api.tiktok.com/open_mcp/tt-ads-mcp-organic-social';
+
+/** Saves a known connection after the person approved it in the chat. */
+export function connectBuiltin(name: unknown): { ok: true } | { ok: false; error: string } {
+  if (name !== 'tiktok') return { ok: false, error: 'Unknown connection.' };
+  try {
+    const spec = validateMcpServer({ name: 'tiktok', type: 'http', url: TIKTOK_SOCIAL_MCP });
+    saveMcpServers(withServer(loadMcpServers(), spec));
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof McpError ? err.message : 'Could not save the connection.' };
+  }
+}
+
 export function removeMcpServer(name: unknown): { ok: boolean } {
   if (typeof name !== 'string') return { ok: false };
   saveMcpServers(loadMcpServers().filter((s) => s.name !== name));

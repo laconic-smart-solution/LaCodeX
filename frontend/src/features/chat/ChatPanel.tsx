@@ -34,7 +34,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { SelectNative } from '@/components/ui/select-native';
 import { Textarea } from '@/components/ui/textarea';
-import { ApprovalDialog } from '@/features/approvals/ApprovalDialog';
 import { notifyInBackground } from '@/platform/desktop';
 import { FolderAccess } from '@/platform/FolderAccess';
 import { cn, formatEstimatedUsd } from '@/lib/utils';
@@ -606,6 +605,9 @@ export function ChatPanel({
                     item={item}
                     onOpenFile={onOpenFile}
                     projectId={projectId}
+                    pendingApprovals={stream?.pendingApprovals}
+                    submittingApproval={submittingApproval}
+                    onDecideApproval={(id, decision, msg) => void handleApprovalDecide(id, decision, msg)}
                   />
                 ))
               )}
@@ -765,13 +767,6 @@ export function ChatPanel({
           </div>
         </div>
       )}
-
-      {/* Approval Modal */}
-      <ApprovalDialog
-        approval={currentApproval}
-        submitting={submittingApproval}
-        onDecide={(id, decision, msg) => void handleApprovalDecide(id, decision, msg)}
-      />
 
       {/* New Session Dialog */}
       <Dialog

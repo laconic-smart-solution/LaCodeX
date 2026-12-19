@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('laconicDesktop', {
       list: () => ipcRenderer.invoke('desktop:mcp-list'),
       add: (server: unknown) => ipcRenderer.invoke('desktop:mcp-add', server),
       remove: (name: string) => ipcRenderer.invoke('desktop:mcp-remove', name),
+      connect: (name: string) => ipcRenderer.invoke('desktop:mcp-connect', name),
     },
     decideApproval: (
       sessionId: string,

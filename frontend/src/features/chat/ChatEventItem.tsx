@@ -33,7 +33,8 @@ import type {
   UsageEventData,
   UserMessageData,
 } from '@/realtime/types';
-import type { TimelineItem } from '@/stores/sessionEvents';
+import { ApprovalDialog } from '@/features/approvals/ApprovalDialog';
+import type { PendingApproval, TimelineItem } from '@/stores/sessionEvents';
 import { MarkdownMessage } from './MarkdownMessage';
 import { ToolCard } from './ToolCard';
 import { SentAttachments } from './attachments';
@@ -65,9 +66,19 @@ export interface ChatEventItemProps {
   onOpenFile?: (path: string) => void;
   /** Server project of the session, used to show image attachments. */
   projectId?: string;
+  pendingApprovals?: Record<string, PendingApproval>;
+  submittingApproval?: boolean;
+  onDecideApproval?: (approvalId: string, decision: 'approve' | 'deny', message?: string) => void;
 }
 
-export function ChatEventItem({ item, onOpenFile, projectId }: ChatEventItemProps) {
+export function ChatEventItem({
+  item,
+  onOpenFile,
+  projectId,
+  pendingApprovals,
+  submittingApproval,
+  onDecideApproval,
+}: ChatEventItemProps) {
   if (item.kind === 'tool') {
     return (
       <ToolCard
@@ -187,6 +198,16 @@ export function ChatEventItem({ item, onOpenFile, projectId }: ChatEventItemProp
 
     case 'permission_request': {
       const d = event.data as unknown as PermissionRequestData;
+      const pending = pendingApprovals?.[d.approval_id];
+      if (pending && onDecideApproval) {
+        return (
+          <ApprovalDialog
+            approval={pending}
+            submitting={submittingApproval}
+            onDecide={onDecideApproval}
+          />
+        );
+      }
       return (
         <div className="flex items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
           <div className="flex items-center gap-2">
