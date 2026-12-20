@@ -155,8 +155,8 @@ export interface DesktopBridge {
   localAgent?: DesktopLocalAgent;
   platform: string;
   serverUrl: string | null;
-  savedToken: { token: string; expiresAt: number } | null;
-  saveToken: (token: string, expiresAt: number) => void;
+  savedToken: { token: string; expiresAt: number; refreshToken?: string | null } | null;
+  saveToken: (token: string, expiresAt: number, refreshToken?: string | null) => void;
   clearToken: () => void;
   onOpenLink: (callback: (link: DesktopLink) => void) => () => void;
   focusWindow: () => void;

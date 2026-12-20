@@ -1,3 +1,4 @@
+import { ensureFreshAccessToken, refreshSession } from '@/auth/refresh';
 import { getAccessToken, usesBearerToken } from '@/auth/tokenStorage';
 import type { SocketConnectionState } from '@/stores/ui';
 import type { AgentClientFrame, AgentServerFrame, SessionEventEnvelope } from './types';
@@ -71,6 +72,7 @@ export class AgentSocket {
   private reconnectAttempts = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private refreshedAfterUnauthorized = false;
 
   constructor(options: AgentSocketOptions) {
     this.sessionId = options.sessionId;
@@ -128,6 +130,12 @@ export class AgentSocket {
 
   private openSocket(): void {
     this.setState(this.reconnectAttempts > 0 ? 'reconnecting' : 'connecting');
+    void ensureFreshAccessToken().finally(() => {
+      if (!this.closedByClient) this.openSocketNow();
+    });
+  }
+
+  private openSocketNow(): void {
     const afterSequence = this.callbacks.getLastSequence();
     const url = buildWsUrl(`/agent/${this.sessionId}`, {
       after_sequence: afterSequence,
@@ -147,6 +155,7 @@ export class AgentSocket {
     socket.onopen = () => {
       if (this.ws !== socket) return;
       this.reconnectAttempts = 0;
+      this.refreshedAfterUnauthorized = false;
       this.setState('connected');
       this.startPing();
     };
@@ -179,6 +188,14 @@ export class AgentSocket {
       if (FATAL_CLOSE_CODES.has(ev.code)) {
         this.setState('error');
         if (ev.code === 4401) {
+          if (!this.refreshedAfterUnauthorized) {
+            this.refreshedAfterUnauthorized = true;
+            void refreshSession().then((renewed) => {
+              if (renewed && !this.closedByClient) this.openSocket();
+              else this.callbacks.onUnauthorized?.();
+            });
+            return;
+          }
           this.callbacks.onUnauthorized?.();
         } else {
           this.callbacks.onFatalClose?.(ev.code, ev.reason || `Closed (${ev.code})`);

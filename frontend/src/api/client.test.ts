@@ -7,7 +7,7 @@ import {
   getExplanatoryErrorMessage,
   setApiHandlers,
 } from '@/api/client';
-import { clearAccessToken, setAccessToken } from '@/auth/tokenStorage';
+import { clearAccessToken, getAccessToken, setAccessToken } from '@/auth/tokenStorage';
 import { server } from '@/test/msw/server';
 
 describe('API client', () => {
@@ -79,6 +79,43 @@ describe('API client', () => {
 
     await expect(apiFetch('/users/me')).rejects.toBeInstanceOf(ApiError);
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it('renews an expired session and retries the request', async () => {
+    const onUnauthorized = vi.fn();
+    setApiHandlers({ onUnauthorized });
+    setAccessToken('expired-token', Math.floor(Date.now() / 1000) - 5, 'refresh-1');
+    const later = Math.floor(Date.now() / 1000) + 120;
+    let seenAuth: string | null = null;
+
+    server.use(
+      http.post('/api/v1/auth/sso/refresh', async ({ request }) => {
+        const body = (await request.json()) as { refresh_token: string };
+        if (body.refresh_token !== 'refresh-1') return new HttpResponse(null, { status: 401 });
+        return HttpResponse.json({
+          otp_required: false,
+          access_token: 'fresh-token',
+          refresh_token: 'refresh-2',
+          expires_at: later,
+        });
+      }),
+      http.get('/api/v1/users/me', ({ request }) => {
+        seenAuth = request.headers.get('authorization');
+        if (seenAuth !== 'Bearer fresh-token') {
+          return HttpResponse.json(
+            { error: { code: 'UNAUTHENTICATED', message: 'Invalid token', details: null, request_id: 'req-401' } },
+            { status: 401 },
+          );
+        }
+        return HttpResponse.json({ id: 'u-1', username: 'alice' });
+      }),
+    );
+
+    const data = await apiFetch<{ username: string }>('/users/me');
+    expect(data.username).toBe('alice');
+    expect(seenAuth).toBe('Bearer fresh-token');
+    expect(getAccessToken()).toBe('fresh-token');
+    expect(onUnauthorized).not.toHaveBeenCalled();
   });
 
   it('extracts field errors from VALIDATION_FAILED details', () => {

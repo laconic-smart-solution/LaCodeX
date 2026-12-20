@@ -14,6 +14,7 @@ import {
   getServerUrl,
   loadSessionDeviceToken,
   loadToken,
+  saveToken,
   saveDeviceIdForServer,
   saveSessionDeviceToken,
 } from '../store';
@@ -117,12 +118,13 @@ export async function pickProjectFolder(
 async function serverApiFetch(
   apiPath: string,
   init: { method?: string; body?: unknown } = {},
+  retried = false,
 ): Promise<{ ok: boolean; status: number; data: unknown }> {
   const server = getServerUrl();
   if (!server) return { ok: false, status: 503, data: { error: { code: 'NO_SERVER', message: 'No server configured' } } };
   const headers: Record<string, string> = { Accept: 'application/json' };
-  const auth = loadToken();
-  if (auth?.token) headers.Authorization = `Bearer ${auth.token}`;
+  const auth = await currentAccessToken(server);
+  if (auth) headers.Authorization = `Bearer ${auth}`;
   let body: string | undefined;
   if (init.body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -140,7 +142,49 @@ async function serverApiFetch(
   } catch {
     data = null;
   }
+  if (!retried && resp.status === 401 && (await renewDesktopSession(server))) {
+    return serverApiFetch(apiPath, init, true);
+  }
   return { ok: resp.ok, status: resp.status, data };
+}
+
+let desktopRefresh: Promise<boolean> | null = null;
+
+async function currentAccessToken(server: string): Promise<string | null> {
+  const auth = loadToken();
+  if (!auth) return null;
+  if (auth.expiresAt - Date.now() / 1000 > 60) return auth.token;
+  if (auth.refreshToken && (await renewDesktopSession(server))) return loadToken()?.token ?? null;
+  return auth.expiresAt > Date.now() / 1000 ? auth.token : null;
+}
+
+function renewDesktopSession(server: string): Promise<boolean> {
+  desktopRefresh ??= (async () => {
+    const auth = loadToken();
+    if (!auth?.refreshToken) return false;
+    try {
+      const resp = await net.fetch(`${server}/api/v1/auth/sso/refresh`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: auth.refreshToken }),
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!resp.ok) return false;
+      const data = (await resp.json()) as { access_token?: string; refresh_token?: string; expires_at?: number };
+      if (!data.access_token || typeof data.expires_at !== 'number') return false;
+      saveToken({
+        token: data.access_token,
+        expiresAt: data.expires_at,
+        refreshToken: data.refresh_token || auth.refreshToken,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  })().finally(() => {
+    desktopRefresh = null;
+  });
+  return desktopRefresh;
 }
 
 export async function ensureRegisteredDevice(): Promise<

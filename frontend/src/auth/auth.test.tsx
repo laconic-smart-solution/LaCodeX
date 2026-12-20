@@ -41,6 +41,12 @@ describe('Auth flow and token storage', () => {
     expect(getAccessToken()).toBeNull();
   });
 
+  it('keeps the refresh token after the access token expires', () => {
+    setAccessToken('tok-expired', Math.floor(Date.now() / 1000) - 10, 'refresh-keep');
+    expect(getAccessToken()).toBeNull();
+    expect(sessionStorage.getItem('laconic_refresh_token')).toBe('refresh-keep');
+  });
+
   it('logs in via dev-token, loads /users/me permissions, and logs out cleanly', async () => {
     const user = userEvent.setup();
     server.use(

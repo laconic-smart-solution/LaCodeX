@@ -135,8 +135,13 @@ class SsoSessionOut(BaseModel):
     otp_required: bool
     email: str | None = None
     access_token: str | None = None
+    refresh_token: str | None = None
     token_type: str = "bearer"  # noqa: S105
     expires_at: int | None = None
+
+
+class SsoRefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=1, max_length=16384)
 
 
 class SsoOtpRequest(BaseModel):

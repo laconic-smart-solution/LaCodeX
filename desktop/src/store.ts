@@ -10,6 +10,7 @@ import { normalizeServerUrl } from './urls';
 export interface SavedToken {
   token: string;
   expiresAt: number;
+  refreshToken?: string | null;
 }
 
 const file = (name: string) => path.join(app.getPath('userData'), name);
@@ -46,18 +47,19 @@ export function saveToken(value: SavedToken): void {
   fs.writeFileSync(file('token.bin'), data, { mode: 0o600 });
 }
 
-/** The token for the current server only; expired or unreadable ones are dropped. */
+/** The token for the current server only. An expired access token is kept when a refresh token can renew it. */
 export function loadToken(): SavedToken | null {
   try {
     const saved = JSON.parse(
       safeStorage.decryptString(fs.readFileSync(file('token.bin'))),
     ) as SavedToken & { server: string };
     if (saved.server !== getServerUrl()) return null;
-    if (Date.now() / 1000 >= saved.expiresAt) {
+    const refreshToken = typeof saved.refreshToken === 'string' && saved.refreshToken ? saved.refreshToken : null;
+    if (Date.now() / 1000 >= saved.expiresAt && !refreshToken) {
       clearToken();
       return null;
     }
-    return { token: saved.token, expiresAt: saved.expiresAt };
+    return { token: saved.token, expiresAt: saved.expiresAt, refreshToken };
   } catch {
     return null;
   }

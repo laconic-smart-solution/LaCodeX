@@ -25,11 +25,12 @@ import { SsoOtpRequired } from './sso';
 import {
   type AuthMode,
   clearAccessToken,
-  getAccessToken,
   getAuthMode,
+  hasSession,
   setAccessToken,
   usesBearerToken,
 } from './tokenStorage';
+import { ensureFreshAccessToken } from './refresh';
 
 export interface AuthContextValue {
   user: MeOut | null;
@@ -53,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const authMode = getAuthMode();
   const [hasToken, setHasToken] = useState<boolean>(() =>
-    usesBearerToken() ? Boolean(getAccessToken()) : true,
+    usesBearerToken() ? hasSession() : true,
   );
   const [trustedHeaderUnauthenticated, setTrustedHeaderUnauthenticated] = useState(false);
 
@@ -105,9 +106,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     staleTime: 60_000,
   });
 
+  useEffect(() => {
+    if (!usesBearerToken() || !hasToken) return;
+    const renew = () => {
+      void ensureFreshAccessToken();
+    };
+    renew();
+    const timer = window.setInterval(renew, 30_000);
+    return () => window.clearInterval(timer);
+  }, [hasToken]);
+
   const adoptToken = useCallback(
-    async (accessToken: string, expiresAt: number): Promise<MeOut> => {
-      setAccessToken(accessToken, expiresAt);
+    async (accessToken: string, expiresAt: number, refreshToken?: string | null): Promise<MeOut> => {
+      setAccessToken(accessToken, expiresAt, refreshToken ?? null);
       setHasToken(true);
       setTrustedHeaderUnauthenticated(false);
       const me = await usersApi.me();
@@ -122,7 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (session.otp_required || !session.access_token || session.expires_at == null) {
         throw new SsoOtpRequired(session.email || fallbackEmail);
       }
-      return adoptToken(session.access_token, session.expires_at);
+      return adoptToken(session.access_token, session.expires_at, session.refresh_token);
     },
     [adoptToken],
   );

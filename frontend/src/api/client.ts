@@ -1,4 +1,5 @@
-import { getAccessToken, usesBearerToken } from '@/auth/tokenStorage';
+import { ensureFreshAccessToken, refreshSession } from '@/auth/refresh';
+import { usesBearerToken } from '@/auth/tokenStorage';
 import type { ErrorResponse } from './types';
 
 export const API_BASE = '/api/v1';
@@ -111,6 +112,7 @@ export interface ApiFetchOptions extends Omit<RequestInit, 'body'> {
   timeoutMs?: number;
   skipAuth?: boolean;
   suppressGlobalError?: boolean;
+  retriedAfterRefresh?: boolean;
 }
 
 export function buildApiUrl(
@@ -137,6 +139,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     timeoutMs = DEFAULT_TIMEOUT_MS,
     skipAuth = false,
     suppressGlobalError = false,
+    retriedAfterRefresh = false,
     headers: customHeaders,
     signal: externalSignal,
     ...rest
@@ -147,7 +150,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   headers.set('Accept', 'application/json');
 
   if (!skipAuth && usesBearerToken()) {
-    const token = getAccessToken();
+    const token = await ensureFreshAccessToken();
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
     }
@@ -222,6 +225,9 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     });
 
     if (apiErr.status === 401 || apiErr.code === 'UNAUTHENTICATED') {
+      if (!skipAuth && !retriedAfterRefresh && (await refreshSession())) {
+        return apiFetch<T>(path, { ...options, retriedAfterRefresh: true });
+      }
       onUnauthorizedListener?.();
     } else if (!suppressGlobalError) {
       onGlobalErrorListener?.(apiErr);
@@ -247,11 +253,17 @@ export async function apiBlob(
   const url = buildApiUrl(path, query);
   const headers = new Headers();
   if (usesBearerToken()) {
-    const token = getAccessToken();
+    const token = await ensureFreshAccessToken();
     if (token) headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(url, { headers });
+  let response = await fetch(url, { headers });
+  if (response.status === 401 && usesBearerToken() && (await refreshSession())) {
+    const retryHeaders = new Headers();
+    const token = await ensureFreshAccessToken();
+    if (token) retryHeaders.set('Authorization', `Bearer ${token}`);
+    response = await fetch(url, { headers: retryHeaders });
+  }
   if (!response.ok) {
     let code = `HTTP_${response.status}`;
     let message = 'Download failed';

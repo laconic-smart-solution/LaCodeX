@@ -14,6 +14,7 @@ from app.schemas.users import (
     DevTokenRequest,
     RegisterRequest,
     SsoOtpRequest,
+    SsoRefreshRequest,
     SsoResendRequest,
     SsoSessionOut,
     TokenOut,
@@ -116,6 +117,7 @@ def _session_out(account: AuthorizeAccount) -> SsoSessionOut:
         otp_required=False,
         email=account.email or None,
         access_token=account.access_token,
+        refresh_token=account.refresh_token,
         expires_at=int(time.time()) + expires_in,
     )
 
@@ -192,6 +194,22 @@ async def sso_verify_otp(body: SsoOtpRequest, container: ContainerDep) -> SsoSes
         raise RateLimitedError("Too many verification attempts. Wait a few minutes and try again.")
     account = await client.verify_otp(clean_email, clean_otp)
     return _session_out(account)
+
+
+@router.post("/sso/refresh", response_model=SsoSessionOut, summary="Renew an authorize-server access token")
+async def sso_refresh(body: SsoRefreshRequest, container: ContainerDep, ctx: CtxDep) -> SsoSessionOut:
+    client = _authorize_client(container)
+    ip = ctx.ip_address or "unknown"
+    if await container.broker.incr_window(f"ratelimit:sso-refresh:{ip}", 60) > 30:
+        raise RateLimitedError("Too many session renewals. Wait a minute and try again.")
+    tokens = await client.refresh(body.refresh_token.strip())
+    expires_in = tokens.expires_in or 3600
+    return SsoSessionOut(
+        otp_required=False,
+        access_token=tokens.access_token,
+        refresh_token=tokens.refresh_token or body.refresh_token.strip(),
+        expires_at=int(time.time()) + expires_in,
+    )
 
 
 @router.post("/sso/resend-otp", response_model=Message, summary="Send another authorize-server verification code")

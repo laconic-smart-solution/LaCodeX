@@ -59,7 +59,7 @@ async def test_sign_up_and_verify_otp_return_a_token():
             200,
             json=_account(
                 otpVerified=True,
-                token={"access_token": "access-1", "expires_in": 120},
+                token={"access_token": "access-1", "refresh_token": "refresh-1", "expires_in": 120},
             ),
         )
 
@@ -71,7 +71,28 @@ async def test_sign_up_and_verify_otp_return_a_token():
     verified = await client.verify_otp("ada@example.com", "123456")
     assert verified.otp_verified is True
     assert verified.access_token == "access-1"
+    assert verified.refresh_token == "refresh-1"
     assert verified.expires_in == 120
+
+
+@pytest.mark.asyncio
+async def test_refresh_sends_the_refresh_token_and_application_code():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        seen["header"] = request.headers.get("X-Application-Code")
+        return httpx.Response(
+            200,
+            json={"success": 1, "data": {"access_token": "access-2", "refresh_token": "refresh-2", "expires_in": 120}},
+        )
+
+    tokens = await _client(handler).refresh("refresh-1")
+    assert seen["url"] == "https://auth.example/v1/lcn-sso/auth/refresh?refreshToken=refresh-1"
+    assert seen["header"] == "lacodex"
+    assert tokens.access_token == "access-2"
+    assert tokens.refresh_token == "refresh-2"
+    assert tokens.expires_in == 120
 
 
 @pytest.mark.asyncio

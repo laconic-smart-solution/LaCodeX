@@ -160,10 +160,14 @@ function registerIpc(): void {
       : { serverUrl: null, token: null };
   });
   ipcMain.on('desktop:save-token', (event, value: unknown) => {
-    const data = value as { token?: unknown; expiresAt?: unknown } | null;
-    if (!fromApp(event) || typeof data?.token !== 'string' || data.token.length > 4096) return;
+    const data = value as { token?: unknown; expiresAt?: unknown; refreshToken?: unknown } | null;
+    if (!fromApp(event) || typeof data?.token !== 'string' || data.token.length > 16384) return;
     if (typeof data.expiresAt !== 'number') return;
-    saveToken({ token: data.token, expiresAt: data.expiresAt });
+    const refreshToken =
+      typeof data.refreshToken === 'string' && data.refreshToken.length > 0 && data.refreshToken.length <= 16384
+        ? data.refreshToken
+        : null;
+    saveToken({ token: data.token, expiresAt: data.expiresAt, refreshToken });
   });
   ipcMain.on('desktop:clear-token', (event) => {
     if (fromApp(event)) {

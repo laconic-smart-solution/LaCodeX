@@ -40,7 +40,7 @@ describe('Terminal frame formatting & TerminalSocket', () => {
     expect(err.text).toContain('COMMAND_BLOCKED');
   });
 
-  it('sends exec/input/eof/kill frames and stops reconnecting on 4403', () => {
+  it('sends exec/input/eof/kill frames and stops reconnecting on 4403', async () => {
     const sent: string[] = [];
     let mockWs: WebSocketLike | null = null;
     const onFrame = vi.fn<(f: TerminalServerFrame) => void>();
@@ -64,6 +64,7 @@ describe('Terminal frame formatting & TerminalSocket', () => {
     });
 
     sock.connect();
+    await vi.waitFor(() => expect(mockWs).not.toBeNull());
     mockWs!.onopen?.(new Event('open'));
 
     sock.exec('python --version', 60);

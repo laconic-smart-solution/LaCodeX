@@ -4,15 +4,15 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 const initial = ipcRenderer.sendSync('desktop:init') as {
   serverUrl: string | null;
-  token: { token: string; expiresAt: number } | null;
+  token: { token: string; expiresAt: number; refreshToken?: string | null } | null;
 };
 
 contextBridge.exposeInMainWorld('laconicDesktop', {
   platform: process.platform,
   serverUrl: initial.serverUrl,
   savedToken: initial.token,
-  saveToken: (token: string, expiresAt: number) =>
-    ipcRenderer.send('desktop:save-token', { token, expiresAt }),
+  saveToken: (token: string, expiresAt: number, refreshToken?: string | null) =>
+    ipcRenderer.send('desktop:save-token', { token, expiresAt, refreshToken }),
   clearToken: () => ipcRenderer.send('desktop:clear-token'),
   /** Called for laconic:// links, including one that started the app. */
   onOpenLink: (callback: (link: { kind: string; id: string }) => void) => {

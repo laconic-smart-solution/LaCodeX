@@ -5,6 +5,7 @@ export interface SsoSessionOut {
   otp_required: boolean;
   email?: string | null;
   access_token?: string | null;
+  refresh_token?: string | null;
   token_type?: string;
   expires_at?: number | null;
 }

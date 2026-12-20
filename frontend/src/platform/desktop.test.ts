@@ -26,7 +26,7 @@ describe('desktop app', () => {
     expect(buildWsUrl('/agent/1')).toBe('wss://ai.example.com/base/api/v1/agent/1?access_token=saved');
 
     setAccessToken('fresh', later);
-    expect(bridge.saveToken).toHaveBeenCalledWith('fresh', later);
+    expect(bridge.saveToken).toHaveBeenCalledWith('fresh', later, null);
     expect(sessionStorage.getItem('laconic_dev_token')).toBeNull();
 
     clearAccessToken();
@@ -48,6 +48,7 @@ describe('requests for this computer', () => {
       new AgentSocket({ sessionId: 's1', callbacks: { getLastSequence: () => 0 }, wsFactory: factory }).connect();
 
     connect();
+    await vi.waitFor(() => expect(sockets).toHaveLength(1));
     expect(sockets[0].url).not.toContain('bridge');
 
     const request = vi.fn().mockResolvedValue({ ok: true, result: 'body' });
@@ -62,6 +63,7 @@ describe('requests for this computer', () => {
       pc: { request, folders: vi.fn(), addFolder: vi.fn(), removeFolder: vi.fn() },
     };
     connect();
+    await vi.waitFor(() => expect(sockets).toHaveLength(2));
     expect(sockets[1].url).toContain('bridge=1');
     sockets[1].onmessage?.({
       data: JSON.stringify({
