@@ -226,6 +226,7 @@ export function LocalSessionPage() {
     content: string;
     files: Array<{ name: string; data: ArrayBuffer }>;
   } | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
   // Older desktop builds ignore files, so the button only shows when they are supported.
   const canAttach = Boolean(localAgent?.attachments);
   const attach = useAttachments(canAttach);
@@ -574,7 +575,7 @@ export function LocalSessionPage() {
     const content = prompt.trim();
     const pending = attach.items;
     if (!content && pending.length === 0) return;
-    if (!sessionId || !localAgent || hostState !== 'connected') return;
+    if (!sessionId || !localAgent || hostState !== 'connected' || signingIn) return;
     setPrompt('');
     attach.clear();
     setStickToBottom(true);
@@ -590,6 +591,24 @@ export function LocalSessionPage() {
         setPendingConnect({ content, files });
         return;
       }
+      const signedIn = await finishMcpSignIn(sessionId, 'tiktok');
+      if (!signedIn) {
+        setPrompt(content);
+        attach.setItems(pending);
+        return;
+      }
+    }
+    if (content === '/mcp' && localAgent.mcp?.authorize) {
+      const servers = await localAgent.mcp.list();
+      for (const server of servers) {
+        const signedIn = await finishMcpSignIn(sessionId, server.name);
+        if (!signedIn) return;
+      }
+      addToast({
+        title: servers.length ? 'Connections are ready' : 'No connections yet',
+        variant: 'default',
+      });
+      return;
     }
     const res = await localAgent.sendPrompt(sessionId, content, files.length ? files : undefined);
     if (!res.ok) {
@@ -600,6 +619,25 @@ export function LocalSessionPage() {
         description: res.error || 'Local agent host is not ready.',
         variant: 'error',
       });
+    }
+  };
+
+  const finishMcpSignIn = async (id: string, name: string) => {
+    if (!localAgent?.mcp?.authorize) return true;
+    setSigningIn(true);
+    try {
+      const signedIn = await localAgent.mcp.authorize(id, name);
+      if (!signedIn.ok) {
+        addToast({
+          title: 'Could not finish sign-in',
+          description: signedIn.error || 'The browser sign-in did not finish.',
+          variant: 'error',
+        });
+        return false;
+      }
+      return true;
+    } finally {
+      setSigningIn(false);
     }
   };
 
@@ -615,6 +653,11 @@ export function LocalSessionPage() {
         description: connected.error || 'The connection was not saved.',
         variant: 'error',
       });
+      return;
+    }
+    const signedIn = await finishMcpSignIn(sessionId, 'tiktok');
+    if (!signedIn) {
+      setPrompt(held.content);
       return;
     }
     const res = await localAgent.sendPrompt(sessionId, held.content, held.files.length ? held.files : undefined);
@@ -849,6 +892,14 @@ export function LocalSessionPage() {
                   />
                 ))
               )}
+              {signingIn ? (
+                <div className="rounded-xl border border-primary/40 bg-card p-3 text-sm">
+                  <p className="font-medium">Sign in with TikTok</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Finish the sign-in in the browser. I continue when it is done.
+                  </p>
+                </div>
+              ) : null}
               {pendingConnect ? (
                 <div className="rounded-xl border border-primary/40 bg-card p-3 text-sm">
                   <p className="font-medium">Connect TikTok?</p>
@@ -1009,6 +1060,7 @@ export function LocalSessionPage() {
                       !localAgent ||
                       hostState !== 'connected' ||
                       isStopped ||
+                      signingIn ||
                       Boolean(activeApproval)
                     }
                   >

@@ -116,6 +116,7 @@ export interface DesktopLocalAgent {
     add: (server: McpServerInput) => Promise<{ ok: true } | { ok: false; error: string }>;
     remove: (name: string) => Promise<{ ok: boolean }>;
     connect?: (name: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+    authorize?: (sessionId: string, name: string) => Promise<{ ok: true } | { ok: false; error: string }>;
   };
   decideApproval: (
     sessionId: string,

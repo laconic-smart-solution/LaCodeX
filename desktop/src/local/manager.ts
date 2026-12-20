@@ -1,7 +1,7 @@
 // Main-process orchestrator for local ("On this computer") Claude Code sessions.
 // Enforces tool policies, manages utilityProcess lifecycles, stores device tokens in safeStorage,
 // uploads validated event batches to FastAPI, and kills process trees cleanly on stop/quit.
-import { app, BrowserWindow, dialog, net, Notification, utilityProcess, type UtilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, net, Notification, shell, utilityProcess, type UtilityProcess } from 'electron';
 import { execFile, execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -19,6 +19,7 @@ import {
   saveSessionDeviceToken,
 } from '../store';
 import { saveAttachments } from './attachments';
+import { safeAuthUrl } from './mcpAuth';
 import { mcpServersForPrompt } from './mcpStore';
 import { evaluateLocalTool, sanitizePermissionMode } from './policy';
 import type {
@@ -39,6 +40,7 @@ interface ActiveLocalSession {
   child: UtilityProcess;
   window: BrowserWindow;
   pendingApprovals: Map<string, { requestId: string; approval: LocalApprovalRequest }>;
+  pendingMcpAuth: Map<string, (result: { ok: true } | { ok: false; error: string }) => void>;
   uploadQueue: Array<{ client_event_id: string; type: string; data: Record<string, unknown>; created_at: string }>;
   flushTimer: ReturnType<typeof setInterval> | null;
   sdkSessionId: string | null;
@@ -325,6 +327,7 @@ export async function startLocalSession(
     child,
     window,
     pendingApprovals: new Map(),
+    pendingMcpAuth: new Map(),
     uploadQueue: [],
     flushTimer: null,
     sdkSessionId: null,
@@ -368,6 +371,21 @@ export async function startLocalSession(
 
     if (msg.type === 'turn_done') {
       void flushEventQueue(active);
+      return;
+    }
+
+    if (msg.type === 'mcp_auth_open') {
+      const url = safeAuthUrl(msg.url);
+      if (url) void shell.openExternal(url);
+      return;
+    }
+
+    if (msg.type === 'mcp_auth_done') {
+      const finish = active.pendingMcpAuth.get(msg.requestId);
+      if (finish) {
+        active.pendingMcpAuth.delete(msg.requestId);
+        finish(msg.ok ? { ok: true } : { ok: false, error: msg.error || 'Could not finish the sign-in.' });
+      }
       return;
     }
 
@@ -491,6 +509,38 @@ export async function startLocalSession(
   return { ok: true };
 }
 
+export function authorizeLocalMcp(
+  sessionId: string,
+  serverName: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const active = sessions.get(sessionId);
+  if (!active) return Promise.resolve({ ok: false, error: 'Local session host is not running.' });
+  if (!/^[A-Za-z0-9_-]{1,32}$/.test(serverName)) {
+    return Promise.resolve({ ok: false, error: 'Unknown connection.' });
+  }
+  if (active.pendingApprovals.size > 0 || active.pendingMcpAuth.size > 0) {
+    return Promise.resolve({ ok: false, error: 'Finish the current step, then connect again.' });
+  }
+  const requestId = crypto.randomUUID();
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      if (!active.pendingMcpAuth.has(requestId)) return;
+      active.pendingMcpAuth.delete(requestId);
+      resolve({ ok: false, error: 'Sign-in did not finish. Connect again and finish the browser sign-in.' });
+    }, 5 * 60 * 1000 + 15_000);
+    active.pendingMcpAuth.set(requestId, (result) => {
+      clearTimeout(timer);
+      resolve(result);
+    });
+    active.child.postMessage({
+      type: 'mcp_auth',
+      requestId,
+      serverName,
+      mcpServers: mcpServersForPrompt(),
+    } satisfies MainToHostMessage);
+  });
+}
+
 export function sendLocalPrompt(
   sessionId: string,
   content: string,
@@ -594,6 +644,10 @@ export async function stopLocalSession(sessionId: string, revokeToken = true): P
     if (active.flushTimer) clearInterval(active.flushTimer);
     await flushEventQueue(active);
     const pid = active.child.pid;
+    for (const [, finish] of active.pendingMcpAuth) {
+      finish({ ok: false, error: 'Session stopped' });
+    }
+    active.pendingMcpAuth.clear();
     try {
       active.child.postMessage({ type: 'stop' } satisfies MainToHostMessage);
     } catch {

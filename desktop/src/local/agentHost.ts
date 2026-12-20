@@ -13,6 +13,7 @@ import type {
   MessageAttachment,
 } from './types';
 import { promptWithAttachments } from './attachments';
+import { readAuthUrl, serverStatus } from './mcpAuth';
 
 // Native dynamic import preserved when compiled to CommonJS so ESM-only SDK loads cleanly.
 const importEsm = new Function('specifier', 'return import(specifier)') as (
@@ -32,7 +33,11 @@ let config: LocalStartConfig | null = null;
 let sdkSessionId: string | null = null;
 let permissionMode: LocalPermissionMode = 'default';
 let activeAbort: AbortController | null = null;
-let activeQuery: { interrupt?: () => Promise<void>; setPermissionMode?: (m: string) => Promise<void> } | null = null;
+let activeQuery: {
+  interrupt?: () => Promise<void>;
+  setPermissionMode?: (m: string) => Promise<void>;
+} | null = null;
+let authBusy = false;
 
 const pendingApprovals = new Map<
   string,
@@ -156,6 +161,152 @@ async function requestApprovalFromMain(
   });
 }
 
+const AUTH_WAIT_MS = 5 * 60 * 1000;
+
+async function* holdUntilAbort(signal: AbortSignal): AsyncGenerator<never> {
+  if (signal.aborted) return;
+  await new Promise<void>((resolve) => {
+    signal.addEventListener('abort', () => resolve(), { once: true });
+  });
+}
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new Error('Sign-in was cancelled.'));
+      return;
+    }
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        reject(new Error('Sign-in was cancelled.'));
+      },
+      { once: true },
+    );
+  });
+}
+
+async function handleMcpAuth(
+  requestId: string,
+  serverName: string,
+  mcpServers: Record<string, unknown>,
+): Promise<void> {
+  if (!config) {
+    send({ type: 'mcp_auth_done', requestId, ok: false, error: 'Local agent host is not initialized.' });
+    return;
+  }
+  if (authBusy || activeQuery) {
+    send({ type: 'mcp_auth_done', requestId, ok: false, error: 'Wait for the current reply to finish, then connect again.' });
+    return;
+  }
+  if (!serverName || !mcpServers[serverName]) {
+    send({ type: 'mcp_auth_done', requestId, ok: false, error: 'That connection is not saved.' });
+    return;
+  }
+
+  authBusy = true;
+  const abortController = new AbortController();
+  activeAbort = abortController;
+  try {
+    const sdk = await importEsm('@anthropic-ai/claude-agent-sdk');
+    const queryFn = sdk.query as (params: {
+      prompt: AsyncIterable<never>;
+      options: Record<string, unknown>;
+    }) => AsyncIterable<Record<string, unknown>> & {
+      mcpServerStatus?: () => Promise<unknown>;
+      mcpAuthenticate?: (name: string) => Promise<unknown>;
+      reconnectMcpServer?: (name: string) => Promise<void>;
+    };
+    const claudeExecutable = resolveClaudeExecutable();
+    fs.mkdirSync(config.claudeConfigDir, { recursive: true });
+    const stream = queryFn({
+      prompt: holdUntilAbort(abortController.signal),
+      options: {
+        cwd: config.projectFolder,
+        model: config.model,
+        permissionMode: 'default',
+        settingSources: [],
+        env: buildScrubbedEnv(config),
+        abortController,
+        mcpServers,
+        strictMcpConfig: true,
+        ...(claudeExecutable ? { pathToClaudeCodeExecutable: claudeExecutable } : {}),
+      },
+    });
+    activeQuery = {};
+    void (async () => {
+      try {
+        for await (const message of stream) {
+          void message; // Keep Claude open for the sign-in. Do not show this probe in the chat.
+        }
+      } catch {
+        // The probe ends when sign-in finishes or is cancelled.
+      }
+    })();
+
+    const statusOf = async () => serverStatus(await stream.mcpServerStatus?.(), serverName);
+    const started = Date.now();
+    while (Date.now() - started < 20_000) {
+      const status = await statusOf();
+      if (status === 'connected') {
+        send({ type: 'mcp_auth_done', requestId, ok: true });
+        return;
+      }
+      if (status === 'needs-auth' || status === 'failed') break;
+      await sleep(400, abortController.signal);
+    }
+    if ((await statusOf()) === 'connected') {
+      send({ type: 'mcp_auth_done', requestId, ok: true });
+      return;
+    }
+    if (!stream.mcpAuthenticate) {
+      send({ type: 'mcp_auth_done', requestId, ok: false, error: 'This Claude build cannot open the sign-in.' });
+      return;
+    }
+
+    const auth = await stream.mcpAuthenticate(serverName);
+    const url = readAuthUrl(auth);
+    if (url) send({ type: 'mcp_auth_open', requestId, url });
+
+    const deadline = Date.now() + AUTH_WAIT_MS;
+    while (Date.now() < deadline) {
+      const status = await statusOf();
+      if (status === 'connected') {
+        send({ type: 'mcp_auth_done', requestId, ok: true });
+        return;
+      }
+      if (status === 'failed') {
+        try {
+          await stream.reconnectMcpServer?.(serverName);
+        } catch {
+          // The next status check reports the failure.
+        }
+      }
+      await sleep(1000, abortController.signal);
+    }
+    send({
+      type: 'mcp_auth_done',
+      requestId,
+      ok: false,
+      error: 'Sign-in did not finish. Connect again and finish the browser sign-in.',
+    });
+  } catch (err) {
+    send({
+      type: 'mcp_auth_done',
+      requestId,
+      ok: false,
+      error: err instanceof Error ? err.message : 'Could not start the sign-in.',
+    });
+  } finally {
+    abortController.abort();
+    activeQuery = null;
+    activeAbort = null;
+    authBusy = false;
+  }
+}
+
 async function handlePrompt(
   content: string,
   commandId: string,
@@ -164,6 +315,11 @@ async function handlePrompt(
 ): Promise<void> {
   if (!config) {
     emitEvent('error', { code: 'NOT_INITIALIZED', message: 'Local agent host is not initialized.' });
+    send({ type: 'turn_done', isError: true });
+    return;
+  }
+  if (authBusy) {
+    emitEvent('error', { code: 'MCP_AUTH', message: 'Finish the sign-in before sending another message.' });
     send({ type: 'turn_done', isError: true });
     return;
   }
@@ -205,7 +361,8 @@ async function handlePrompt(
     'Do not treat a request as a coding project unless they asked you to build or change software. ' +
     (connected
       ? `These MCP servers are connected: ${connected}. Use their tools to do the task. ` +
-        'Do not replace a connected tool with a script, a manual, or a questionnaire. '
+        'Do not replace a connected tool with a script, a manual, or a questionnaire. ' +
+        'If a server still needs sign-in, the app opens the browser. Do not tell the person to use a terminal or /mcp. '
       : 'No MCP servers are connected yet. If the person asks to connect TikTok, the app asks them to approve that connection. ' +
         'Do not tell them to fill a server form, and do not invent a software project instead. ') +
     'Respect path, approval, and safety boundaries. Ask before a destructive action.' +
@@ -465,6 +622,10 @@ port.on('message', (ev) => {
     }
     case 'prompt': {
       void handlePrompt(msg.content, msg.commandId, msg.attachments, msg.mcpServers ?? {});
+      break;
+    }
+    case 'mcp_auth': {
+      void handleMcpAuth(msg.requestId, msg.serverName, msg.mcpServers ?? {});
       break;
     }
     case 'approval_result': {

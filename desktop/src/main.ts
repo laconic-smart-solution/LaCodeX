@@ -24,6 +24,7 @@ import {
   getLocalFiles,
   interruptLocalSession,
   pickProjectFolder,
+  authorizeLocalMcp,
   sendLocalPrompt,
   setLocalPermissionMode,
   startLocalSession,
@@ -237,6 +238,12 @@ function registerIpc(): void {
   ipcMain.handle('desktop:mcp-connect', (event, name: unknown) =>
     asker(event) ? connectBuiltin(name) : { ok: false, error: 'Not allowed' },
   );
+  ipcMain.handle('desktop:mcp-authorize', (event, sessionId: unknown, name: unknown) => {
+    if (!asker(event) || typeof sessionId !== 'string' || typeof name !== 'string') {
+      return { ok: false, error: 'Bad request' };
+    }
+    return authorizeLocalMcp(sessionId, name);
+  });
   ipcMain.handle(
     'desktop:local-approval',
     (event, sessionId: unknown, approvalId: unknown, decision: unknown, message: unknown) => {

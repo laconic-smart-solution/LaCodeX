@@ -49,6 +49,8 @@ export type HostToMainMessage =
     }
   | { type: 'sdk_session_id'; sdkSessionId: string }
   | { type: 'turn_done'; isError: boolean }
+  | { type: 'mcp_auth_open'; requestId: string; url: string }
+  | { type: 'mcp_auth_done'; requestId: string; ok: boolean; error?: string }
   | { type: 'fatal'; message: string };
 
 export interface MessageAttachment {
@@ -60,6 +62,7 @@ export interface MessageAttachment {
 export type MainToHostMessage =
   | { type: 'init'; config: LocalStartConfig }
   | { type: 'prompt'; content: string; commandId: string; attachments: MessageAttachment[]; mcpServers: Record<string, unknown> }
+  | { type: 'mcp_auth'; requestId: string; serverName: string; mcpServers: Record<string, unknown> }
   | {
       type: 'approval_result';
       requestId: string;
