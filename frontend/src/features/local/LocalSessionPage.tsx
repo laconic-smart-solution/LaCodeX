@@ -162,6 +162,51 @@ type InspectorState =
   | { kind: 'diff'; path: string; original: string; modified: string; rawDiff: string }
   | { kind: 'error'; path: string; message: string };
 
+const historyLoads = new Map<string, Promise<void>>();
+const HISTORY_PAGE = 100;
+
+function loadLocalHistory(
+  sessionId: string,
+  seen: Set<string>,
+  seq: { current: number },
+  ingestEvent: (event: SessionEventEnvelope) => boolean,
+): Promise<void> {
+  const pending = historyLoads.get(sessionId);
+  if (pending) return pending;
+  const task = (async () => {
+    let after = 0;
+    for (;;) {
+      const rows = await sessionsApi.events(sessionId, after, HISTORY_PAGE);
+      for (const row of rows) {
+        seen.add(row.event_id);
+        const clientEventId =
+          typeof (row.data as { client_event_id?: unknown })?.client_event_id === 'string'
+            ? String((row.data as { client_event_id: string }).client_event_id)
+            : null;
+        if (clientEventId) seen.add(clientEventId);
+        if (typeof row.sequence === 'number') {
+          seq.current = Math.max(seq.current, row.sequence);
+          after = Math.max(after, row.sequence);
+        }
+        ingestEvent({
+          event_id: row.event_id,
+          session_id: row.session_id,
+          sequence: row.sequence,
+          type: row.type,
+          data: row.data,
+          created_at: row.created_at,
+          ephemeral: row.ephemeral,
+        });
+      }
+      if (rows.length < HISTORY_PAGE) return;
+    }
+  })().finally(() => {
+    historyLoads.delete(sessionId);
+  });
+  historyLoads.set(sessionId, task);
+  return task;
+}
+
 export function LocalSessionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const queryClient = useQueryClient();
@@ -302,52 +347,24 @@ export function LocalSessionPage() {
     [localAgent, projectFolder, setDockOpen],
   );
 
-  // Hydrate persisted event history from backend when session changes
   useEffect(() => {
     if (!sessionId || !session) return;
+    ensureSession(sessionId, session.status as SessionStatus);
+  }, [sessionId, session, ensureSession]);
+
+  // Load saved history in pages. One in-flight load per session, so a remount does not ask again.
+  useEffect(() => {
+    if (!sessionId) return;
     if (hydratedSessionRef.current === sessionId) return;
     hydratedSessionRef.current = sessionId;
     seenEventIdsRef.current = new Set();
     localSeqRef.current = 0;
+    ensureSession(sessionId);
 
-    ensureSession(sessionId, session.status as SessionStatus);
-
-    let active = true;
-    sessionsApi
-      .events(sessionId, 0, 500)
-      .then((rows) => {
-        if (!active) return;
-        for (const row of rows) {
-          seenEventIdsRef.current.add(row.event_id);
-          const clientEventId =
-            typeof (row.data as { client_event_id?: unknown })?.client_event_id === 'string'
-              ? String((row.data as { client_event_id: string }).client_event_id)
-              : null;
-          if (clientEventId) seenEventIdsRef.current.add(clientEventId);
-
-          if (typeof row.sequence === 'number') {
-            localSeqRef.current = Math.max(localSeqRef.current, row.sequence);
-          }
-          const envelope: SessionEventEnvelope = {
-            event_id: row.event_id,
-            session_id: row.session_id,
-            sequence: row.sequence,
-            type: row.type,
-            data: row.data,
-            created_at: row.created_at,
-            ephemeral: row.ephemeral,
-          };
-          ingestEvent(envelope);
-        }
-      })
-      .catch(() => {
-        // Non-fatal: live events still stream from local host
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [sessionId, session, ensureSession, ingestEvent]);
+    void loadLocalHistory(sessionId, seenEventIdsRef.current, localSeqRef, ingestEvent).catch(() => {
+      // Non-fatal: live events still stream from local host
+    });
+  }, [sessionId, ensureSession, ingestEvent]);
 
   // Connect / start local Electron utilityProcess host
   const connectLocalHost = useCallback(async () => {
