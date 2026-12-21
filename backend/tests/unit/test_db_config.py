@@ -51,6 +51,69 @@ def test_oracle_identifiers_fit_12c():
     assert too_long == []
 
 
+def test_oracle_schema_skips_create_when_already_current():
+    from app.database.bootstrap import ALEMBIC_HEAD, apply_oracle_schema
+
+    class Result:
+        def __init__(self, value):
+            self.value = value
+
+        def scalar_one(self):
+            return self.value
+
+        def scalar(self):
+            return self.value
+
+    class Connection:
+        def __init__(self):
+            self.statements: list[str] = []
+
+        def execute(self, statement, _params=None):
+            sql = str(statement)
+            self.statements.append(sql)
+            if "user_tables" in sql:
+                return Result(1)
+            return Result(ALEMBIC_HEAD)
+
+    connection = Connection()
+    assert apply_oracle_schema(connection) is True
+    assert all("create table" not in sql.lower() for sql in connection.statements)
+
+
+def test_oracle_schema_creates_tables_when_unstamped():
+    from app.database.bootstrap import apply_oracle_schema
+
+    class Result:
+        def scalar_one(self):
+            return 0
+
+        def scalar(self):
+            return None
+
+    class Connection:
+        def __init__(self):
+            self.statements: list[str] = []
+
+        def execute(self, statement, _params=None):
+            self.statements.append(str(statement))
+            return Result()
+
+    created: list[object] = []
+    connection = Connection()
+
+    import app.database.bootstrap as bootstrap
+
+    original = bootstrap.Base.metadata.create_all
+    bootstrap.Base.metadata.create_all = lambda conn: created.append(conn)
+    try:
+        assert apply_oracle_schema(connection) is False
+    finally:
+        bootstrap.Base.metadata.create_all = original
+
+    assert created == [connection]
+    assert any("alembic_version" in sql for sql in connection.statements)
+
+
 def test_oracle_keeps_one_active_identity_per_user_and_kind():
     from app.models import Base
 

@@ -10,21 +10,42 @@ from app.models import Base
 
 ALEMBIC_HEAD = "c8e1a4b72f09"
 
+_VERSION_TABLE = text("select count(*) from user_tables where table_name = 'ALEMBIC_VERSION'")
+_VERSION = text("select max(version_num) from alembic_version")
+_CREATE_VERSION = text(
+    "begin execute immediate 'create table alembic_version (version_num varchar2(32) not null)'; "
+    "exception when others then if sqlcode != -955 then raise; end if; end;"
+)
+_CLEAR_VERSION = text("delete from alembic_version")
+_STAMP_VERSION = text("insert into alembic_version (version_num) values (:version)")
+
+
+def oracle_revision(connection) -> str | None:
+    """Current stamped revision, or None when Oracle has no version table yet."""
+    if not connection.execute(_VERSION_TABLE).scalar_one():
+        return None
+    version = connection.execute(_VERSION).scalar()
+    return str(version) if version else None
+
+
+def apply_oracle_schema(connection) -> bool:
+    """Create missing Oracle tables. Returns True when the stamp was already current.
+
+    ``create_all`` asks Oracle about every table, index, and constraint. On this
+    database that check takes many minutes, so a deploy that is already stamped
+    at the current revision does not repeat it.
+    """
+    if oracle_revision(connection) == ALEMBIC_HEAD:
+        return True
+    Base.metadata.create_all(connection)
+    connection.execute(_CREATE_VERSION)
+    connection.execute(_CLEAR_VERSION)
+    connection.execute(_STAMP_VERSION, {"version": ALEMBIC_HEAD})
+    return False
+
 
 async def ensure_oracle_schema(engine: AsyncEngine, settings: Settings) -> None:
     if settings.db_type != "oracle":
         return
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-        await conn.execute(
-            text(
-                "begin execute immediate 'create table alembic_version (version_num varchar2(32) not null)'; "
-                "exception when others then if sqlcode != -955 then raise; end if; end;"
-            )
-        )
-        existing = (await conn.execute(text("select count(*) from alembic_version"))).scalar_one()
-        if not existing:
-            await conn.execute(
-                text("insert into alembic_version (version_num) values (:version)"),
-                {"version": ALEMBIC_HEAD},
-            )
+        await conn.run_sync(apply_oracle_schema)
