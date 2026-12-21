@@ -51,6 +51,27 @@ import { rememberPreview, safeFileName, useAttachments } from './useAttachments'
 
 const DEFAULT_MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'];
 const MAX_PROMPT_LENGTH = 100_000;
+const HISTORY_TAIL = 100;
+
+function toEnvelope(row: {
+  event_id: string;
+  session_id: string;
+  sequence: number | null;
+  type: string;
+  data: Record<string, unknown>;
+  created_at: string;
+  ephemeral?: boolean;
+}) {
+  return {
+    event_id: row.event_id,
+    session_id: row.session_id,
+    sequence: row.sequence,
+    type: row.type,
+    data: row.data,
+    created_at: row.created_at,
+    ephemeral: row.ephemeral,
+  };
+}
 
 const PERMISSION_MODES: Array<{
   value: 'default' | 'acceptEdits' | 'plan';
@@ -127,6 +148,10 @@ export function ChatPanel({
   const [fatalSocketMsg, setFatalSocketMsg] = useState<string | null>(null);
   const [submittingApproval, setSubmittingApproval] = useState(false);
   const [isAtBottom, setIsAtBottom] = useState(true);
+  const [historyReady, setHistoryReady] = useState(false);
+  const [hasEarlier, setHasEarlier] = useState(false);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
+  const liveUpdatesRef = useRef(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const socketRef = useRef<AgentSocket | null>(null);
@@ -185,9 +210,48 @@ export function ChatPanel({
     };
   }, [isMockMode, activeSessionId]);
 
+  // Load only the latest events. Replaying the whole transcript used to refetch
+  // session and file APIs once per historical status or file change.
+  useEffect(() => {
+    if (!activeSessionId) {
+      setHistoryReady(false);
+      return;
+    }
+    const store = useSessionEventsStore.getState();
+    store.ensureSession(activeSessionId);
+    setHistoryReady(false);
+    setHasEarlier(false);
+    liveUpdatesRef.current = false;
+    if (isMockMode) {
+      setHistoryReady(true);
+      return;
+    }
+    let cancelled = false;
+    void sessionsApi
+      .get(activeSessionId)
+      .then((session) => {
+        const after = Math.max(0, (session.last_sequence ?? 0) - HISTORY_TAIL);
+        return sessionsApi.events(activeSessionId, after, HISTORY_TAIL).then((rows) => ({ after, rows }));
+      })
+      .then(({ after, rows }) => {
+        if (cancelled) return;
+        for (const row of rows) {
+          store.ingestEvent(toEnvelope(row));
+        }
+        setHasEarlier(after > 0 || (rows[0]?.sequence ?? 1) > 1);
+        setHistoryReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) setHistoryReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSessionId, isMockMode]);
+
   // Connect live or mock AgentSocket
   useEffect(() => {
-    if (!activeSessionId) return;
+    if (!activeSessionId || !historyReady) return;
 
     const store = useSessionEventsStore.getState();
     if (isMockMode) {
@@ -200,6 +264,7 @@ export function ChatPanel({
 
     const socket = new AgentSocket({
       sessionId: activeSessionId,
+      tail: HISTORY_TAIL,
       wsFactory: isMockMode
         ? () =>
             new FakeAgentWebSocket({
@@ -222,9 +287,15 @@ export function ChatPanel({
         },
         onReplayComplete: (lastSeq) => {
           useSessionEventsStore.getState().onReplayComplete(activeSessionId, lastSeq);
+          liveUpdatesRef.current = true;
+          if (!isMockMode) {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.session(activeSessionId) });
+            void queryClient.invalidateQueries({ queryKey: ['sessions'] });
+          }
         },
         onEvent: (event) => {
           const accepted = useSessionEventsStore.getState().ingestEvent(event);
+          if (!liveUpdatesRef.current) return;
           if (accepted && event.type === 'file_changed') {
             const d = event.data as unknown as FileChangedData;
             if (d.path) onFileChangedRef.current?.(d.path);
@@ -262,6 +333,7 @@ export function ChatPanel({
     };
   }, [
     activeSessionId,
+    historyReady,
     isMockMode,
     mockFixtureId,
     mockRunNonce,
@@ -594,6 +666,40 @@ export function ChatPanel({
                 </div>
               )}
 
+              {hasEarlier && (
+                <div className="flex justify-center">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    disabled={loadingEarlier}
+                    onClick={() => {
+                      if (!activeSessionId || loadingEarlier) return;
+                      const first = useSessionEventsStore.getState().sessions[activeSessionId]?.events[0]?.sequence;
+                      if (!first || first <= 1) return;
+                      setLoadingEarlier(true);
+                      const after = Math.max(0, first - 1 - HISTORY_TAIL);
+                      void sessionsApi
+                        .events(activeSessionId, after, HISTORY_TAIL)
+                        .then((rows) => {
+                          const older = rows.filter((row) => row.sequence !== null && row.sequence < first);
+                          useSessionEventsStore.getState().prependEvents(activeSessionId, older.map(toEnvelope));
+                          setHasEarlier(after > 0 || (older[0]?.sequence ?? 1) > 1);
+                          return sessionsApi.approvals(activeSessionId, 'PENDING');
+                        })
+                        .then((list) => {
+                          if (list) {
+                            useSessionEventsStore.getState().hydratePendingApprovals(activeSessionId, list);
+                          }
+                        })
+                        .finally(() => setLoadingEarlier(false));
+                    }}
+                  >
+                    {loadingEarlier ? 'Loading earlier messages…' : 'Load earlier messages'}
+                  </Button>
+                </div>
+              )}
+
               {timeline.length === 0 ? (
                 <div className="py-10 text-center text-xs text-muted-foreground">
                   Session connected. Send a prompt below to start a turn.
@@ -701,9 +807,9 @@ export function ChatPanel({
                   )}
                 </div>
                 <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-                  {(stream?.totalEstimatedCostUsd ?? 0) > 0 && (
+                  {Number(activeSessionMeta?.estimated_cost_usd ?? stream?.totalEstimatedCostUsd ?? 0) > 0 && (
                     <span className="hidden text-[11px] text-muted-foreground sm:inline">
-                      {formatEstimatedUsd(stream?.totalEstimatedCostUsd)} est.
+                      {formatEstimatedUsd(activeSessionMeta?.estimated_cost_usd ?? stream?.totalEstimatedCostUsd)} est.
                     </span>
                   )}
                   {pendingApprovalsList.length > 0 && (

@@ -35,6 +35,8 @@ export interface AgentSocketOptions {
   pingIntervalMs?: number;
   baseBackoffMs?: number;
   maxBackoffMs?: number;
+  /** When reconnecting from sequence 0, ask the server for only the latest events. */
+  tail?: number;
 }
 
 const FATAL_CLOSE_CODES = new Set([4401, 4403, 4404]);
@@ -65,6 +67,7 @@ export class AgentSocket {
   private readonly pingIntervalMs: number;
   private readonly baseBackoffMs: number;
   private readonly maxBackoffMs: number;
+  private readonly tail: number;
 
   private ws: WebSocketLike | null = null;
   private state: SocketConnectionState = 'disconnected';
@@ -81,6 +84,7 @@ export class AgentSocket {
     this.pingIntervalMs = options.pingIntervalMs ?? 25_000;
     this.baseBackoffMs = options.baseBackoffMs ?? 500;
     this.maxBackoffMs = options.maxBackoffMs ?? 10_000;
+    this.tail = options.tail ?? 0;
   }
 
   getState(): SocketConnectionState {
@@ -139,6 +143,7 @@ export class AgentSocket {
     const afterSequence = this.callbacks.getLastSequence();
     const url = buildWsUrl(`/agent/${this.sessionId}`, {
       after_sequence: afterSequence,
+      tail: afterSequence === 0 && this.tail > 0 ? this.tail : undefined,
       // Tells the server this window can reach files on the computer.
       bridge: getDesktop()?.pc ? 1 : undefined,
     });

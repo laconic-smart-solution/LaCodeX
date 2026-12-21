@@ -56,9 +56,19 @@ export const sessionsApi = {
   delete(sessionId: string) {
     return apiFetch<void>(`/sessions/${sessionId}`, { method: 'DELETE' });
   },
-  events(sessionId: string, afterSequence = 0, limit = 500) {
+  events(
+    sessionId: string,
+    afterSequence = 0,
+    limit = 500,
+    options?: { latest?: boolean; beforeSequence?: number },
+  ) {
     return apiFetch<SessionEventOut[]>(`/sessions/${sessionId}/events`, {
-      query: { after_sequence: afterSequence, limit },
+      query: {
+        after_sequence: afterSequence,
+        limit,
+        latest: options?.latest ? true : undefined,
+        before_sequence: options?.beforeSequence,
+      },
     });
   },
   approvals(sessionId: string, status?: ApprovalStatus) {

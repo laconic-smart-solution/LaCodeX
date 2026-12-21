@@ -59,6 +59,21 @@ describe('sessionEvents store', () => {
     expect(finalState.status).toBe('COMPLETED');
   });
 
+  it('prepends an earlier page without dropping the latest sequence', () => {
+    const store = useSessionEventsStore.getState();
+    const events = (plainReply as unknown as SessionEventEnvelope[]).filter((event) => event.sequence !== null);
+    const sid = 'mock-session-plain';
+    store.ensureSession(sid, 'CREATED');
+    for (const ev of events.slice(5)) {
+      store.ingestEvent(ev);
+    }
+    store.prependEvents(sid, events.slice(0, 5));
+    const state = useSessionEventsStore.getState().sessions[sid]!;
+    expect(state.events.map((event) => event.sequence)).toEqual(events.map((event) => event.sequence));
+    expect(state.lastSequence).toBe(9);
+    expect(state.status).toBe('COMPLETED');
+  });
+
   it('merges tool_call/tool_result and nests child tools under Task via parent_tool_use_id', () => {
     const store = useSessionEventsStore.getState();
     const sid = 'mock-session-subagent';

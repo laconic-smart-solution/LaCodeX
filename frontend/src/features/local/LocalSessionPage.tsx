@@ -176,31 +176,28 @@ function loadLocalHistory(
   const pending = historyLoads.get(sessionId);
   if (pending) return pending;
   const task = (async () => {
-    let after = 0;
-    for (;;) {
-      const rows = await sessionsApi.events(sessionId, after, HISTORY_PAGE);
-      for (const row of rows) {
-        seen.add(row.event_id);
-        const clientEventId =
-          typeof (row.data as { client_event_id?: unknown })?.client_event_id === 'string'
-            ? String((row.data as { client_event_id: string }).client_event_id)
-            : null;
-        if (clientEventId) seen.add(clientEventId);
-        if (typeof row.sequence === 'number') {
-          seq.current = Math.max(seq.current, row.sequence);
-          after = Math.max(after, row.sequence);
-        }
-        ingestEvent({
-          event_id: row.event_id,
-          session_id: row.session_id,
-          sequence: row.sequence,
-          type: row.type,
-          data: row.data,
-          created_at: row.created_at,
-          ephemeral: row.ephemeral,
-        });
+    const session = await sessionsApi.get(sessionId);
+    const after = Math.max(0, (session.last_sequence ?? 0) - HISTORY_PAGE);
+    const rows = await sessionsApi.events(sessionId, after, HISTORY_PAGE);
+    for (const row of rows) {
+      seen.add(row.event_id);
+      const clientEventId =
+        typeof (row.data as { client_event_id?: unknown })?.client_event_id === 'string'
+          ? String((row.data as { client_event_id: string }).client_event_id)
+          : null;
+      if (clientEventId) seen.add(clientEventId);
+      if (typeof row.sequence === 'number') {
+        seq.current = Math.max(seq.current, row.sequence);
       }
-      if (rows.length < HISTORY_PAGE) return;
+      ingestEvent({
+        event_id: row.event_id,
+        session_id: row.session_id,
+        sequence: row.sequence,
+        type: row.type,
+        data: row.data,
+        created_at: row.created_at,
+        ephemeral: row.ephemeral,
+      });
     }
   })().finally(() => {
     historyLoads.delete(sessionId);
@@ -358,7 +355,7 @@ export function LocalSessionPage() {
     ensureSession(sessionId, session.status as SessionStatus);
   }, [sessionId, session, ensureSession]);
 
-  // Load saved history in pages. One in-flight load per session, so a remount does not ask again.
+  // Load only the latest history page. One in-flight load per session, so a remount does not ask again.
   useEffect(() => {
     if (!sessionId) return;
     if (hydratedSessionRef.current === sessionId) return;

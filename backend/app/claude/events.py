@@ -91,12 +91,26 @@ class ClaudeEventService:
         await self.broker.publish(events_channel(session_id), env)
         return env
 
-    async def history(self, session_id: uuid.UUID, *, after_sequence: int = 0, limit: int = 500) -> list[dict[str, Any]]:
+    async def history(
+        self,
+        session_id: uuid.UUID,
+        *,
+        after_sequence: int = 0,
+        before_sequence: int | None = None,
+        latest: bool = False,
+        limit: int = 500,
+    ) -> list[dict[str, Any]]:
         async with self.database.session() as db:
-            rows = (await db.scalars(
-                select(SessionEvent)
-                .where(SessionEvent.session_id == session_id, SessionEvent.sequence > after_sequence)
-                .order_by(SessionEvent.sequence)
-                .limit(limit)
-            )).all()
+            stmt = select(SessionEvent).where(SessionEvent.session_id == session_id)
+            if latest or before_sequence is not None:
+                if before_sequence is not None:
+                    stmt = stmt.where(SessionEvent.sequence < before_sequence)
+                rows = list((await db.scalars(stmt.order_by(SessionEvent.sequence.desc()).limit(limit))).all())
+                rows.reverse()
+            else:
+                rows = (await db.scalars(
+                    stmt.where(SessionEvent.sequence > after_sequence)
+                    .order_by(SessionEvent.sequence)
+                    .limit(limit)
+                )).all()
         return [envelope(r.id, r.session_id, r.sequence, r.type, r.data, r.created_at) for r in rows]

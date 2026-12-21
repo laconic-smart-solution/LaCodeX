@@ -63,12 +63,60 @@ function createEmptySession(sessionId: string): SessionStreamState {
 
 const ROOT_STREAM_KEY = '__root__';
 
+function applyPersistedEvent(session: SessionStreamState, event: SessionEventEnvelope): void {
+  if (event.sequence === null) return;
+  session.events.push(event);
+  session.lastSequence = Math.max(session.lastSequence, event.sequence);
+  if (event.type === 'assistant_message') {
+    const d = event.data as unknown as AssistantMessageData;
+    const key = d.parent_tool_use_id || ROOT_STREAM_KEY;
+    delete session.streamingBuffers[key];
+  } else if (event.type === 'session_status') {
+    const d = event.data as unknown as SessionStatusData;
+    if (d.status) session.status = d.status;
+  } else if (event.type === 'system') {
+    const d = event.data as unknown as SystemEventData;
+    if (d.subtype === 'init') {
+      session.initInfo = {
+        model: d.model,
+        tools: d.tools,
+        permission_mode: d.permission_mode,
+      };
+    }
+  } else if (event.type === 'permission_request') {
+    const d = event.data as unknown as PermissionRequestData;
+    if (d.approval_id) {
+      session.pendingApprovals[d.approval_id] = {
+        approval_id: d.approval_id,
+        session_id: session.sessionId,
+        tool_name: d.tool_name,
+        tool_use_id: d.tool_use_id,
+        tool_input: d.tool_input ?? {},
+        risk_level: d.risk_level ?? 'medium',
+        reason: d.reason,
+        expires_at: d.expires_at,
+      };
+    }
+  } else if (event.type === 'permission_resolved') {
+    const d = event.data as unknown as PermissionResolvedData;
+    if (d.approval_id) {
+      delete session.pendingApprovals[d.approval_id];
+    }
+  } else if (event.type === 'usage') {
+    const d = event.data as unknown as UsageEventData;
+    session.totalInputTokens += Number(d.input_tokens ?? 0);
+    session.totalOutputTokens += Number(d.output_tokens ?? 0);
+    session.totalEstimatedCostUsd += Number(d.estimated_cost_usd ?? 0);
+  }
+}
+
 interface SessionEventsStore {
   sessions: Record<string, SessionStreamState>;
   ensureSession: (sessionId: string, initialStatus?: SessionStatus) => void;
   onSocketConnected: (sessionId: string, status: SessionStatus) => void;
   onReplayComplete: (sessionId: string, lastSequence: number) => void;
   ingestEvent: (event: SessionEventEnvelope) => boolean;
+  prependEvents: (sessionId: string, events: SessionEventEnvelope[]) => void;
   hydratePendingApprovals: (sessionId: string, approvals: ApprovalOut[]) => void;
   resolveApprovalLocally: (sessionId: string, approvalId: string) => void;
   resetSession: (sessionId: string) => void;
@@ -233,6 +281,28 @@ export const useSessionEventsStore = create<SessionEventsStore>((set) => ({
       };
     });
     return accepted;
+  },
+
+  prependEvents(sessionId, events) {
+    set((state) => {
+      const existing = state.sessions[sessionId] ?? createEmptySession(sessionId);
+      const seen = new Set(existing.events.map((event) => event.sequence));
+      const older = events.filter(
+        (event) => event.sequence !== null && !seen.has(event.sequence) && event.sequence < (existing.events[0]?.sequence ?? Number.POSITIVE_INFINITY),
+      );
+      if (older.length === 0) return state;
+      const merged = [...older, ...existing.events].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0));
+      const rebuilt = createEmptySession(sessionId);
+      rebuilt.status = existing.status;
+      rebuilt.replayComplete = existing.replayComplete;
+      rebuilt.streamingBuffers = existing.streamingBuffers;
+      rebuilt.lastSequence = existing.lastSequence;
+      for (const event of merged) {
+        applyPersistedEvent(rebuilt, event);
+      }
+      rebuilt.lastSequence = Math.max(existing.lastSequence, rebuilt.lastSequence);
+      return { sessions: { ...state.sessions, [sessionId]: rebuilt } };
+    });
   },
 
   hydratePendingApprovals(sessionId, approvals) {

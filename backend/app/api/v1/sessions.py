@@ -204,9 +204,12 @@ async def stop_session(session_id: uuid.UUID, user: CurrentUser, sessions: Sessi
 @router.get("/{session_id}/events", response_model=list[SessionEventOut],
             summary="Persisted event history (replay after a sequence number)")
 async def session_events(session_id: uuid.UUID, user: CurrentUser, sessions: SessionServiceDep, agent: AgentServiceDep,
-                         after_sequence: int = Query(0, ge=0), limit: int = Query(500, ge=1, le=2000)) -> list[dict]:
+                         after_sequence: int = Query(0, ge=0),
+                         before_sequence: int | None = Query(None, ge=1),
+                         latest: bool = Query(False),
+                         limit: int = Query(500, ge=1, le=2000)) -> list[dict]:
     session = await sessions.get_owned(session_id, user.id)
-    return await agent.event_history(session, after_sequence, limit)
+    return await agent.event_history(session, after_sequence, limit, before=before_sequence, latest=latest)
 
 
 @router.get("/{session_id}/approvals", response_model=list[ApprovalOut], summary="Tool approval requests")

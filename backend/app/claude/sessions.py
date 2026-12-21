@@ -423,5 +423,15 @@ class ClaudeAgentService:
                                                              "approval_id": str(approval_id)})
         return result
 
-    async def event_history(self, session: CodingSession, after: int, limit: int) -> list[dict[str, Any]]:
-        return await self.events.history(session.id, after_sequence=after, limit=limit)
+    async def event_history(
+        self,
+        session: CodingSession,
+        after: int,
+        limit: int,
+        *,
+        before: int | None = None,
+        latest: bool = False,
+    ) -> list[dict[str, Any]]:
+        return await self.events.history(
+            session.id, after_sequence=after, before_sequence=before, latest=latest, limit=limit
+        )

@@ -64,7 +64,8 @@ def _ctx(ws: WebSocket) -> RequestContext:
 
 @router.websocket("/agent/{session_id}")
 async def agent_stream(ws: WebSocket, session_id: uuid.UUID) -> None:
-    """Real-time agent events. Query: ``access_token``, ``after_sequence`` (replay from).
+    """Real-time agent events. Query: ``access_token``, ``after_sequence`` (replay from),
+    ``tail`` (when ``after_sequence`` is 0, replay only the latest N events).
 
     The desktop app adds ``bridge=1`` and then also receives ``pc.request`` frames, which it
     answers with ``{"type":"pc_result","request_id":…,"ok":…,"text":…}`` (see claude/computer.py).
@@ -80,6 +81,10 @@ async def agent_stream(ws: WebSocket, session_id: uuid.UUID) -> None:
         after = max(0, int(ws.query_params.get("after_sequence", "0")))
     except ValueError:
         after = 0
+    try:
+        tail = max(0, int(ws.query_params.get("tail", "0")))
+    except ValueError:
+        tail = 0
 
     send_lock = asyncio.Lock()
     desktop = ws.query_params.get("bridge") == "1"
@@ -94,13 +99,19 @@ async def agent_stream(ws: WebSocket, session_id: uuid.UUID) -> None:
         last_seq = after
         async with container.broker.subscribe(events_channel(session_id)) as live:
             # Subscribed first, then replay: nothing between the two is lost.
-            while True:
-                batch = await container.events.history(session_id, after_sequence=last_seq, limit=1000)
+            if after == 0 and tail > 0:
+                batch = await container.events.history(session_id, latest=True, limit=min(tail, 2000))
                 for event in batch:
                     await send(event)
                     last_seq = event["sequence"]
-                if len(batch) < 1000:
-                    break
+            else:
+                while True:
+                    batch = await container.events.history(session_id, after_sequence=last_seq, limit=1000)
+                    for event in batch:
+                        await send(event)
+                        last_seq = event["sequence"]
+                    if len(batch) < 1000:
+                        break
             await send({"type": "ws.replay_complete", "data": {"last_sequence": last_seq}})
             async for event in live:
                 seq = event.get("sequence")
