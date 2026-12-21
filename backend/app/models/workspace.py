@@ -17,12 +17,11 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
-    text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base, Timestamps, UUIDPk
+from app.database.types import UUID, JSONDoc
 from app.models.enums import WorkspaceStatus, check_in
 
 
@@ -37,7 +36,7 @@ class Workspace(UUIDPk, Timestamps, Base):
 
     # One personal workspace per user in the initial implementation.
     owner_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), unique=True
+        UUID, ForeignKey("users.id"), unique=True
     )
     slug: Mapped[str] = mapped_column(String(100), unique=True)
     status: Mapped[str] = mapped_column(String(20), default=WorkspaceStatus.PROVISIONING)
@@ -49,7 +48,7 @@ class Workspace(UUIDPk, Timestamps, Base):
     last_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_backup_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    config: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    config: Mapped[dict] = mapped_column(JSONDoc, default=dict)
 
 
 class Project(UUIDPk, Timestamps, Base):
@@ -65,14 +64,14 @@ class Project(UUIDPk, Timestamps, Base):
         ),
     )
 
-    workspace_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
-    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(UUID, index=True)
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID, index=True)
     name: Mapped[str] = mapped_column(String(200))
     slug: Mapped[str] = mapped_column(String(100))
     description: Mapped[str | None] = mapped_column(Text)
     # Project-level instructions appended to the Claude Code system prompt.
     instructions: Mapped[str | None] = mapped_column(Text)
-    settings: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    settings: Mapped[dict] = mapped_column(JSONDoc, default=dict)
 
 
 class Repository(UUIDPk, Timestamps, Base):
@@ -80,7 +79,7 @@ class Repository(UUIDPk, Timestamps, Base):
     __table_args__ = (UniqueConstraint("project_id"),)
 
     project_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), index=True
+        UUID, ForeignKey("projects.id", ondelete="CASCADE")
     )
     provider: Mapped[str] = mapped_column(String(30), default="github")
     owner: Mapped[str] = mapped_column(String(200))
@@ -90,7 +89,7 @@ class Repository(UUIDPk, Timestamps, Base):
     default_branch: Mapped[str | None] = mapped_column(String(255))
     external_id: Mapped[str | None] = mapped_column(String(100))
     api_identity_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("api_identities.id", ondelete="SET NULL"), index=True
+        UUID, ForeignKey("api_identities.id", ondelete="SET NULL"), index=True
     )
     cloned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    metadata_: Mapped[dict] = mapped_column("metadata", JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    metadata_: Mapped[dict] = mapped_column("metadata", JSONDoc, default=dict)

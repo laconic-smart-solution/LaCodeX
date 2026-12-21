@@ -1,4 +1,4 @@
-from app.database.base import Base
+from app.database.base import Base, fit_identifier_limit
 from app.models.coding import ApprovalRequest, CodingSession, SessionEvent
 from app.models.identity import ApiIdentity, Department, Device, DeviceToken, Role, User, UserRole
 from app.models.operations import AuditLog, RuntimeInstance, RuntimeWorker, UsageRecord
@@ -24,3 +24,5 @@ __all__ = [
     "UserRole",
     "Workspace",
 ]
+
+fit_identifier_limit(Base.metadata)

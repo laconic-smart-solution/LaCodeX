@@ -19,7 +19,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select, update
-from sqlalchemy.dialects.postgresql import insert
 
 from app.claude.events import EventType
 from app.claude.runner import LEASE_TTL_SECONDS, AgentRunner, RunnerDeps, commands_queue, owner_key
@@ -44,16 +43,25 @@ class ClaudeRuntimeService:
     async def startup(self, *, sweeper: bool = True) -> None:
         info = self.deps.runtime.worker_info()
         async with self.deps.database.session() as db:
-            stmt = insert(RuntimeWorker).values(
-                id=uuid.uuid4(), name=self.deps.settings.runtime_worker_name, hostname=info["hostname"],
-                provider=info["provider"], isolation_level=info["isolation_level"], status=WorkerStatus.ONLINE,
-                capacity=self.deps.settings.claude_max_concurrent_runners, last_heartbeat_at=datetime.now(UTC),
-            ).on_conflict_do_update(index_elements=["name"], set_={
-                "hostname": info["hostname"], "provider": info["provider"],
-                "isolation_level": info["isolation_level"], "status": WorkerStatus.ONLINE,
-                "last_heartbeat_at": datetime.now(UTC),
-            }).returning(RuntimeWorker.id)
-            self.worker_id = await db.scalar(stmt)
+            existing = await db.scalar(
+                select(RuntimeWorker).where(RuntimeWorker.name == self.deps.settings.runtime_worker_name)
+            )
+            now = datetime.now(UTC)
+            if existing is None:
+                existing = RuntimeWorker(
+                    id=uuid.uuid4(), name=self.deps.settings.runtime_worker_name, hostname=info["hostname"],
+                    provider=info["provider"], isolation_level=info["isolation_level"], status=WorkerStatus.ONLINE,
+                    capacity=self.deps.settings.claude_max_concurrent_runners, last_heartbeat_at=now,
+                )
+                db.add(existing)
+            else:
+                existing.hostname = info["hostname"]
+                existing.provider = info["provider"]
+                existing.isolation_level = info["isolation_level"]
+                existing.status = WorkerStatus.ONLINE
+                existing.last_heartbeat_at = now
+            await db.flush()
+            self.worker_id = existing.id
         if sweeper:
             self._sweeper = asyncio.create_task(self._sweep_loop(), name="runtime-sweeper")
 

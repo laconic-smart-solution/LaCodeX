@@ -16,13 +16,15 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
     text,
+    true,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, Timestamps, UUIDPk
+from app.database.types import UUID, JSONDoc
 from app.models.enums import ClaudeEligibilityStatus, IdentityKind, check_in
 
 
@@ -39,15 +41,15 @@ class Role(UUIDPk, Timestamps, Base):
 
     name: Mapped[str] = mapped_column(String(50), unique=True)
     description: Mapped[str | None] = mapped_column(Text)
-    permissions: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
-    is_system: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    permissions: Mapped[list[str]] = mapped_column(JSONDoc, default=list)
+    is_system: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class User(UUIDPk, Timestamps, Base):
     __tablename__ = "users"
     __table_args__ = (
         Index("uq_users_email_lower", text("lower(email)"), unique=True),
-        CheckConstraint(check_in("claude_access_eligible", ClaudeEligibilityStatus), name="claude_access_eligible"),
+        CheckConstraint(check_in("claude_access_eligible", ClaudeEligibilityStatus), name="claude_eligible"),
     )
 
     employee_id: Mapped[str] = mapped_column(String(64), unique=True)
@@ -55,9 +57,9 @@ class User(UUIDPk, Timestamps, Base):
     email: Mapped[str] = mapped_column(String(320))
     display_name: Mapped[str] = mapped_column(String(200))
     department_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("departments.id", ondelete="SET NULL"), index=True
+        UUID, ForeignKey("departments.id", ondelete="SET NULL"), index=True
     )
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Subject identifier from the company SSO (set once SSO integration is enabled).
     external_subject: Mapped[str | None] = mapped_column(String(255), unique=True)
     auth_provider: Mapped[str] = mapped_column(String(50), default="dev", server_default="dev")
@@ -72,7 +74,7 @@ class User(UUIDPk, Timestamps, Base):
     claude_eligibility_note: Mapped[str | None] = mapped_column(Text)
     claude_eligibility_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     claude_eligibility_updated_by: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+        UUID, ForeignKey("users.id", ondelete="SET NULL")
     )
     # Last four characters of the admin-set Claude key. The key itself is encrypted in the secret store.
     claude_key_hint: Mapped[str | None] = mapped_column(String(4))
@@ -81,7 +83,7 @@ class User(UUIDPk, Timestamps, Base):
     lcn_key_prefix: Mapped[str | None] = mapped_column(String(16))
     lcn_key_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     lcn_key_last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    profile: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    profile: Mapped[dict] = mapped_column(JSONDoc, default=dict)
 
     department: Mapped[Department | None] = relationship(lazy="joined")
     roles: Mapped[list[Role]] = relationship(
@@ -106,13 +108,13 @@ class UserRole(UUIDPk, Base):
     __table_args__ = (UniqueConstraint("user_id", "role_id"),)
 
     user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+        UUID, ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     role_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("roles.id", ondelete="CASCADE"), index=True
+        UUID, ForeignKey("roles.id", ondelete="CASCADE"), index=True
     )
     assigned_by: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
+        UUID, ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
     assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -129,16 +131,24 @@ class ApiIdentity(UUIDPk, Timestamps, Base):
         CheckConstraint(check_in("kind", IdentityKind), name="kind"),
         UniqueConstraint("kind", "external_id"),
         Index(
-            "uq_api_identities_user_kind_active",
+            "uq_api_id_user_kind_active",
             "user_id",
             "kind",
             unique=True,
             postgresql_where=text("status = 'ACTIVE' AND user_id IS NOT NULL"),
-        ),
+        ).ddl_if(dialect="postgresql"),
+        # Oracle 12.1 has no partial indexes. Rows that are not the active identity
+        # produce NULL keys, and Oracle leaves all-NULL keys out of a unique index.
+        Index(
+            "uq_api_id_user_kind_ora",
+            text("(CASE WHEN status = 'ACTIVE' AND user_id IS NOT NULL THEN user_id END)"),
+            text("(CASE WHEN status = 'ACTIVE' AND user_id IS NOT NULL THEN kind END)"),
+            unique=True,
+        ).ddl_if(dialect="oracle"),
     )
 
     user_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+        UUID, ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     kind: Mapped[str] = mapped_column(String(40))
     provider: Mapped[str] = mapped_column(String(40))
@@ -147,7 +157,7 @@ class ApiIdentity(UUIDPk, Timestamps, Base):
     secret_ref: Mapped[str | None] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(String(20), default="ACTIVE", server_default="ACTIVE")
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    metadata_: Mapped[dict] = mapped_column("metadata", JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    metadata_: Mapped[dict] = mapped_column("metadata", JSONDoc, default=dict)
 
 
 class Device(UUIDPk, Timestamps, Base):
@@ -160,7 +170,7 @@ class Device(UUIDPk, Timestamps, Base):
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+        UUID, ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     name: Mapped[str] = mapped_column(String(200))
     platform: Mapped[str] = mapped_column(String(40))
@@ -178,20 +188,20 @@ class DeviceToken(UUIDPk, Base):
 
     __tablename__ = "device_tokens"
     __table_args__ = (
-        Index("ix_device_tokens_device_revoked", "device_id", "revoked_at"),
-        Index("ix_device_tokens_user_session", "user_id", "session_id"),
+        Index("ix_dev_tokens_dev_revoked", "device_id", "revoked_at"),
+        Index("ix_dev_tokens_user_session", "user_id", "session_id"),
     )
 
     device_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("devices.id", ondelete="CASCADE"), index=True
+        UUID, ForeignKey("devices.id", ondelete="CASCADE"), index=True
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+        UUID, ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     session_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("coding_sessions.id", ondelete="CASCADE"), index=True
+        UUID, ForeignKey("coding_sessions.id", ondelete="CASCADE"), index=True
     )
-    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     token_prefix: Mapped[str] = mapped_column(String(16))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

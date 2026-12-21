@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, MetaData, func, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import DateTime, MetaData, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from app.database.types import UUID
 
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
@@ -19,14 +21,37 @@ NAMING_CONVENTION = {
 
 
 class Base(DeclarativeBase):
-    # No explicit schema: the connection's search_path selects it (settings.db_schema).
+    # No explicit schema: PostgreSQL uses search_path. Oracle uses the login user's schema.
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
+def fit_identifier_limit(metadata: MetaData, limit: int = 30) -> None:
+    """Oracle 12.1 rejects identifiers longer than 30 characters."""
+    seen: set[str] = set()
+
+    def unique(name: str) -> str:
+        if len(name) <= limit and name not in seen:
+            seen.add(name)
+            return name
+        digest = hashlib.sha256(name.encode()).hexdigest()[:8]
+        short = f"{name[: limit - 9].rstrip('_')}_{digest}"
+        while short in seen:
+            digest = hashlib.sha256(short.encode()).hexdigest()[:8]
+            short = f"{name[: limit - 9].rstrip('_')}_{digest}"
+        seen.add(short)
+        return short
+
+    for table in metadata.tables.values():
+        for constraint in table.constraints:
+            if constraint.name:
+                constraint.name = unique(constraint.name)
+        for index in table.indexes:
+            if index.name:
+                index.name = unique(index.name)
+
+
 class UUIDPk:
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, default=uuid.uuid4)
 
 
 class Timestamps:

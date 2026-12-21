@@ -34,6 +34,21 @@ def _configure(connection) -> None:
 
 
 def do_run(connection) -> None:
+    if settings.db_type == "oracle":
+        from app.database.bootstrap import ALEMBIC_HEAD
+        from app.models import Base
+
+        Base.metadata.create_all(connection)
+        connection.execute(text(
+            "begin execute immediate 'create table alembic_version (version_num varchar2(32) not null)'; "
+            "exception when others then if sqlcode != -955 then raise; end if; end;"
+        ))
+        count = connection.execute(text("select count(*) from alembic_version")).scalar_one()
+        if not count:
+            connection.execute(text("insert into alembic_version (version_num) values (:version)"),
+                               {"version": ALEMBIC_HEAD})
+        connection.commit()
+        return
     connection.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{SCHEMA}"'))
     connection.execute(text(f'SET search_path TO "{SCHEMA}"'))
     connection.commit()

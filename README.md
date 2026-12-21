@@ -41,7 +41,8 @@ Open `.env` and fill in:
 
 | Key | Value |
 |---|---|
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Your PostgreSQL server |
+| `DB_TYPE` | `postgres` or `oracle` |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | PostgreSQL database, or Oracle host, port, service name, and user |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Your Redis / Memurai server |
 | `AUTH_SECRET_KEY` | Output of `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `SECRETS_ENCRYPTION_KEY` | Output of `python -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"` |

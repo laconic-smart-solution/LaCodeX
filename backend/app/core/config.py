@@ -30,13 +30,14 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8000
 
-    # --- PostgreSQL ----------------------------------------------------------
+    # --- database: postgres | oracle -----------------------------------------
+    db_type: Literal["postgres", "oracle"] = "postgres"
     db_host: str = "127.0.0.1"
     db_port: int = 5432
-    db_name: str = "laconic_ai_workspace"
+    db_name: str = "laconic_ai_workspace"  # Oracle: service name, for example LACONIC
     db_user: str = "postgres"
     db_password: SecretStr = SecretStr("")
-    db_schema: str = "laconic"
+    db_schema: str = "laconic"  # PostgreSQL schema. Oracle uses the login user's schema.
     db_pool_size: int = 10
     db_max_overflow: int = 20
     db_echo: bool = False

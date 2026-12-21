@@ -16,7 +16,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import Date, cast, func, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.service import record_audit
@@ -100,13 +100,20 @@ class UsageService:
         inserted = 0
         for i, row in enumerate(rows):
             ext = f"{external_id}:{i}" if external_id else None
-            stmt = insert(UsageRecord).values(
-                id=uuid.uuid4(), user_id=user_id, workspace_id=workspace_id, project_id=project_id,
-                session_id=session_id, api_requests=api_requests if i == 0 else 0, request_status=request_status,
-                cost_source=cost_source, external_id=ext, **row,
-            ).on_conflict_do_nothing(index_elements=["external_id"])
-            res = await self.db.execute(stmt)
-            inserted += res.rowcount or 0
+            if ext:
+                already = await self.db.scalar(select(UsageRecord.id).where(UsageRecord.external_id == ext))
+                if already:
+                    continue
+            try:
+                async with self.db.begin_nested():
+                    self.db.add(UsageRecord(
+                        id=uuid.uuid4(), user_id=user_id, workspace_id=workspace_id, project_id=project_id,
+                        session_id=session_id, api_requests=api_requests if i == 0 else 0, request_status=request_status,
+                        cost_source=cost_source, external_id=ext, **row,
+                    ))
+                inserted += 1
+            except IntegrityError:
+                continue
         return inserted
 
     async def totals(self, *, user_id: uuid.UUID | None, since: datetime, until: datetime | None = None) -> UsageTotals:
@@ -138,7 +145,8 @@ class UsageService:
                 continue
             already = await self.db.scalar(select(func.count()).select_from(AuditLog).where(
                 AuditLog.action == "usage.budget_alert", AuditLog.resource_id == str(user.id),
-                AuditLog.created_at >= month_start(), AuditLog.details["threshold"].astext == str(threshold)))
+                AuditLog.created_at >= month_start(),
+                AuditLog.details["threshold"].as_string() == str(threshold)))
             if not already:
                 await record_audit(self.db, "usage.budget_alert", actor_id=None, actor_type="system",
                                    resource_type="user", resource_id=user.id,
@@ -148,7 +156,9 @@ class UsageService:
 
     async def daily(self, *, user_id: uuid.UUID | None, days: int) -> list[dict[str, Any]]:
         since = day_start() - timedelta(days=days - 1)
-        day = cast(func.timezone("UTC", UsageRecord.occurred_at), Date).label("day")
+        dialect = self.db.bind.dialect.name if self.db.bind is not None else "postgresql"
+        day_expr = func.trunc(UsageRecord.occurred_at) if dialect == "oracle" else func.timezone("UTC", UsageRecord.occurred_at)
+        day = cast(day_expr, Date).label("day")
         stmt = select(day, *_SUMS).where(UsageRecord.occurred_at >= since).group_by(day).order_by(day)
         if user_id:
             stmt = stmt.where(UsageRecord.user_id == user_id)

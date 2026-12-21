@@ -16,12 +16,11 @@ from sqlalchemy import (
     Numeric,
     String,
     func,
-    text,
 )
-from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base, Timestamps, UUIDPk
+from app.database.types import UUID, IPAddress, JSONDoc
 from app.models.enums import CostSource, RuntimeKind, RuntimeStatus, WorkerStatus, check_in
 
 
@@ -36,7 +35,7 @@ class RuntimeWorker(UUIDPk, Timestamps, Base):
     status: Mapped[str] = mapped_column(String(20), default=WorkerStatus.ONLINE)
     capacity: Mapped[int] = mapped_column(Integer, default=10)
     last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    metadata_: Mapped[dict] = mapped_column("metadata", JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    metadata_: Mapped[dict] = mapped_column("metadata", JSONDoc, default=dict)
 
 
 class RuntimeInstance(UUIDPk, Timestamps, Base):
@@ -48,13 +47,13 @@ class RuntimeInstance(UUIDPk, Timestamps, Base):
     )
 
     worker_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("runtime_workers.id", ondelete="RESTRICT"), index=True
+        UUID, ForeignKey("runtime_workers.id"), index=True
     )
     workspace_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), index=True
+        UUID, ForeignKey("workspaces.id", ondelete="CASCADE"), index=True
     )
     session_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("coding_sessions.id", ondelete="SET NULL"), index=True
+        UUID, ForeignKey("coding_sessions.id", ondelete="SET NULL"), index=True
     )
     kind: Mapped[str] = mapped_column(String(20))
     status: Mapped[str] = mapped_column(String(20), default=RuntimeStatus.STARTING)
@@ -63,7 +62,7 @@ class RuntimeInstance(UUIDPk, Timestamps, Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    metadata_: Mapped[dict] = mapped_column("metadata", JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    metadata_: Mapped[dict] = mapped_column("metadata", JSONDoc, default=dict)
 
 
 class UsageRecord(UUIDPk, Base):
@@ -75,16 +74,16 @@ class UsageRecord(UUIDPk, Base):
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), index=True
+        UUID, ForeignKey("users.id"), index=True
     )
     workspace_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="SET NULL"), index=True
+        UUID, ForeignKey("workspaces.id", ondelete="SET NULL"), index=True
     )
     project_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="SET NULL"), index=True
+        UUID, ForeignKey("projects.id", ondelete="SET NULL"), index=True
     )
     session_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("coding_sessions.id", ondelete="SET NULL"), index=True
+        UUID, ForeignKey("coding_sessions.id", ondelete="SET NULL"), index=True
     )
     model: Mapped[str] = mapped_column(String(100))
     input_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
@@ -99,7 +98,7 @@ class UsageRecord(UUIDPk, Base):
     request_status: Mapped[str] = mapped_column(String(20), default="SUCCESS")
     # Idempotency key (e.g. Claude Code result message uuid).
     external_id: Mapped[str | None] = mapped_column(String(100), unique=True)
-    metadata_: Mapped[dict] = mapped_column("metadata", JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    metadata_: Mapped[dict] = mapped_column("metadata", JSONDoc, default=dict)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -112,15 +111,15 @@ class AuditLog(UUIDPk, Base):
     )
 
     actor_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
+        UUID, ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
     actor_type: Mapped[str] = mapped_column(String(20), default="user")
     action: Mapped[str] = mapped_column(String(100))
     resource_type: Mapped[str | None] = mapped_column(String(50))
     resource_id: Mapped[str | None] = mapped_column(String(100))
     status: Mapped[str] = mapped_column(String(20), default="SUCCESS")
-    ip_address: Mapped[str | None] = mapped_column(INET)
+    ip_address: Mapped[str | None] = mapped_column(IPAddress)
     user_agent: Mapped[str | None] = mapped_column(String(500))
     request_id: Mapped[str | None] = mapped_column(String(64))
-    details: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    details: Mapped[dict] = mapped_column(JSONDoc, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

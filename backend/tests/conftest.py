@@ -39,8 +39,11 @@ TEST_SECRET = "test-secret-key-that-is-long-enough-0123456789"
 def base_settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
     env = get_settings()
     root = tmp_path_factory.mktemp("laconic")
+    if env.db_type != "postgres":
+        pytest.skip("Integration tests migrate an isolated PostgreSQL schema. Set DB_TYPE=postgres to run them.")
     return env.model_copy(update={
         "environment": "test",
+        "db_type": "postgres",
         "db_schema": TEST_SCHEMA,
         "auth_mode": "dev",
         "auth_secret_key": __import__("pydantic").SecretStr(TEST_SECRET),

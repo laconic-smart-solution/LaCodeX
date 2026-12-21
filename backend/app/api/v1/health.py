@@ -21,10 +21,13 @@ async def ready(container: ContainerDep) -> JSONResponse:
     checks: dict[str, dict] = {}
     try:
         async with container.database.session() as db:
-            await db.execute(text("select 1"))
-        checks["postgres"] = {"ok": True}
+            probe = "select 1 from dual" if container.settings.db_type == "oracle" else "select 1"
+            await db.execute(text(probe))
+        checks["database"] = {"ok": True, "type": container.settings.db_type}
+        checks["postgres"] = checks["database"]
     except Exception as exc:
-        checks["postgres"] = {"ok": False, "error": type(exc).__name__}
+        checks["database"] = {"ok": False, "type": container.settings.db_type, "error": type(exc).__name__}
+        checks["postgres"] = checks["database"]
     try:
         checks["redis"] = {"ok": await container.broker.ping()}
     except Exception as exc:
@@ -46,6 +49,6 @@ async def ready(container: ContainerDep) -> JSONResponse:
                          "isolation_level": container.runtime.isolation_level,
                          "execution_allowed": not container.settings.runtime_require_isolation
                          or container.runtime.isolation_level == "isolated"}
-    required = ("postgres", "redis")
+    required = ("database", "redis")
     ok = all(checks[k]["ok"] for k in required)
     return JSONResponse({"status": "ready" if ok else "degraded", "checks": checks}, status_code=200 if ok else 503)
