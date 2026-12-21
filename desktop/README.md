@@ -61,5 +61,7 @@ npm run dist
 The result is in `desktop/release/`. Build each system's installer on that system: the
 **Desktop app** GitHub workflow does all three.
 
-Installers are not code-signed yet. Windows SmartScreen shows a warning (More info → Run anyway),
-and macOS requires right-click → Open, or may refuse the app until it is signed and notarized.
+Installers are not signed with an Apple Developer ID or a Windows Authenticode certificate.
+macOS still asks the user to allow the app in Privacy & Security, and Windows SmartScreen
+shows More info → Run anyway, until those certificates are added. The Mac build does
+re-sign itself after Electron's security flags are written, so Apple silicon can launch it.

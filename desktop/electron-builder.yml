@@ -23,6 +23,9 @@ electronFuses:
   enableNodeOptionsEnvironmentVariable: false
   enableNodeCliInspectArguments: false
   onlyLoadAppFromAsar: true
+  # Flipping fuses rewrites Electron Framework. On Apple silicon that page must be
+  # signed again, or macOS kills the app with "Code Signature Invalid".
+  resetAdHocDarwinSignature: true
 artifactName: Laconic-AI-Workspace-${version}-${os}-${arch}.${ext}
 win:
   target: [nsis]

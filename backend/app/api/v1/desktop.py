@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
 from app.api.deps import ContainerDep, CurrentUser
-from app.desktop.installers import InstallerClient, iter_download
+from app.desktop.installers import InstallerClient, attachment_headers, iter_download, response_content_length
 from app.schemas.common import ERROR_RESPONSES
 
 router = APIRouter(prefix="/desktop", tags=["desktop"], responses=ERROR_RESPONSES)
@@ -27,5 +27,5 @@ async def download_desktop_installer(
     return StreamingResponse(
         iter_download(response, http),
         media_type="application/octet-stream",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers=attachment_headers(filename, response_content_length(response.headers)),
     )

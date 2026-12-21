@@ -56,6 +56,13 @@ export async function downloadInstaller(
     loaded += value.byteLength;
     if (total > 0) onProgress?.(Math.min(100, Math.round((loaded / total) * 100)));
   }
+  if (incompleteDownload(loaded, total)) {
+    throw new ApiError({
+      status: 0,
+      code: 'DOWNLOAD_INCOMPLETE',
+      message: 'The installer download stopped before the file was complete.',
+    });
+  }
 
   const blob = new Blob(chunks);
   const objectUrl = URL.createObjectURL(blob);
@@ -65,7 +72,12 @@ export async function downloadInstaller(
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(objectUrl);
+  // The browser reads this URL after the click. Revoking it immediately can save a short file.
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+}
+
+export function incompleteDownload(loaded: number, expected: number): boolean {
+  return expected > 0 && loaded !== expected;
 }
 
 function extension(name: string): string {

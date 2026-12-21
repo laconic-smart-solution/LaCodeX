@@ -26,6 +26,22 @@ def safe_installer_path(relative_path: str) -> str:
     return cleaned
 
 
+def attachment_headers(filename: str, content_length: int | None) -> dict[str, str]:
+    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    if content_length is not None and content_length >= 0:
+        headers["Content-Length"] = str(content_length)
+    return headers
+
+
+def response_content_length(headers: object) -> int | None:
+    raw = headers.get("content-length") if hasattr(headers, "get") else None
+    try:
+        size = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return size if size >= 0 else None
+
+
 def installer_rows(payload: object) -> list[dict]:
     data = payload.get("data") if isinstance(payload, dict) else None
     files = data.get("files") if isinstance(data, dict) else None

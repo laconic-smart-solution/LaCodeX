@@ -82,6 +82,7 @@ function PlatformCard({
   progressLabel: (percent: number) => string;
   empty: string;
 }) {
+  const { t } = useI18n();
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState('');
   const busy = progress !== null;
@@ -93,7 +94,13 @@ function PlatformCard({
     try {
       await downloadInstaller(file, setProgress);
     } catch (err) {
-      setError(isApiError(err) ? err.message : 'Download failed');
+      setError(
+        isApiError(err) && err.code === 'DOWNLOAD_INCOMPLETE'
+          ? t('download.incomplete')
+          : isApiError(err)
+            ? err.message
+            : t('download.failed'),
+      );
     } finally {
       setProgress(null);
     }

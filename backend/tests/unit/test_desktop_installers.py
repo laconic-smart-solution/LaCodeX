@@ -2,7 +2,17 @@ import httpx
 import pytest
 
 from app.core.errors import ServiceUnavailableError, ValidationFailedError
-from app.desktop.installers import InstallerClient, safe_installer_path
+from app.desktop.installers import InstallerClient, attachment_headers, response_content_length, safe_installer_path
+
+
+def test_download_headers_keep_the_full_file_length():
+    assert attachment_headers("Laconic.exe", 247248167) == {
+        "Content-Disposition": 'attachment; filename="Laconic.exe"',
+        "Content-Length": "247248167",
+    }
+    assert "Content-Length" not in attachment_headers("Laconic.exe", None)
+    assert response_content_length({"content-length": "12"}) == 12
+    assert response_content_length({"content-length": "nope"}) is None
 
 
 def test_installer_path_stays_inside_the_desktop_folder():
