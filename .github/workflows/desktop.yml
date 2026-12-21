@@ -1,6 +1,6 @@
 name: Desktop app
 
-# Builds the unsigned macOS installer. Windows and Linux are built on our own machines.
+# Builds the unsigned macOS and Linux installers. Windows is built on our own machines.
 on:
   workflow_dispatch:
   push:
@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  macos:
     runs-on: macos-latest
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -60,6 +60,80 @@ jobs:
           fi
           count=0
           for f in desktop/release/*.dmg desktop/release/*.zip; do
+            [ -f "$f" ] || continue
+            name=$(basename "$f")
+            echo "Uploading $name"
+            body=$(mktemp)
+            ok=0
+            for attempt in 1 2 3; do
+              code=$(curl -sS --show-error --http1.1 -H "Expect:" \
+                -H "Authorization: Bearer $FILE_SERVICE_TOKEN" \
+                -F "folderPath=lacodex/desktop/$GITHUB_RUN_NUMBER" \
+                -F "file=@${f};filename=${name}" \
+                -o "$body" -w "%{http_code}" \
+                "${FILE_SERVICE_URL%/}/api/file/v1/installer" || true)
+              if [ "$code" = "201" ]; then
+                ok=1
+                break
+              fi
+              echo "Upload attempt $attempt for $name returned HTTP $code"
+              cat "$body"
+              echo
+            done
+            if [ "$ok" != "1" ]; then
+              echo "::error::Upload of $name failed."
+              exit 1
+            fi
+            cat "$body"
+            echo
+            count=$((count + 1))
+          done
+          if [ "$count" -eq 0 ]; then
+            echo "::error::No installers were built."
+            exit 1
+          fi
+
+  linux:
+    runs-on: ubuntu-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: corepack prepare yarn@4.16.0 --activate
+      - run: yarn install --immutable
+        working-directory: frontend
+      - run: yarn build
+        working-directory: frontend
+      - run: npm ci
+        working-directory: desktop
+      - run: npm test
+        working-directory: desktop
+      - name: Install smoke-test display
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Smoke test
+        run: xvfb-run -a npm run test:smoke
+        working-directory: desktop
+      - run: npm run dist
+        working-directory: desktop
+      # Installers go to file-service. Pull requests build and test but never publish.
+      - name: Publish installers to file-service
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          FILE_SERVICE_URL: ${{ secrets.FILE_SERVICE_URL }}
+          FILE_SERVICE_TOKEN: ${{ secrets.FILE_SERVICE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FILE_SERVICE_URL:-}" ] || [ -z "${FILE_SERVICE_TOKEN:-}" ]; then
+            echo "::error::Set the FILE_SERVICE_URL and FILE_SERVICE_TOKEN repository secrets. The token is PROPERTY_UPLOAD_TOKEN on file-service."
+            exit 1
+          fi
+          count=0
+          for f in desktop/release/*.AppImage desktop/release/*.deb; do
             [ -f "$f" ] || continue
             name=$(basename "$f")
             echo "Uploading $name"

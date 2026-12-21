@@ -58,8 +58,8 @@ npm start
 npm run dist
 ```
 
-The result is in `desktop/release/`. Build each system's installer on that system: the
-**Desktop app** GitHub workflow does all three.
+The result is in `desktop/release/`. The **Desktop app** GitHub workflow builds the
+macOS and Linux installers. Build the Windows installer with `build.bat`.
 
 Installers are not signed with an Apple Developer ID or a Windows Authenticode certificate.
 macOS still asks the user to allow the app in Privacy & Security, and Windows SmartScreen

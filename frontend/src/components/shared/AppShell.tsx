@@ -16,7 +16,9 @@ import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@/auth/AuthProvider';
 import { CommandPalette } from '@/components/immersive/CommandPalette';
 import { cn } from '@/lib/utils';
+import { getDesktop } from '@/platform/desktop';
 import { useDesktopLinks } from '@/platform/useDesktopLinks';
+import { PluginsDesktopDialog } from '@/features/plugins/PluginsDesktopDialog';
 import { useUiStore } from '@/stores/ui';
 import { useI18n } from '@/i18n';
 import { CopyId } from './CopyId';
@@ -82,6 +84,11 @@ export function AppShell() {
   const setServiceBanner = useUiStore((s) => s.setServiceBanner);
   const [profileOpen, setProfileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [pluginsGateOpen, setPluginsGateOpen] = useState(false);
+
+  useEffect(() => {
+    if (!getDesktop() && location.pathname === '/plugins') setPluginsGateOpen(true);
+  }, [location.pathname]);
 
   const visibleMain = (
     [
@@ -150,6 +157,7 @@ export function AppShell() {
         onOpenProfile={() => setProfileOpen(true)}
         onToggleTheme={toggleTheme}
         onSignOut={authMode === 'trusted_header' ? undefined : () => void handleLogout()}
+        onPluginsBlocked={() => setPluginsGateOpen(true)}
       />
 
       {/* Main Column */}
@@ -194,7 +202,9 @@ export function AppShell() {
         onToggleSidebar={toggleSidebar}
         onSignOut={authMode === 'trusted_header' ? undefined : () => void handleLogout()}
         canCode={can('coding:use')}
+        onPluginsBlocked={() => setPluginsGateOpen(true)}
       />
+      <PluginsDesktopDialog open={pluginsGateOpen} onOpenChange={setPluginsGateOpen} />
       <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />
       <ToastViewport />
     </div>

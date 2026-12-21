@@ -18,6 +18,7 @@ import { projectsApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { getDesktop } from '@/platform/desktop';
 
 export interface PaletteCommand {
   id: string;
@@ -38,6 +39,7 @@ interface CommandPaletteProps {
   onToggleSidebar: () => void;
   onSignOut?: () => void;
   canCode: boolean;
+  onPluginsBlocked?: () => void;
 }
 
 /** Scores a fuzzy, in-order character match; higher is better, -1 means no match. */
@@ -67,6 +69,7 @@ export function CommandPalette({
   onToggleSidebar,
   onSignOut,
   canCode,
+  onPluginsBlocked,
 }: CommandPaletteProps) {
   const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -92,6 +95,7 @@ export function CommandPalette({
             onToggleSidebar={onToggleSidebar}
             onSignOut={onSignOut}
             canCode={canCode}
+            onPluginsBlocked={onPluginsBlocked}
           />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
@@ -114,6 +118,7 @@ function PaletteBody({
   onToggleSidebar,
   onSignOut,
   canCode,
+  onPluginsBlocked,
 }: PaletteBodyProps) {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -129,7 +134,13 @@ function PaletteBody({
   });
 
   const commands = useMemo<PaletteCommand[]>(() => {
-    const go = (to: string) => () => navigate(to);
+    const go = (to: string) => () => {
+      if (to === '/plugins' && !getDesktop()) {
+        onPluginsBlocked?.();
+        return;
+      }
+      navigate(to);
+    };
     const list: PaletteCommand[] = navItems.map((n) => ({
       id: `nav:${n.to}`,
       label: n.label,
@@ -171,7 +182,7 @@ function PaletteBody({
       list.push({ id: 'action:signout', label: t('nav.signOut'), group: t('palette.actions'), icon: LogOut, run: onSignOut });
     }
     return list;
-  }, [navItems, projectsQuery.data, theme, onToggleTheme, onToggleSidebar, onSignOut, navigate, t]);
+  }, [navItems, projectsQuery.data, theme, onToggleTheme, onToggleSidebar, onSignOut, onPluginsBlocked, navigate, t]);
 
   const results = useMemo(() => {
     const q = query.trim();

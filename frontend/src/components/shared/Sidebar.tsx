@@ -32,6 +32,7 @@ import { NewLocalSessionDialog } from '@/features/local/NewLocalSessionDialog';
 import { LanguageMenu } from '@/components/shared/LanguageMenu';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { getDesktop } from '@/platform/desktop';
 import { useUiStore } from '@/stores/ui';
 
 export interface NavItem {
@@ -49,6 +50,7 @@ interface SidebarProps {
   onOpenProfile: () => void;
   onToggleTheme: () => void;
   onSignOut?: () => void;
+  onPluginsBlocked?: () => void;
 }
 
 const SESSIONS_SHOWN = 24;
@@ -79,7 +81,15 @@ function sessionHref(session: SessionOut): string {
   return session.project_id ? `/projects/${session.project_id}?session=${session.id}` : '/projects';
 }
 
-function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
+function NavRow({
+  item,
+  collapsed,
+  onPluginsBlocked,
+}: {
+  item: NavItem;
+  collapsed: boolean;
+  onPluginsBlocked?: () => void;
+}) {
   const Icon = item.icon;
   return (
     <NavLink
@@ -88,6 +98,12 @@ function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
       title={collapsed ? item.label : undefined}
       aria-label={collapsed ? item.label : undefined}
       className={({ isActive }) => cn(ROW, isActive ? ROW_ACTIVE : ROW_IDLE)}
+      onClick={(event) => {
+        if (item.to === '/plugins' && !getDesktop()) {
+          event.preventDefault();
+          onPluginsBlocked?.();
+        }
+      }}
     >
       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
       {!collapsed && <span className="truncate">{item.label}</span>}
@@ -205,6 +221,7 @@ export function Sidebar({
   onOpenProfile,
   onToggleTheme,
   onSignOut,
+  onPluginsBlocked,
 }: SidebarProps) {
   const { t } = useI18n();
   const { user, can } = useAuth();
@@ -289,7 +306,7 @@ export function Sidebar({
           )}
         </button>
         {mainNav.map((item) => (
-          <NavRow key={item.to} item={item} collapsed={collapsed} />
+          <NavRow key={item.to} item={item} collapsed={collapsed} onPluginsBlocked={onPluginsBlocked} />
         ))}
         {adminNav.length > 0 && (
           <>
