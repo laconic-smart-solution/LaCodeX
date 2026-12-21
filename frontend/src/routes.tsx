@@ -25,6 +25,9 @@ const LocalSessionPage = lazy(() =>
 const UsagePage = lazy(() =>
   import('@/features/usage/UsagePage').then((m) => ({ default: m.UsagePage })),
 );
+const PluginsPage = lazy(() =>
+  import('@/features/plugins/PluginsPage').then((m) => ({ default: m.PluginsPage })),
+);
 const DownloadDesktopPage = lazy(() =>
   import('@/features/download/DownloadDesktopPage').then((m) => ({ default: m.DownloadDesktopPage })),
 );
@@ -114,6 +117,14 @@ export const router = createBrowserRouter([
         element: (
           <LazyRoute>
             <DownloadDesktopPage />
+          </LazyRoute>
+        ),
+      },
+      {
+        path: 'plugins',
+        element: (
+          <LazyRoute>
+            <PluginsPage />
           </LazyRoute>
         ),
       },

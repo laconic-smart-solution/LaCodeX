@@ -6,6 +6,7 @@ import {
   FolderKanban,
   HardDrive,
   LayoutDashboard,
+  Puzzle,
   Shield,
   Users,
   X,
@@ -86,6 +87,7 @@ export function AppShell() {
     [
       { to: '/workspace', label: t('nav.workspace'), icon: LayoutDashboard, end: true, permission: 'coding:use' },
       { to: '/projects', label: t('nav.projects'), icon: FolderKanban, end: true, permission: 'coding:use' },
+      { to: '/plugins', label: t('nav.plugins'), icon: Puzzle, end: true },
       { to: '/usage', label: t('nav.usage'), icon: BarChart3 },
     ] as NavItem[]
   ).filter((item) => !item.permission || can(item.permission));

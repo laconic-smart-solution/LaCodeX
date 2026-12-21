@@ -3,6 +3,7 @@ export { authApi } from './auth';
 export { devicesApi } from './devices';
 export { filesApi } from './files';
 export { gitApi } from './git';
+export { pluginsApi } from './plugins';
 export { projectsApi } from './projects';
 export { sessionsApi } from './sessions';
 export { usageApi } from './usage';
