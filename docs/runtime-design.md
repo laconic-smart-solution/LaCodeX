@@ -56,8 +56,9 @@ Required for production but **not implemented**: an `isolated` provider (see
   directories and adds the model environment from the gateway:
   `ANTHROPIC_BASE_URL=<LiteLLM>` and `ANTHROPIC_AUTH_TOKEN=<the user's virtual key>`.
   Telemetry and auto-update traffic are disabled.
-* System prompt: Claude Code's own preset plus an append built from
+* System prompt: a custom general-assistant prompt built from
   `agent-runtime/claude/system-prompt.md`, the project's `instructions` and its `CLAUDE.md`.
+  The Claude Code coding preset is not used.
 * Web tools are in `disallowed_tools` unless `CLAUDE_ALLOW_WEB_TOOLS=true`.
 * Limits: `CLAUDE_MAX_TURNS` per prompt, `CLAUDE_MAX_SESSIONS_PER_USER` active sessions,
   `CLAUDE_MAX_CONCURRENT_RUNNERS` per API process, idle shutdown after

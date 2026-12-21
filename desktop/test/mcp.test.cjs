@@ -30,11 +30,11 @@ test('rejects bad commands, arguments and variable names', () => {
   assert.throws(() => validateMcpServer({ name: 'x', type: 'other' }), McpError);
 });
 
-test('at most 10 servers; the same name replaces', () => {
+test('at most 30 servers; the same name replaces', () => {
   let list = [];
-  for (let i = 0; i < 10; i += 1) list = withServer(list, validateMcpServer(stdio({ name: `s${i}` })));
-  assert.throws(() => withServer(list, validateMcpServer(stdio({ name: 'extra' }))), /up to 10/);
-  assert.equal(withServer(list, validateMcpServer(stdio({ name: 's3', command: 'new' }))).length, 10);
+  for (let i = 0; i < 30; i += 1) list = withServer(list, validateMcpServer(stdio({ name: `s${i}` })));
+  assert.throws(() => withServer(list, validateMcpServer(stdio({ name: 'extra' }))), /up to 30/);
+  assert.equal(withServer(list, validateMcpServer(stdio({ name: 's3', command: 'new' }))).length, 30);
 });
 
 test('the SDK config withholds the device token and the summary hides values', () => {

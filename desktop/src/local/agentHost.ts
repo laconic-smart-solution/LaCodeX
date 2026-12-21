@@ -14,6 +14,7 @@ import type {
 } from './types';
 import { promptWithAttachments } from './attachments';
 import { readAuthUrl, serverStatus } from './mcpAuth';
+import { buildLocalSystemPrompt } from './systemPrompt';
 
 // Native dynamic import preserved when compiled to CommonJS so ESM-only SDK loads cleanly.
 const importEsm = new Function('specifier', 'return import(specifier)') as (
@@ -354,19 +355,7 @@ async function handlePrompt(
   activeAbort = abortController;
 
   const claudeMd = readUntrustedClaudeMd(config.projectFolder);
-  const connected = Object.keys(mcpServers).join(', ');
-  const systemAppend =
-    'You are Laconic, a general assistant on this person\'s computer. Help with any task they ask: ' +
-    'writing, research, accounts, messages, files, and software when they want software. ' +
-    'Do not treat a request as a coding project unless they asked you to build or change software. ' +
-    (connected
-      ? `These MCP servers are connected: ${connected}. Use their tools to do the task. ` +
-        'Do not replace a connected tool with a script, a manual, or a questionnaire. ' +
-        'If a server still needs sign-in, the app opens the browser. Do not tell the person to use a terminal or /mcp. '
-      : 'No MCP servers are connected yet. If the person asks to connect TikTok, the app asks them to approve that connection. ' +
-        'Do not tell them to fill a server form, and do not invent a software project instead. ') +
-    'Respect path, approval, and safety boundaries. Ask before a destructive action.' +
-    (claudeMd ?? '');
+  const systemPrompt = buildLocalSystemPrompt(Object.keys(mcpServers), claudeMd);
 
   const claudeExecutable = resolveClaudeExecutable();
 
@@ -381,9 +370,9 @@ async function handlePrompt(
     abortController,
     ...(claudeExecutable ? { pathToClaudeCodeExecutable: claudeExecutable } : {}),
     systemPrompt: {
-      type: 'preset',
-      preset: 'claude_code',
-      append: systemAppend,
+      type: 'custom',
+      prompt: systemPrompt,
+      snapshot: false,
     },
     canUseTool: async (
       toolName: string,

@@ -53,10 +53,12 @@ import type { ToolId } from '@/features/projects/tools';
 import { cn, formatBytes, formatEstimatedUsd } from '@/lib/utils';
 import {
   getDesktop,
+  type ConnectorMatch,
   type LocalGitChange,
   type LocalPermissionMode,
   type LocalTreeNode,
 } from '@/platform/desktop';
+import { connectQuery } from './connectQuery';
 import type { SessionEventEnvelope } from '@/realtime/types';
 import { buildTimeline, useSessionEventsStore } from '@/stores/sessionEvents';
 import { useUiStore } from '@/stores/ui';
@@ -225,8 +227,11 @@ export function LocalSessionPage() {
   const [pendingConnect, setPendingConnect] = useState<{
     content: string;
     files: Array<{ name: string; data: ArrayBuffer }>;
+    query: string;
+    matches: ConnectorMatch[];
   } | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const [signingInName, setSigningInName] = useState('the service');
   // Older desktop builds ignore files, so the button only shows when they are supported.
   const canAttach = Boolean(localAgent?.attachments);
   const attach = useAttachments(canAttach);
@@ -585,13 +590,30 @@ export function LocalSessionPage() {
         data: await i.file.arrayBuffer(),
       })),
     );
-    if (localAgent.mcp?.connect && /\btiktok\b/i.test(content) && /\b(connect|link|log ?in|sign in)\b/i.test(content)) {
-      const servers = await localAgent.mcp.list();
-      if (!servers.some((server) => server.name === 'tiktok')) {
-        setPendingConnect({ content, files });
+    const wanted = localAgent.mcp?.connect ? connectQuery(content) : null;
+    if (wanted && localAgent.mcp?.connect) {
+      const matches = localAgent.mcp.search
+        ? await localAgent.mcp.search(wanted)
+        : /\btiktok\b/i.test(wanted)
+          ? [{ id: 'tiktok', name: 'TikTok', serverName: 'tiktok', url: '', tier: 'builtin' as const, oneLiner: '' }]
+          : [];
+      if (matches.length === 0) {
+        addToast({
+          title: 'No connector found',
+          description: `I could not find a connector for ${wanted}.`,
+          variant: 'error',
+        });
+        setPrompt(content);
+        attach.setItems(pending);
         return;
       }
-      const signedIn = await finishMcpSignIn(sessionId, 'tiktok');
+      const servers = await localAgent.mcp.list();
+      const ready = matches.find((match) => servers.some((server) => server.name === match.serverName));
+      if (!ready) {
+        setPendingConnect({ content, files, query: wanted, matches });
+        return;
+      }
+      const signedIn = await finishMcpSignIn(sessionId, ready.serverName, ready.name);
       if (!signedIn) {
         setPrompt(content);
         attach.setItems(pending);
@@ -622,8 +644,9 @@ export function LocalSessionPage() {
     }
   };
 
-  const finishMcpSignIn = async (id: string, name: string) => {
+  const finishMcpSignIn = async (id: string, name: string, title = name) => {
     if (!localAgent?.mcp?.authorize) return true;
+    setSigningInName(title);
     setSigningIn(true);
     try {
       const signedIn = await localAgent.mcp.authorize(id, name);
@@ -641,21 +664,23 @@ export function LocalSessionPage() {
     }
   };
 
-  const approveTikTok = async () => {
+  const approveConnect = async (connectorId: string) => {
     if (!sessionId || !localAgent?.mcp?.connect || !pendingConnect) return;
     const held = pendingConnect;
+    const chosen = held.matches.find((match) => match.id === connectorId);
     setPendingConnect(null);
-    const connected = await localAgent.mcp.connect('tiktok');
+    const connected = await localAgent.mcp.connect(connectorId);
     if (!connected.ok) {
       setPrompt(held.content);
       addToast({
-        title: 'Could not connect TikTok',
+        title: `Could not connect ${chosen?.name || 'that service'}`,
         description: connected.error || 'The connection was not saved.',
         variant: 'error',
       });
       return;
     }
-    const signedIn = await finishMcpSignIn(sessionId, 'tiktok');
+    const serverName = connected.name || chosen?.serverName || connectorId;
+    const signedIn = await finishMcpSignIn(sessionId, serverName, connected.title || chosen?.name || serverName);
     if (!signedIn) {
       setPrompt(held.content);
       return;
@@ -894,7 +919,7 @@ export function LocalSessionPage() {
               )}
               {signingIn ? (
                 <div className="rounded-xl border border-primary/40 bg-card p-3 text-sm">
-                  <p className="font-medium">Sign in with TikTok</p>
+                  <p className="font-medium">Sign in with {signingInName}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     Finish the sign-in in the browser. I continue when it is done.
                   </p>
@@ -902,11 +927,25 @@ export function LocalSessionPage() {
               ) : null}
               {pendingConnect ? (
                 <div className="rounded-xl border border-primary/40 bg-card p-3 text-sm">
-                  <p className="font-medium">Connect TikTok?</p>
+                  <p className="font-medium">Connect {pendingConnect.query}?</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    I will connect your TikTok account. You sign in with TikTok, then I continue.
+                    Choose a connector. You sign in with that service, then I continue.
                   </p>
-                  <div className="mt-3 flex justify-end gap-2">
+                  <div className="mt-3 space-y-2">
+                    {pendingConnect.matches.map((match) => (
+                      <div key={match.id} className="flex items-start justify-between gap-3 rounded-md border border-border p-2">
+                        <div className="min-w-0">
+                          <p className="font-medium">{match.name}</p>
+                          <p className="text-xs text-muted-foreground">{match.oneLiner || match.url}</p>
+                          <p className="truncate font-mono text-[11px] text-muted-foreground">{match.url}</p>
+                        </div>
+                        <Button type="button" size="sm" onClick={() => void approveConnect(match.id)}>
+                          Connect
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex justify-end">
                     <Button
                       type="button"
                       size="sm"
@@ -917,9 +956,6 @@ export function LocalSessionPage() {
                       }}
                     >
                       Deny
-                    </Button>
-                    <Button type="button" size="sm" onClick={() => void approveTikTok()}>
-                      Approve
                     </Button>
                   </div>
                 </div>

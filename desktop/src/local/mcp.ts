@@ -1,7 +1,7 @@
 // MCP servers the user adds for "On this computer" sessions. Electron-free so it can be unit-tested:
 // validation, the shape given to Claude Code, and the redacted summary shown in the UI.
 
-export const MAX_MCP_SERVERS = 10;
+export const MAX_MCP_SERVERS = 30;
 const MAX_ARGS = 50;
 const MAX_ENTRIES = 30;
 

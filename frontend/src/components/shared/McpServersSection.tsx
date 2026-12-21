@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SelectNative } from '@/components/ui/select-native';
 import { Textarea } from '@/components/ui/textarea';
-import { getDesktop, type McpServerInput } from '@/platform/desktop';
+import { getDesktop, type ConnectorMatch, type McpServerInput } from '@/platform/desktop';
 import { useUiStore } from '@/stores/ui';
 import { parsePairs } from './mcpForm';
 
@@ -24,6 +24,8 @@ export function McpServersSection() {
   const [url, setUrl] = useState('');
   const [secrets, setSecrets] = useState('');
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [matches, setMatches] = useState<ConnectorMatch[]>([]);
 
   const list = useQuery({ queryKey: ['mcp-servers'], queryFn: () => mcp!.list(), enabled: Boolean(mcp) });
 
@@ -59,6 +61,36 @@ export function McpServersSection() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['mcp-servers'] }),
   });
 
+  const search = useMutation({
+    mutationFn: async () => {
+      if (!mcp?.search) return [];
+      return mcp.search(query);
+    },
+    onSuccess: (rows) => setMatches(rows),
+    onError: () => addToast({ title: 'Could not search connectors', variant: 'error' }),
+  });
+
+  const connect = useMutation({
+    mutationFn: async (id: string) => {
+      if (!mcp?.connect) throw new Error('This desktop build cannot connect a catalog service.');
+      const res = await mcp.connect(id);
+      if (!res.ok) throw new Error(res.error);
+      return res;
+    },
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: ['mcp-servers'] });
+      addToast({
+        title: `${res.title || 'Connector'} saved`,
+        description: 'Ask in the chat to sign in, then I can use it.',
+        variant: 'success',
+      });
+    },
+    onError: (err) => {
+      const message = err instanceof Error ? err.message : 'Unexpected error';
+      addToast({ title: 'Could not connect', description: message, variant: 'error' });
+    },
+  });
+
   if (!mcp) return null;
   const servers = list.data ?? [];
 
@@ -77,10 +109,51 @@ export function McpServersSection() {
         <span className="text-[11px] text-muted-foreground">{servers.length} added</span>
       </div>
       <p className="text-xs text-muted-foreground">
-        Connections for &ldquo;On this computer&rdquo; sessions. Add a server for a service you want Laconic to use.
-        It stays on this computer, and you are asked
-        before each tool it runs.
+        Connections for &ldquo;On this computer&rdquo; sessions. Search Claude&rsquo;s connectors, or add a server yourself.
+        Each connection stays on this computer, and you are asked before each tool it runs.
       </p>
+
+      {mcp.search && mcp.connect && (
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (query.trim().length >= 2) search.mutate();
+          }}
+        >
+          <div className="flex gap-2">
+            <Input
+              aria-label="Search connectors"
+              placeholder="Search connectors, e.g. Google Sheets"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <Button type="submit" size="xs" variant="outline" disabled={search.isPending || query.trim().length < 2}>
+              Search
+            </Button>
+          </div>
+          {matches.length > 0 && (
+            <div className="divide-y divide-border rounded-md border border-border">
+              {matches.map((match) => (
+                <div key={match.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{match.name}</div>
+                    <div className="truncate text-[11px] text-muted-foreground">{match.oneLiner || match.url}</div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="xs"
+                    disabled={connect.isPending}
+                    onClick={() => connect.mutate(match.id)}
+                  >
+                    Connect
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </form>
+      )}
 
       {servers.length > 0 && (
         <div className="divide-y divide-border rounded-md border border-border">

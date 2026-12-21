@@ -22,7 +22,7 @@ backend/
   tests/            unit, integration, performance, e2e (+ fakes.py, conftest.py)
   run.py            uvicorn entry point
 agent-runtime/
-  claude/system-prompt.md         appended to Claude Code's system prompt
+  claude/system-prompt.md         custom general-assistant system prompt
   policies/command-policy.json    deny / destructive / safe command patterns, terminal allowlist
   execution/README.md             runtime provider contract
 litellm/config.yaml               gateway models and settings

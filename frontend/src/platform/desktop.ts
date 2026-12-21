@@ -74,6 +74,16 @@ export interface McpServerInput {
   headers?: Record<string, string>;
 }
 
+/** One connector the desktop app found in Claude's directory or its own short list. */
+export interface ConnectorMatch {
+  id: string;
+  name: string;
+  serverName: string;
+  url: string;
+  tier: 'builtin' | 'anthropic' | 'partner' | 'community';
+  oneLiner: string;
+}
+
 /** A saved server as the page may see it: secret values are never included. */
 export interface McpServerSummary {
   name: string;
@@ -115,7 +125,8 @@ export interface DesktopLocalAgent {
     list: () => Promise<McpServerSummary[]>;
     add: (server: McpServerInput) => Promise<{ ok: true } | { ok: false; error: string }>;
     remove: (name: string) => Promise<{ ok: boolean }>;
-    connect?: (name: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+    search?: (query: string) => Promise<ConnectorMatch[]>;
+    connect?: (name: string) => Promise<{ ok: true; name?: string; title?: string } | { ok: false; error: string }>;
     authorize?: (sessionId: string, name: string) => Promise<{ ok: true } | { ok: false; error: string }>;
   };
   decideApproval: (

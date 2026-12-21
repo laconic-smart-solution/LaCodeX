@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, type BrowserWindow, dialog, safeStorage } from 'electron';
+import { cachedConnector, searchConnectors } from './connectorCatalog';
 import { McpError, type McpServerSpec, summarize, toSdkServers, validateMcpServer, withServer } from './mcp';
 
 const file = () => path.join(app.getPath('userData'), 'mcp-servers.bin');
@@ -59,15 +60,25 @@ export async function addMcpServer(
   }
 }
 
-const TIKTOK_SOCIAL_MCP = 'https://business-api.tiktok.com/open_mcp/tt-ads-mcp-organic-social';
+/** Looks up Claude's connector directory. The page never supplies the server address. */
+export async function searchCatalog(query: unknown) {
+  if (typeof query !== 'string') return [];
+  return searchConnectors(query, async (url) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Directory unavailable');
+    return response.json();
+  });
+}
 
-/** Saves a known connection after the person approved it in the chat. */
-export function connectBuiltin(name: unknown): { ok: true } | { ok: false; error: string } {
-  if (name !== 'tiktok') return { ok: false, error: 'Unknown connection.' };
+/** Saves a catalog connection after the person approved it. */
+export function connectBuiltin(id: unknown): { ok: true; name: string; title: string } | { ok: false; error: string } {
+  if (typeof id !== 'string' || !id.trim()) return { ok: false, error: 'Unknown connection.' };
+  const match = cachedConnector(id.trim());
+  if (!match) return { ok: false, error: 'Search for that connection again.' };
   try {
-    const spec = validateMcpServer({ name: 'tiktok', type: 'http', url: TIKTOK_SOCIAL_MCP });
+    const spec = validateMcpServer({ name: match.serverName, type: 'http', url: match.url });
     saveMcpServers(withServer(loadMcpServers(), spec));
-    return { ok: true };
+    return { ok: true, name: spec.name, title: match.name };
   } catch (err) {
     return { ok: false, error: err instanceof McpError ? err.message : 'Could not save the connection.' };
   }

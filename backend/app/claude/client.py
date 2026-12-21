@@ -71,7 +71,9 @@ class SdkAgentClientFactory(AgentClientFactory):
             permission_mode=options.permission_mode,  # never bypassPermissions
             resume=options.resume_session_id,
             max_turns=options.max_turns,
-            system_prompt={"type": "preset", "preset": "claude_code", "append": options.system_prompt_append},
+            # Custom prompt: this product is a general assistant in a chat UI, not Claude Code.
+            # snapshot False so a resumed session picks up the current prompt on the next turn.
+            system_prompt={"type": "custom", "prompt": options.system_prompt_append, "snapshot": False},
             # Load no user/project/local settings files: a repository's
             # .claude/settings.json could otherwise grant itself permissions.
             setting_sources=[],
