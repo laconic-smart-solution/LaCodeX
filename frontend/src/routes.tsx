@@ -10,6 +10,9 @@ import { NotFoundPage } from '@/components/shared/NotFoundPage';
 const DashboardPage = lazy(() =>
   import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
 );
+const ClaudeHomePage = lazy(() =>
+  import('@/features/home/ClaudeHomePage').then((m) => ({ default: m.ClaudeHomePage })),
+);
 const ProjectsPage = lazy(() =>
   import('@/features/projects/ProjectsPage').then((m) => ({ default: m.ProjectsPage })),
 );
@@ -62,8 +65,18 @@ export const router = createBrowserRouter([
         index: true,
         element: (
           <LazyRoute>
-            <DashboardPage />
+            <ClaudeHomePage />
           </LazyRoute>
+        ),
+      },
+      {
+        path: 'workspace',
+        element: (
+          <RequirePermission permission="coding:use">
+            <LazyRoute>
+              <DashboardPage />
+            </LazyRoute>
+          </RequirePermission>
         ),
       },
       {

@@ -79,10 +79,10 @@ export function ToolCard({ tool, onOpenFile, renderChildItem }: ToolCardProps) {
   return (
     <div
       className={cn(
-        'rounded-md border text-xs',
+        'rounded-lg text-xs',
         tool.isError || tool.status === 'failed'
-          ? 'border-destructive/40 bg-destructive/5'
-          : 'border-border bg-card',
+          ? 'bg-destructive/5'
+          : 'bg-transparent',
       )}
     >
       <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">

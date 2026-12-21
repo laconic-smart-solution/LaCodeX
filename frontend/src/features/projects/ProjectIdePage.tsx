@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { PanelRightOpen } from 'lucide-react';
+import { GitBranch, PanelRightOpen } from 'lucide-react';
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useState } from 'react';
 import { type BlockerFunction, useBlocker, useParams, useSearchParams } from 'react-router';
 import { isApiError } from '@/api/client';
@@ -435,22 +435,28 @@ export function ProjectIdePage() {
           dock.open && maximized && 'lg:hidden',
         )}
       >
-        <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
+        <header className="flex h-11 shrink-0 items-center justify-between gap-2 px-4">
           <div className="flex min-w-0 items-center gap-2 text-sm">
-            <h1 className="shrink-0 truncate font-display font-semibold">{project.name}</h1>
+            <h1 className="shrink-0 truncate font-medium">{project.name}</h1>
             {sessionQuery.data && (
-              <>
-                <span className="text-muted-foreground" aria-hidden="true">
-                  /
-                </span>
-                <span className="truncate text-muted-foreground">
-                  {sessionQuery.data.title || 'Untitled'}
-                </span>
-              </>
+              <span className="truncate text-muted-foreground">
+                {sessionQuery.data.title || 'Untitled'}
+              </span>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1">
             <SocketStatusPill />
+            <Button
+              size="sm"
+              variant={dock.open && activeTabId === 'changes' ? 'secondary' : 'ghost'}
+              onClick={() => {
+                setDockOpen(true);
+                selectPanel('changes');
+              }}
+            >
+              <GitBranch className="h-3.5 w-3.5" />
+              Changes
+            </Button>
             {!dock.open && (
               <Button
                 size="icon"

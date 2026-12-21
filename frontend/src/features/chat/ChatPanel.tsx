@@ -653,10 +653,10 @@ export function ChatPanel({
             <div
               ref={scrollRef}
               onScroll={handleScroll}
-              className="h-full overflow-y-auto px-4 py-5"
+              className="h-full overflow-y-auto px-4 py-6"
               aria-label="Chat transcript"
             >
-              <div className="mx-auto w-full max-w-3xl space-y-3">
+              <div className="mx-auto w-full max-w-3xl space-y-4">
               {fatalSocketMsg && (
                 <div
                   role="alert"
@@ -752,7 +752,7 @@ export function ChatPanel({
             <div
               {...attach.dropProps}
               className={cn(
-                'rounded-2xl border bg-card p-2 transition-colors focus-within:border-ring',
+                'rounded-3xl border bg-card p-2 shadow-[0_10px_30px_-22px_rgb(0_0_0/0.7)] transition-colors focus-within:border-ring',
                 isRunning ? 'border-primary/50' : 'border-border',
               )}
             >

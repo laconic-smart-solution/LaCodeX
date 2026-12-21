@@ -988,7 +988,7 @@ export function LocalSessionPage() {
             <div
               {...attach.dropProps}
               className={cn(
-                'rounded-2xl border bg-card p-2 transition-colors focus-within:border-ring',
+                'rounded-3xl border bg-card p-2 shadow-[0_10px_30px_-22px_rgb(0_0_0/0.7)] transition-colors focus-within:border-ring',
                 isRunning ? 'border-primary/50' : 'border-border',
               )}
             >
@@ -1201,7 +1201,7 @@ export function LocalSessionPage() {
                                 type="button"
                                 onClick={() => void openLocalDiff(item.path)}
                                 className={cn(
-                                  'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-xs cursor-pointer',
+                                  'flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs cursor-pointer',
                                   selectedPath === item.path
                                     ? 'bg-accent text-foreground font-medium'
                                     : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
@@ -1210,7 +1210,16 @@ export function LocalSessionPage() {
                                 <span className="w-5 shrink-0 font-mono text-[10px] font-semibold text-amber-400">
                                   {item.status.trim() || 'M'}
                                 </span>
-                                <span className="truncate">{item.path}</span>
+                                <span className="min-w-0">
+                                  <span className="block truncate text-foreground">
+                                    {item.path.split('/').pop() || item.path}
+                                  </span>
+                                  {item.path.includes('/') && (
+                                    <span className="block truncate font-mono text-[10px] text-muted-foreground">
+                                      {item.path.slice(0, item.path.lastIndexOf('/'))}
+                                    </span>
+                                  )}
+                                </span>
                               </button>
                             </li>
                           ))}

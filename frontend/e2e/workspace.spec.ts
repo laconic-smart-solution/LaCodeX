@@ -20,7 +20,7 @@ test.describe('Laconic AI Workspace E2E', () => {
 
     // 1. Login as alice (DEVELOPER) and verify admin pages are hidden
     await loginAs(page, 'alice');
-    await expect(page.getByRole('heading', { name: 'Workspace', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'How can I help you today?', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Audit Log' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Users & Depts' })).toHaveCount(0);
 

@@ -412,13 +412,16 @@ export function GitPanel({ project, onOpenFile, onRefreshTree }: GitPanelProps) 
             {statusQuery.data.files.length === 0 ? (
               <p className="text-muted-foreground">Working tree clean.</p>
             ) : (
-              <div className="max-h-44 space-y-0.5 overflow-y-auto rounded-md border border-border p-1">
-                {statusQuery.data.files.map((f) => (
+              <div className="max-h-72 space-y-0.5 overflow-y-auto p-0.5">
+                {statusQuery.data.files.map((f) => {
+                  const name = f.path.split('/').pop() || f.path;
+                  const folder = f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : '';
+                  return (
                   <div
                     key={f.path}
                     className={cn(
-                      'flex items-center justify-between gap-2 rounded px-1.5 py-1 hover:bg-accent/60',
-                      selectedFile === f.path && 'bg-primary/15',
+                      'flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5 hover:bg-accent/60',
+                      selectedFile === f.path && 'bg-accent',
                     )}
                   >
                     <label className="flex min-w-0 flex-1 items-center gap-2 cursor-pointer">
@@ -428,15 +431,20 @@ export function GitPanel({ project, onOpenFile, onRefreshTree }: GitPanelProps) 
                         onChange={() => toggleFileCheck(f.path)}
                         aria-label={`Include ${f.path} in commit`}
                       />
-                      <span className="w-5 shrink-0 font-mono font-semibold text-amber-600 dark:text-amber-400">
+                      <span className="w-4 shrink-0 font-mono text-[11px] font-semibold text-amber-600 dark:text-amber-400">
                         {f.status.trim() || '?'}
                       </span>
                       <button
                         type="button"
                         onClick={() => setSelectedFile(f.path)}
-                        className="truncate text-left font-mono text-foreground hover:underline cursor-pointer"
+                        className="min-w-0 truncate text-left cursor-pointer"
                       >
-                        {f.path}
+                        <span className="block truncate text-[13px] text-foreground">{name}</span>
+                        {folder && (
+                          <span className="block truncate font-mono text-[11px] text-muted-foreground">
+                            {folder}
+                          </span>
+                        )}
                       </button>
                     </label>
                     {onOpenFile && (
@@ -450,7 +458,8 @@ export function GitPanel({ project, onOpenFile, onRefreshTree }: GitPanelProps) 
                       </button>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

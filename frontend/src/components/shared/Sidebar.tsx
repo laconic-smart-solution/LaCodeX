@@ -12,14 +12,13 @@ import {
   Search,
   Shield,
   Sun,
-  Terminal,
   User as UserIcon,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { projectsApi, sessionsApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
-import type { PermissionCode, ProjectOut, SessionOut } from '@/api/types';
+import type { PermissionCode, SessionOut } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import {
   DropdownMenu,
@@ -52,7 +51,7 @@ interface SidebarProps {
   onSignOut?: () => void;
 }
 
-const SESSIONS_SHOWN = 5;
+const SESSIONS_SHOWN = 24;
 
 const ROW =
   'flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors duration-150 cursor-pointer';
@@ -75,16 +74,9 @@ function activity(session: SessionOut): string {
   return session.last_activity_at ?? session.created_at;
 }
 
-/** Projects ordered by their latest session (or update), each with its sessions newest first. */
-function groupByProject(projects: ProjectOut[], sessions: SessionOut[]) {
-  return projects
-    .map((project) => {
-      const own = sessions
-        .filter((s) => s.project_id === project.id)
-        .sort((a, b) => activity(b).localeCompare(activity(a)));
-      return { project, sessions: own, latest: own[0] ? activity(own[0]) : project.updated_at };
-    })
-    .sort((a, b) => b.latest.localeCompare(a.latest));
+function sessionHref(session: SessionOut): string {
+  if (session.location === 'local') return `/local/${session.id}`;
+  return session.project_id ? `/projects/${session.project_id}?session=${session.id}` : '/projects';
 }
 
 function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
@@ -114,8 +106,7 @@ function SessionTree({
   const location = useLocation();
   const selected = new URLSearchParams(location.search).get('session');
   const localMatch = /^\/local\/([^/]+)/.exec(location.pathname)?.[1] ?? null;
-  const [closed, setClosed] = useState<Record<string, boolean>>({});
-  const [showAll, setShowAll] = useState<Record<string, boolean>>({});
+  const [showAll, setShowAll] = useState(false);
 
   const projects = useQuery({
     queryKey: queryKeys.projects({ limit: 100, offset: 0 }),
@@ -127,176 +118,82 @@ function SessionTree({
     refetchInterval: 20_000,
   });
 
-  const localSessions = useMemo(
+  const projectName = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const project of projects.data?.items ?? []) names.set(project.id, project.name);
+    return names;
+  }, [projects.data]);
+
+  const recents = useMemo(
     () =>
-      (sessions.data?.items ?? [])
-        .filter((s) => s.location === 'local')
-        .sort((a, b) => activity(b).localeCompare(activity(a))),
+      [...(sessions.data?.items ?? [])].sort((a, b) => activity(b).localeCompare(activity(a))),
     [sessions.data],
   );
 
-  const groups = useMemo(
-    () =>
-      groupByProject(
-        projects.data?.items ?? [],
-        (sessions.data?.items ?? []).filter((s) => s.location !== 'local'),
-      ),
-    [projects.data, sessions.data],
-  );
-
-  if (projects.isPending) {
+  if (projects.isPending || sessions.isPending) {
     return <p className="px-2.5 py-2 text-xs text-muted-foreground">{t('sidebar.loadingSessions')}</p>;
   }
-  if (projects.error) {
+  if (projects.error || sessions.error) {
     return <p className="px-2.5 py-2 text-xs text-muted-foreground">{t('sidebar.loadSessionsFailed')}</p>;
   }
 
-  const localOpen = !closed.__local__;
-  const localShown = showAll.__local__ ? localSessions : localSessions.slice(0, SESSIONS_SHOWN);
+  const shown = showAll ? recents : recents.slice(0, SESSIONS_SHOWN);
 
   return (
-    <div aria-label={t('sidebar.projectsAndSessions')} role="group" className="space-y-3">
-      {(canLocal || localSessions.length > 0) && (
-        <div>
-          <div className="group flex items-center">
-            <button
-              type="button"
-              aria-expanded={localOpen}
-              onClick={() => setClosed((c) => ({ ...c, __local__: localOpen }))}
-              className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              <Laptop className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-              <span className="truncate">{t('nav.onThisComputer')}</span>
-              {localOpen ? (
-                <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
-              ) : (
-                <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-              )}
-            </button>
-            {canLocal && (
-              <button
-                type="button"
-                onClick={onNewLocalSession}
-                aria-label={t('sidebar.startLocal')}
-                className="rounded-md p-1 text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-          {localOpen && (
-            <ul className="space-y-0.5">
-              {localShown.map((s) => (
-                <li key={s.id}>
-                  <Link
-                    to={`/local/${s.id}`}
-                    aria-current={localMatch === s.id ? 'page' : undefined}
-                    className={cn(ROW, localMatch === s.id ? ROW_ACTIVE : ROW_IDLE)}
-                  >
-                    <Laptop className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate">{s.title || s.local_folder || t('sidebar.localSession')}</span>
-                    <span
-                      className={cn('h-1.5 w-1.5 shrink-0 rounded-full', statusDot(s.status))}
-                      title={s.status}
-                      aria-hidden="true"
-                    />
-                  </Link>
-                </li>
-              ))}
-              {localSessions.length === 0 && canLocal && (
-                <li>
-                  <button
-                    type="button"
-                    onClick={onNewLocalSession}
-                    className={cn(ROW, ROW_IDLE, 'italic')}
-                  >
-                    {t('sidebar.startLocalInline')}
-                  </button>
-                </li>
-              )}
-              {localSessions.length > localShown.length && (
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => setShowAll((v) => ({ ...v, __local__: true }))}
-                    className={cn(ROW, ROW_IDLE)}
-                  >
-                    {t('sidebar.showMore', { count: localSessions.length - localShown.length })}
-                  </button>
-                </li>
-              )}
-            </ul>
-          )}
-        </div>
-      )}
-      {groups.map(({ project, sessions: own }) => {
-        const open = !closed[project.id];
-        const shown = showAll[project.id] ? own : own.slice(0, SESSIONS_SHOWN);
-        return (
-          <div key={project.id}>
-            <div className="group flex items-center">
-              <button
-                type="button"
-                aria-expanded={open}
-                onClick={() => setClosed((c) => ({ ...c, [project.id]: open }))}
-                className="flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                <span className="truncate">{project.name}</span>
-                {open ? (
-                  <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
-                ) : (
-                  <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-                )}
-              </button>
+    <div aria-label={t('sidebar.projectsAndSessions')} role="group">
+      <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium text-muted-foreground">
+        {t('sidebar.recents')}
+      </div>
+      <ul className="space-y-0.5">
+        {shown.map((session) => {
+          const active =
+            session.location === 'local' ? localMatch === session.id : selected === session.id;
+          const subtitle =
+            session.location === 'local'
+              ? session.local_folder || t('sidebar.localSession')
+              : (session.project_id && projectName.get(session.project_id)) || '';
+          return (
+            <li key={session.id}>
               <Link
-                to={`/projects/${project.id}?new=1`}
-                aria-label={t('sidebar.startInProject', { name: project.name })}
-                className="rounded-md p-1 text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+                to={sessionHref(session)}
+                aria-current={active ? 'page' : undefined}
+                className={cn(ROW, 'h-auto min-h-8 py-1.5', active ? ROW_ACTIVE : ROW_IDLE)}
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                {session.location === 'local' && (
+                  <Laptop className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-foreground">
+                    {session.title || t('sidebar.untitled')}
+                  </span>
+                  {subtitle && (
+                    <span className="block truncate text-[11px] text-muted-foreground">{subtitle}</span>
+                  )}
+                </span>
+                <span
+                  className={cn('h-1.5 w-1.5 shrink-0 rounded-full', statusDot(session.status))}
+                  title={session.status}
+                  aria-hidden="true"
+                />
               </Link>
-            </div>
-            {open && (
-              <ul className="space-y-0.5">
-                {shown.map((s) => (
-                  <li key={s.id}>
-                    <Link
-                      to={`/projects/${project.id}?session=${s.id}`}
-                      aria-current={selected === s.id ? 'page' : undefined}
-                      className={cn(ROW, selected === s.id ? ROW_ACTIVE : ROW_IDLE)}
-                    >
-                      <span className="min-w-0 flex-1 truncate">{s.title || t('sidebar.untitled')}</span>
-                      <span
-                        className={cn('h-1.5 w-1.5 shrink-0 rounded-full', statusDot(s.status))}
-                        title={s.status}
-                        aria-hidden="true"
-                      />
-                    </Link>
-                  </li>
-                ))}
-                {own.length === 0 && (
-                  <li>
-                    <Link to={`/projects/${project.id}`} className={cn(ROW, ROW_IDLE, 'italic')}>
-                      {t('sidebar.openProject')}
-                    </Link>
-                  </li>
-                )}
-                {own.length > shown.length && (
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => setShowAll((v) => ({ ...v, [project.id]: true }))}
-                      className={cn(ROW, ROW_IDLE)}
-                    >
-                      {t('sidebar.showMore', { count: own.length - shown.length })}
-                    </button>
-                  </li>
-                )}
-              </ul>
-            )}
-          </div>
-        );
-      })}
+            </li>
+          );
+        })}
+        {recents.length === 0 && canLocal && (
+          <li>
+            <button type="button" onClick={onNewLocalSession} className={cn(ROW, ROW_IDLE)}>
+              {t('sidebar.startLocalInline')}
+            </button>
+          </li>
+        )}
+        {recents.length > shown.length && (
+          <li>
+            <button type="button" onClick={() => setShowAll(true)} className={cn(ROW, ROW_IDLE)}>
+              {t('sidebar.showMore', { count: recents.length - shown.length })}
+            </button>
+          </li>
+        )}
+      </ul>
     </div>
   );
 }
@@ -323,17 +220,8 @@ export function Sidebar({
   const [adminToggled, setAdminToggled] = useState<boolean | null>(null);
   const adminOpen = adminToggled ?? (!canCode || location.pathname.startsWith('/admin'));
 
-  const startSession = async () => {
-    const current = /^\/projects\/([^/]+)/.exec(location.pathname)?.[1];
-    if (current) {
-      const params = new URLSearchParams(location.search);
-      params.set('new', '1');
-      navigate({ pathname: location.pathname, search: params.toString() });
-      return;
-    }
-    const latest = await projectsApi.list({ limit: 1, offset: 0 }).catch(() => null);
-    const project = latest?.items[0];
-    navigate(project ? `/projects/${project.id}?new=1` : '/projects');
+  const startSession = () => {
+    navigate('/');
   };
 
   return (
@@ -341,20 +229,10 @@ export function Sidebar({
       aria-label={t('nav.main')}
       className={cn(
         'relative z-10 flex shrink-0 flex-col border-r border-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]',
-        collapsed ? 'w-14' : 'w-64',
+        collapsed ? 'w-14' : 'w-[260px]',
       )}
     >
-      <div className={cn('flex h-12 items-center gap-2 px-2.5', collapsed && 'justify-center')}>
-        {!collapsed && (
-          <>
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Terminal className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1 truncate font-display text-[15px] font-semibold tracking-tight">
-              Laconic AI
-            </span>
-          </>
-        )}
+      <div className={cn('flex h-12 items-center gap-1 px-2', collapsed && 'justify-center')}>
         <button
           type="button"
           onClick={toggleSidebar}
@@ -363,6 +241,11 @@ export function Sidebar({
         >
           <PanelLeft className="h-4 w-4" aria-hidden="true" />
         </button>
+        {!collapsed && (
+          <Link to="/" className="min-w-0 flex-1 truncate px-1 text-[13px] font-medium text-foreground">
+            Laconic AI
+          </Link>
+        )}
       </div>
 
       <nav className="space-y-0.5 px-2">

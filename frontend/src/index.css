@@ -170,6 +170,75 @@
   --spot-edge: rgb(255 255 255 / 0.2);
 }
 
+/* Signed-in shell only. The login page stays on the tokens above. */
+html.claude-app {
+  --radius: 0.75rem;
+  --background: #f7f6f3;
+  --foreground: #1f1e1d;
+  --card: #ffffff;
+  --card-foreground: #1f1e1d;
+  --popover: #ffffff;
+  --popover-foreground: #1f1e1d;
+  --primary: #c96442;
+  --primary-foreground: #ffffff;
+  --secondary: #efece6;
+  --secondary-foreground: #1f1e1d;
+  --muted: #efece6;
+  --muted-foreground: #6f6b64;
+  --accent: #ebe7e0;
+  --accent-foreground: #1f1e1d;
+  --destructive: #c2413a;
+  --destructive-foreground: #ffffff;
+  --border: rgb(31 30 29 / 0.1);
+  --input: rgb(31 30 29 / 0.14);
+  --ring: #c96442;
+  --sidebar: #f3f1ec;
+  --sidebar-foreground: #1f1e1d;
+  --surface-raised: #ffffff;
+  --glow: #c96442;
+  --grid-line: rgb(31 30 29 / 0.05);
+  --glass-highlight: rgb(255 255 255 / 0.7);
+  --spot: rgb(31 30 29 / 0.035);
+  --spot-edge: rgb(31 30 29 / 0.16);
+}
+
+html.dark.claude-app {
+  --background: #1f1e1d;
+  --foreground: #f4f3ee;
+  --card: #2a2926;
+  --card-foreground: #f4f3ee;
+  --popover: #2c2b28;
+  --popover-foreground: #f4f3ee;
+  --primary: #d97757;
+  --primary-foreground: #1f1e1d;
+  --secondary: #2c2b28;
+  --secondary-foreground: #f4f3ee;
+  --muted: #262523;
+  --muted-foreground: #a8a59c;
+  --accent: #32312e;
+  --accent-foreground: #f4f3ee;
+  --destructive: #e06b62;
+  --destructive-foreground: #1f1e1d;
+  --border: rgb(255 255 255 / 0.08);
+  --input: rgb(255 255 255 / 0.12);
+  --ring: #d97757;
+  --sidebar: #171614;
+  --sidebar-foreground: #eceae4;
+  --surface-raised: #2a2926;
+  --glow: #d97757;
+  --grid-line: rgb(255 255 255 / 0.035);
+  --glass-highlight: rgb(255 255 255 / 0.05);
+  --spot: rgb(255 255 255 / 0.03);
+  --spot-edge: rgb(255 255 255 / 0.16);
+}
+
+html.claude-app h1,
+html.claude-app h2,
+html.claude-app .font-display {
+  font-family: var(--font-sans);
+  letter-spacing: -0.015em;
+}
+
 * {
   border-color: var(--border);
 }

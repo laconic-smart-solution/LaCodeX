@@ -84,7 +84,7 @@ export function AppShell() {
 
   const visibleMain = (
     [
-      { to: '/', label: t('nav.workspace'), icon: LayoutDashboard, end: true, permission: 'coding:use' },
+      { to: '/workspace', label: t('nav.workspace'), icon: LayoutDashboard, end: true, permission: 'coding:use' },
       { to: '/projects', label: t('nav.projects'), icon: FolderKanban, end: true, permission: 'coding:use' },
       { to: '/usage', label: t('nav.usage'), icon: BarChart3 },
     ] as NavItem[]
@@ -108,6 +108,12 @@ export function AppShell() {
     setTheme(theme === 'dark' ? 'light' : 'dark');
   }, [setTheme, theme]);
 
+  // Claude-like tokens apply only while the signed-in shell is mounted, so login stays unchanged.
+  useEffect(() => {
+    document.documentElement.classList.add('claude-app');
+    return () => document.documentElement.classList.remove('claude-app');
+  }, []);
+
   // Ctrl/Cmd+K opens the command palette, except inside the code editor (Monaco uses Ctrl+K chords).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -130,7 +136,8 @@ export function AppShell() {
   );
 
   // The IDE is a full-height work surface; every other page scrolls and gets an entrance animation.
-  const isIde = /^\/(projects|local)\/[^/]+/.test(location.pathname);
+  const isIde =
+    location.pathname === '/' || /^\/(projects|local)\/[^/]+/.test(location.pathname);
 
   return (
     <div className="relative flex h-screen w-screen overflow-hidden bg-background text-foreground">

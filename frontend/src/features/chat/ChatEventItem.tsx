@@ -1,7 +1,6 @@
 import {
   AlertOctagon,
   AlertTriangle,
-  Bot,
   Brain,
   CheckCircle2,
   ChevronDown,
@@ -10,17 +9,11 @@ import {
   Info,
   ShieldCheck,
   ShieldX,
-  User,
 } from 'lucide-react';
 import { useState } from 'react';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Badge } from '@/components/ui/badge';
-import {
-  formatDurationMs,
-  formatEstimatedUsd,
-  formatNumber,
-  formatShortDate,
-} from '@/lib/utils';
+import { formatDurationMs, formatEstimatedUsd, formatNumber } from '@/lib/utils';
 import type {
   AssistantMessageData,
   ErrorEventData,
@@ -42,7 +35,7 @@ import { SentAttachments } from './attachments';
 function ThinkingBlock({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="rounded-lg border border-border bg-muted text-xs transition-colors duration-150 hover:border-input">
+    <div className="text-xs text-muted-foreground">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -91,17 +84,12 @@ export function ChatEventItem({
 
   if (item.kind === 'streaming') {
     return (
-      <div className="flex gap-2.5">
-        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
-          <Bot className="h-3.5 w-3.5" />
-        </div>
-        <div className="min-w-0 flex-1 rounded-xl rounded-tl-sm border border-primary/30 bg-card p-3">
-          <MarkdownMessage content={item.text} />
-          <span
-            aria-label="Streaming response"
-            className="mt-1 inline-block h-3.5 w-1.5 animate-blink bg-primary align-middle"
-          />
-        </div>
+      <div className="px-1 py-1 text-[15px] leading-7 text-foreground">
+        <MarkdownMessage content={item.text} />
+        <span
+          aria-label="Streaming response"
+          className="mt-1 inline-block h-3.5 w-1.5 animate-blink bg-foreground align-middle"
+        />
       </div>
     );
   }
@@ -112,16 +100,10 @@ export function ChatEventItem({
     case 'user_message': {
       const d = event.data as unknown as UserMessageData;
       return (
-        <div className="flex justify-end gap-2.5">
-          <div className="max-w-[88%] rounded-xl rounded-tr-sm bg-primary px-3.5 py-2.5 text-sm text-primary-foreground animate-fade-up">
+        <div className="flex justify-end">
+          <div className="max-w-[85%] rounded-2xl bg-secondary px-3.5 py-2 text-[15px] leading-6 text-foreground">
             {d.attachments && <SentAttachments files={d.attachments} projectId={projectId} />}
             {d.content && <div className="whitespace-pre-wrap break-words">{d.content}</div>}
-            <div className="mt-1 text-right text-[10px] opacity-75">
-              {formatShortDate(event.created_at)}
-            </div>
-          </div>
-          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-secondary-foreground">
-            <User className="h-3.5 w-3.5" />
           </div>
         </div>
       );
@@ -130,17 +112,8 @@ export function ChatEventItem({
     case 'assistant_message': {
       const d = event.data as unknown as AssistantMessageData;
       return (
-        <div className="flex gap-2.5">
-          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
-            <Bot className="h-3.5 w-3.5" />
-          </div>
-          <div className="min-w-0 flex-1 rounded-xl rounded-tl-sm border border-border bg-card p-3 animate-fade-up">
-            <MarkdownMessage content={d.content ?? ''} />
-            <div className="mt-1.5 flex items-center gap-2 text-[10px] text-muted-foreground">
-              {d.model && <span className="font-mono">{d.model}</span>}
-              <span>{formatShortDate(event.created_at)}</span>
-            </div>
-          </div>
+        <div className="px-1 py-1 text-[15px] leading-7 text-foreground">
+          <MarkdownMessage content={d.content ?? ''} />
         </div>
       );
     }
