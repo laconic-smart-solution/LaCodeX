@@ -14,7 +14,7 @@ import type {
 } from './types';
 import { promptWithAttachments } from './attachments';
 import { readAuthUrl, serverStatus } from './mcpAuth';
-import { proxyEnv } from './mcpProxy';
+import { hostFromUrl, proxyEnv } from './mcpProxy';
 import { buildLocalSystemPrompt } from './systemPrompt';
 
 // Native dynamic import preserved when compiled to CommonJS so ESM-only SDK loads cleanly.
@@ -127,7 +127,10 @@ function buildScrubbedEnv(cfg: LocalStartConfig): Record<string, string> {
   out.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1';
   out.DISABLE_AUTOUPDATER = '1';
   out.DISABLE_TELEMETRY = '1';
-  if (cfg.mcpProxy) Object.assign(out, proxyEnv(cfg.mcpProxy));
+  if (cfg.mcpProxy) {
+    const llmHost = hostFromUrl(cfg.llmBaseUrl);
+    Object.assign(out, proxyEnv(cfg.mcpProxy, llmHost ? [llmHost] : []));
+  }
   return out;
 }
 

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { isMcpAuthNavigation, parseMcpProxy, proxyEnv, proxyRules } = require('../dist/local/mcpProxy.js');
+const { hostFromUrl, isMcpAuthNavigation, parseMcpProxy, proxyEnv, proxyRules } = require('../dist/local/mcpProxy.js');
 
 test('accepts a configured tunnel and builds Claude proxy env', () => {
   const proxy = parseMcpProxy({
@@ -30,6 +30,18 @@ test('keeps the https scheme when the tunnel is an HTTPS proxy', () => {
     proxyRules(proxy),
     'http=https://ext-pxy.laconic.co.th:443;https=https://ext-pxy.laconic.co.th:443',
   );
+});
+
+test('keeps the Laconic model host off the MCP tunnel', () => {
+  const proxy = parseMcpProxy({
+    enabled: true,
+    url: 'https://ext-pxy.laconic.co.th',
+    username: 'lacodex',
+    password: 'secret',
+  });
+  const env = proxyEnv(proxy, [hostFromUrl('https://lacodex-web.laconic.co.th/api/v1/llm')]);
+  assert.match(env.NO_PROXY, /lacodex-web\.laconic\.co\.th/);
+  assert.match(env.no_proxy, /lacodex-web\.laconic\.co\.th/);
 });
 
 test('MCP sign-in may open https pages and the local callback only', () => {

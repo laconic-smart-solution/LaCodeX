@@ -28,19 +28,29 @@ export function proxyRules(proxy: McpProxyConfig): string {
   return `http=${target};https=${target}`;
 }
 
-export function proxyEnv(proxy: McpProxyConfig): Record<string, string> {
+export function proxyEnv(proxy: McpProxyConfig, bypassHosts: string[] = []): Record<string, string> {
   const url = new URL(proxy.url);
   url.username = proxy.username;
   url.password = proxy.password;
   const href = url.toString().replace(/\/$/, '');
+  const noProxy = ['localhost', '127.0.0.1', '::1', ...bypassHosts.filter(Boolean)].join(',');
   return {
     HTTP_PROXY: href,
     HTTPS_PROXY: href,
     http_proxy: href,
     https_proxy: href,
-    NO_PROXY: 'localhost,127.0.0.1,::1',
-    no_proxy: 'localhost,127.0.0.1,::1',
+    NO_PROXY: noProxy,
+    no_proxy: noProxy,
   };
+}
+
+export function hostFromUrl(value: string): string | null {
+  try {
+    const host = new URL(value).hostname.trim();
+    return host || null;
+  } catch {
+    return null;
+  }
 }
 
 export function isMcpAuthNavigation(value: string): boolean {
