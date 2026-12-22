@@ -98,6 +98,7 @@ export function AppShell() {
       { to: '/usage', label: t('nav.usage'), icon: BarChart3 },
     ] as NavItem[]
   ).filter((item) => !item.permission || can(item.permission));
+  const sidebarMain = visibleMain.filter((item) => item.to !== '/workspace');
   const visibleAdmin = (
     [
       { to: '/admin', label: t('nav.overview'), icon: Shield, end: true, permission: 'admin:dashboard' },
@@ -151,7 +152,7 @@ export function AppShell() {
   return (
     <div className="relative flex h-screen w-screen overflow-hidden bg-background text-foreground">
       <Sidebar
-        mainNav={visibleMain}
+        mainNav={sidebarMain}
         adminNav={visibleAdmin}
         onOpenSearch={() => setPaletteOpen(true)}
         onOpenProfile={() => setProfileOpen(true)}

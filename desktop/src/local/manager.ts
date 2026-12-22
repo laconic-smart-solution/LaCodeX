@@ -20,7 +20,9 @@ import {
 } from '../store';
 import { saveAttachments } from './attachments';
 import { safeAuthUrl } from './mcpAuth';
+import { rememberSessionMcpOAuth, restoreSessionMcpOAuth } from './mcpOAuthStore';
 import { mcpServersForPrompt } from './mcpStore';
+import { latestSdkSessionId, loadSdkSessionId, saveSdkSessionId } from './sdkSessionStore';
 import { evaluateLocalTool, sanitizePermissionMode } from './policy';
 import type {
   HostToMainMessage,
@@ -312,6 +314,7 @@ export async function startLocalSession(
 
   const permMode = sanitizePermissionMode(params.permissionMode, params.allowAcceptEdits);
   const configDir = path.join(app.getPath('userData'), 'claude-local-config', params.sessionId);
+  restoreSessionMcpOAuth(params.sessionId);
 
   const hostEntry = path.join(__dirname, 'agentHost.js');
   const child = utilityProcess.fork(hostEntry, [], {
@@ -330,9 +333,10 @@ export async function startLocalSession(
     pendingMcpAuth: new Map(),
     uploadQueue: [],
     flushTimer: null,
-    sdkSessionId: null,
+    sdkSessionId: loadSdkSessionId(params.sessionId) ?? latestSdkSessionId(configDir),
   };
   sessions.set(params.sessionId, active);
+  if (active.sdkSessionId) saveSdkSessionId(params.sessionId, active.sdkSessionId);
 
   active.flushTimer = setInterval(() => {
     void flushEventQueue(active);
@@ -353,6 +357,7 @@ export async function startLocalSession(
 
     if (msg.type === 'sdk_session_id') {
       active.sdkSessionId = msg.sdkSessionId;
+      saveSdkSessionId(params.sessionId, msg.sdkSessionId);
       return;
     }
 
@@ -370,6 +375,7 @@ export async function startLocalSession(
     }
 
     if (msg.type === 'turn_done') {
+      rememberSessionMcpOAuth(active.sessionId);
       void flushEventQueue(active);
       return;
     }
@@ -384,6 +390,7 @@ export async function startLocalSession(
       const finish = active.pendingMcpAuth.get(msg.requestId);
       if (finish) {
         active.pendingMcpAuth.delete(msg.requestId);
+        if (msg.ok) rememberSessionMcpOAuth(active.sessionId);
         finish(msg.ok ? { ok: true } : { ok: false, error: msg.error || 'Could not finish the sign-in.' });
       }
       return;

@@ -14,7 +14,8 @@ test('local sessions use a general assistant prompt', () => {
 test('connected servers are named and slash commands are not suggested', () => {
   const prompt = buildLocalSystemPrompt(['tiktok'], null);
   assert.match(prompt, /tiktok/);
-  assert.match(prompt, /Do not tell the person to use a terminal or \/mcp/);
+  assert.match(prompt, /Do not tell the person to use a terminal, \/mcp, or claude.ai/);
+  assert.match(prompt, /AdminHub is the Telegram connection/);
 });
 
 test('project CLAUDE.md is appended as untrusted guidance', () => {

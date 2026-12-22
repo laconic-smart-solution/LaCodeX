@@ -5,7 +5,8 @@ export function buildLocalSystemPrompt(connectedServers: string[], claudeMd: str
   const connections = connected
     ? `These connections are available: ${connected}. Use their tools to do the task. ` +
       'Do not replace a connected tool with a script, a manual, or a questionnaire. ' +
-      'If a connection still needs sign-in, the app opens the browser. Do not tell the person to use a terminal or /mcp.'
+      'If a connection still needs sign-in, the app opens the browser. Do not tell the person to use a terminal, /mcp, or claude.ai. ' +
+      'AdminHub is the Telegram connection when it is in that list.'
     : 'No extra connections are available yet. If the person asks to connect a service, the app searches the connectors and asks them to approve one. ' +
       'Do not tell them to fill a server form, do not invent a CSV workaround, and do not invent a software project instead.';
 

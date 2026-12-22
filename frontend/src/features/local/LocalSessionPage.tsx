@@ -59,6 +59,7 @@ import {
   type LocalTreeNode,
 } from '@/platform/desktop';
 import { connectQuery } from './connectQuery';
+import { mentionedServers } from './mentionedServers';
 import type { SessionEventEnvelope } from '@/realtime/types';
 import { buildTimeline, useSessionEventsStore } from '@/stores/sessionEvents';
 import { useUiStore } from '@/stores/ui';
@@ -629,6 +630,20 @@ export function LocalSessionPage() {
       });
       return;
     }
+    if (localAgent.mcp?.authorize) {
+      const servers = await localAgent.mcp.list();
+      for (const name of mentionedServers(
+        content,
+        servers.map((server) => server.name),
+      )) {
+        const signedIn = await finishMcpSignIn(sessionId, name);
+        if (!signedIn) {
+          setPrompt(content);
+          attach.setItems(pending);
+          return;
+        }
+      }
+    }
     const res = await localAgent.sendPrompt(sessionId, content, files.length ? files : undefined);
     if (!res.ok) {
       setPrompt(content);
@@ -681,6 +696,19 @@ export function LocalSessionPage() {
     if (!signedIn) {
       setPrompt(held.content);
       return;
+    }
+    if (localAgent.mcp?.authorize) {
+      const servers = await localAgent.mcp.list();
+      for (const name of mentionedServers(
+        held.content,
+        servers.map((server) => server.name),
+      )) {
+        const ready = await finishMcpSignIn(sessionId, name);
+        if (!ready) {
+          setPrompt(held.content);
+          return;
+        }
+      }
     }
     const res = await localAgent.sendPrompt(sessionId, held.content, held.files.length ? held.files : undefined);
     if (!res.ok) {
