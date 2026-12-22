@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import {
+  BookOpen,
   ChevronDown,
   ChevronRight,
+  CreditCard,
   Download,
   Laptop,
   type LucideIcon,
@@ -32,6 +34,7 @@ import { NewLocalSessionDialog } from '@/features/local/NewLocalSessionDialog';
 import { LanguageMenu } from '@/components/shared/LanguageMenu';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { installationGuideUrl, openExternalLink, pricingUrl } from '@/lib/externalLinks';
 import { getDesktop } from '@/platform/desktop';
 import { useUiStore } from '@/stores/ui';
 
@@ -232,6 +235,8 @@ export function Sidebar({
   const theme = useUiStore((s) => s.theme);
   const canCode = can('coding:use');
   const canLocal = can('local:sessions');
+  const guideUrl = installationGuideUrl();
+  const priceUrl = pricingUrl();
   const [localDialogOpen, setLocalDialogOpen] = useState(false);
   // Open for people whose job is administration; developers-with-admin open it when needed.
   const [adminToggled, setAdminToggled] = useState<boolean | null>(null);
@@ -404,6 +409,18 @@ export function Sidebar({
                 <UserIcon className="h-4 w-4" />
                 {t('nav.profile')}
               </DropdownMenuItem>
+              {guideUrl && (
+                <DropdownMenuItem onSelect={() => openExternalLink(guideUrl)}>
+                  <BookOpen className="h-4 w-4" />
+                  {t('nav.installationGuide')}
+                </DropdownMenuItem>
+              )}
+              {priceUrl && (
+                <DropdownMenuItem onSelect={() => openExternalLink(priceUrl)}>
+                  <CreditCard className="h-4 w-4" />
+                  {t('nav.pricing')}
+                </DropdownMenuItem>
+              )}
               {onSignOut && (
                 <>
                   <DropdownMenuSeparator />

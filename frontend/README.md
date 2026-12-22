@@ -41,6 +41,8 @@ yarn install --immutable
 | Variable | Default | Description |
 |---|---|---|
 | `VITE_AUTH_MODE` | `dev` | `dev` enables username dev-token login (stored in memory + `sessionStorage`, never `localStorage`). `trusted_header` disables the login form and relies on Apache SSO forwarding `X-Remote-User`. |
+| `VITE_INSTALLATION_GUIDE_URL` | empty | Account menu link to the installation guide. Empty hides the item. |
+| `VITE_PRICING_URL` | empty | Account menu link to the pricing page. Empty hides the item. |
 
 Never store secrets, API keys, or provider URLs in frontend environment variables or code. The browser talks only to same-origin `/api/v1/...`.
 
