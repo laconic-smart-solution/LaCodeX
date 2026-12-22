@@ -21,6 +21,13 @@ export function parseMcpProxy(value: unknown): McpProxyConfig | null {
   }
 }
 
+export function proxyRules(proxy: McpProxyConfig): string {
+  const url = new URL(proxy.url);
+  const port = url.port || (url.protocol === 'https:' ? '443' : '80');
+  const target = `${url.protocol}//${url.hostname}:${port}`;
+  return `http=${target};https=${target}`;
+}
+
 export function proxyEnv(proxy: McpProxyConfig): Record<string, string> {
   const url = new URL(proxy.url);
   url.username = proxy.username;

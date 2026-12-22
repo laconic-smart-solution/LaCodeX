@@ -1,5 +1,5 @@
 import { app, BrowserWindow, session } from 'electron';
-import { isMcpAuthNavigation, type McpProxyConfig } from './mcpProxy';
+import { isMcpAuthNavigation, proxyRules, type McpProxyConfig } from './mcpProxy';
 
 const windows = new Map<string, BrowserWindow>();
 let proxyLogin: McpProxyConfig | null = null;
@@ -20,12 +20,11 @@ export async function openMcpAuthWindow(requestId: string, url: string, proxy: M
   const partition = `mcp-auth-${requestId}`;
   const ses = session.fromPartition(partition);
   if (proxy) {
-    const address = new URL(proxy.url);
     proxyLogin = proxy;
     hookProxyLogin();
     await ses.setProxy({
       mode: 'fixed_servers',
-      proxyRules: `http=${address.host};https=${address.host}`,
+      proxyRules: proxyRules(proxy),
       proxyBypassRules: 'localhost;127.0.0.1;[::1]',
     });
   } else {
