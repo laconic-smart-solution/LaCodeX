@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, CheckCircle2, KeyRound, Pencil, Plus, Search } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { Link } from 'react-router';
 import { extractFieldErrors, isApiError } from '@/api/client';
 import { usersApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
@@ -332,12 +333,12 @@ export function AdminUsersPage() {
       key: 'user',
       header: 'User',
       cell: (u) => (
-        <div>
+        <Link to={`/admin/users/${u.id}`} className="block hover:underline">
           <div className="font-medium text-foreground">{u.display_name}</div>
           <div className="font-mono text-xs text-muted-foreground">
             @{u.username} · {u.employee_id}
           </div>
-        </div>
+        </Link>
       ),
     },
     {

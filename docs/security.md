@@ -52,9 +52,11 @@ Every authenticated user can read their own profile and usage.
 approval lookup is filtered by the caller's user id. Composite foreign keys
 (`projects(workspace_id, owner_id) → workspaces(id, owner_id)` and
 `coding_sessions(project_id, workspace_id) → projects(id, workspace_id)`) make it impossible to
-store a session or project that points at another developer's workspace. Administrators manage
-workspaces (limits, backups) but there is no endpoint that lets anyone read another developer's
-files or prompts. Requests for someone else's resources return 404, not 403.
+store a session or project that points at another developer's workspace. A normal developer
+request for someone else's resources returns 404, not 403. An administrator with `users:read`
+can open that user's projects, sessions, estimated session cost, and stored chat history.
+Chat access is read-only and each read is written to the audit log. There is still no admin
+endpoint that lists or downloads another developer's project files.
 
 ## Secrets
 

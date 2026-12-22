@@ -37,6 +37,12 @@ const AdminDashboardPage = lazy(() =>
 const AdminUsersPage = lazy(() =>
   import('@/features/admin/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })),
 );
+const AdminUserDetailPage = lazy(() =>
+  import('@/features/admin/AdminUserDetailPage').then((m) => ({ default: m.AdminUserDetailPage })),
+);
+const AdminSessionChatPage = lazy(() =>
+  import('@/features/admin/AdminSessionChatPage').then((m) => ({ default: m.AdminSessionChatPage })),
+);
 const AdminWorkspacesPage = lazy(() =>
   import('@/features/admin/AdminWorkspacesPage').then((m) => ({ default: m.AdminWorkspacesPage })),
 );
@@ -152,6 +158,26 @@ export const router = createBrowserRouter([
           <RequirePermission permission="users:read">
             <LazyRoute>
               <AdminUsersPage />
+            </LazyRoute>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'admin/users/:userId',
+        element: (
+          <RequirePermission permission="users:read">
+            <LazyRoute>
+              <AdminUserDetailPage />
+            </LazyRoute>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'admin/users/:userId/sessions/:sessionId',
+        element: (
+          <RequirePermission permission="users:read">
+            <LazyRoute>
+              <AdminSessionChatPage />
             </LazyRoute>
           </RequirePermission>
         ),

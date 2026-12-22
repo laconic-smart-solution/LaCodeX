@@ -7,17 +7,30 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 
-from app.api.deps import ContainerDep, DbDep, UsageServiceDep, WorkspaceServiceDep, require
-from app.models import AuditLog, CodingSession, RuntimeInstance, RuntimeWorker, User, Workspace
+from app.api.deps import (
+    AgentServiceDep,
+    ContainerDep,
+    CtxDep,
+    DbDep,
+    UsageServiceDep,
+    UserServiceDep,
+    WorkspaceServiceDep,
+    require,
+)
+from app.audit.service import record_audit
+from app.core.errors import NotFoundError
+from app.models import AuditLog, CodingSession, Project, Repository, RuntimeInstance, RuntimeWorker, User, Workspace
 from app.models.enums import ACTIVE_SESSION_STATUSES, Permission, RuntimeStatus
 from app.schemas.common import ERROR_RESPONSES, ORMModel, Page
+from app.schemas.sessions import SessionEventOut, SessionOut
 from app.schemas.users import UserOut
-from app.schemas.workspaces import BackupOut, WorkspaceLimitsUpdate, WorkspaceOut
+from app.schemas.workspaces import BackupOut, ProjectOut, RepositoryOut, WorkspaceLimitsUpdate, WorkspaceOut
 from app.usage.service import day_start, month_start
 
 router = APIRouter(prefix="/admin", tags=["admin"], responses=ERROR_RESPONSES)
 
 DashboardUser = Annotated[User, Depends(require(Permission.ADMIN_DASHBOARD))]
+UsersReader = Annotated[User, Depends(require(Permission.USERS_READ))]
 
 
 class AuditLogOut(ORMModel):
@@ -61,11 +74,101 @@ async def dashboard(db: DbDep, usage: UsageServiceDep, container: ContainerDep, 
 
 
 @router.get("/users", response_model=Page[UserOut], response_model_by_alias=True, summary="All users")
-async def admin_users(db: DbDep, _: Annotated[User, Depends(require(Permission.USERS_READ))],
+async def admin_users(db: DbDep, _: UsersReader,
                       limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0)) -> Page[UserOut]:
     total = await db.scalar(select(func.count()).select_from(User))
     rows = (await db.scalars(select(User).order_by(User.username).limit(limit).offset(offset))).all()
     return Page(items=[UserOut.model_validate(u) for u in rows], total=int(total or 0), limit=limit, offset=offset)
+
+
+def _admin_session_out(session: CodingSession) -> SessionOut:
+    out = SessionOut.model_validate(session)
+    out.resumable = False
+    return out
+
+
+async def _owned_session(db: DbDep, user_id: uuid.UUID, session_id: uuid.UUID) -> CodingSession:
+    session = await db.get(CodingSession, session_id)
+    if session is None or session.user_id != user_id:
+        raise NotFoundError("Session not found")
+    return session
+
+
+@router.get("/users/{user_id}", response_model=UserOut, response_model_by_alias=True, summary="User details")
+async def admin_user(user_id: uuid.UUID, users: UserServiceDep, _: UsersReader) -> UserOut:
+    return UserOut.model_validate(await users.get(user_id))
+
+
+@router.get("/users/{user_id}/activity", summary="A user's project count, session count, and estimated cost")
+async def admin_user_activity(user_id: uuid.UUID, db: DbDep, users: UserServiceDep, _: UsersReader) -> dict:
+    await users.get(user_id)
+    project_count = await db.scalar(select(func.count()).select_from(Project).where(Project.owner_id == user_id))
+    session_count = await db.scalar(select(func.count()).select_from(CodingSession).where(CodingSession.user_id == user_id))
+    cost = await db.scalar(
+        select(func.coalesce(func.sum(CodingSession.estimated_cost_usd), 0)).where(CodingSession.user_id == user_id)
+    )
+    return {
+        "project_count": int(project_count or 0),
+        "session_count": int(session_count or 0),
+        "estimated_cost_usd": str(cost or 0),
+        "cost_note": "Estimated cost from each session. This is not an invoice.",
+    }
+
+
+@router.get("/users/{user_id}/projects", response_model=Page[ProjectOut], summary="A user's projects")
+async def admin_user_projects(user_id: uuid.UUID, db: DbDep, users: UserServiceDep, _: UsersReader,
+                              limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)) -> Page[ProjectOut]:
+    await users.get(user_id)
+    stmt = select(Project).where(Project.owner_id == user_id)
+    total = await db.scalar(select(func.count()).select_from(stmt.subquery()))
+    rows = (await db.scalars(stmt.order_by(Project.updated_at.desc()).limit(limit).offset(offset))).all()
+    items: list[ProjectOut] = []
+    for project in rows:
+        out = ProjectOut.model_validate(project)
+        repo = await db.scalar(select(Repository).where(Repository.project_id == project.id))
+        out.repository = RepositoryOut.model_validate(repo) if repo else None
+        items.append(out)
+    return Page(items=items, total=int(total or 0), limit=limit, offset=offset)
+
+
+@router.get("/users/{user_id}/sessions", response_model=Page[SessionOut], summary="A user's sessions and estimated cost")
+async def admin_user_sessions(user_id: uuid.UUID, db: DbDep, users: UserServiceDep, _: UsersReader,
+                              project_id: uuid.UUID | None = None, limit: int = Query(50, ge=1, le=200),
+                              offset: int = Query(0, ge=0)) -> Page[SessionOut]:
+    await users.get(user_id)
+    stmt = select(CodingSession).where(CodingSession.user_id == user_id)
+    if project_id:
+        stmt = stmt.where(CodingSession.project_id == project_id)
+    total = await db.scalar(select(func.count()).select_from(stmt.subquery()))
+    rows = (await db.scalars(
+        stmt.order_by(CodingSession.updated_at.desc())
+        .limit(limit).offset(offset)
+    )).all()
+    return Page(items=[_admin_session_out(row) for row in rows], total=int(total or 0), limit=limit, offset=offset)
+
+
+@router.get("/users/{user_id}/sessions/{session_id}", response_model=SessionOut, summary="One user session")
+async def admin_user_session(user_id: uuid.UUID, session_id: uuid.UUID, db: DbDep, users: UserServiceDep,
+                             _: UsersReader) -> SessionOut:
+    await users.get(user_id)
+    return _admin_session_out(await _owned_session(db, user_id, session_id))
+
+
+@router.get("/users/{user_id}/sessions/{session_id}/events", response_model=list[SessionEventOut],
+            summary="Read-only chat history for a user's session")
+async def admin_user_session_events(
+    user_id: uuid.UUID, session_id: uuid.UUID, db: DbDep, users: UserServiceDep, agent: AgentServiceDep,
+    actor: UsersReader, ctx: CtxDep, after_sequence: int = Query(0, ge=0),
+    limit: int = Query(500, ge=1, le=2000),
+) -> list[dict]:
+    await users.get(user_id)
+    session = await _owned_session(db, user_id, session_id)
+    events = await agent.event_history(session, after_sequence, limit)
+    await record_audit(
+        db, "admin.session_read", actor_id=actor.id, resource_type="session", resource_id=session.id,
+        details={"user_id": str(user_id), "after_sequence": after_sequence, "count": len(events)}, context=ctx,
+    )
+    return events
 
 
 @router.get("/workspaces", response_model=Page[WorkspaceOut], summary="All workspaces")

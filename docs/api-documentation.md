@@ -3,7 +3,7 @@
 * Base URL: `http://127.0.0.1:8000/api/v1` (behind Apache in production).
 * Interactive docs (Swagger UI): `/api/v1/docs`; OpenAPI JSON: `/api/v1/openapi.json`.
   A snapshot is committed as [`openapi.json`](openapi.json) and is the authoritative reference
-  for request/response schemas (52 REST paths, 66 operations).
+  for request/response schemas (70 REST paths, 88 operations).
 * WebSockets: `/api/v1/agent/{session_id}` and `/api/v1/terminal/{session_id}`; see
   [frontend-integration-guide.md](frontend-integration-guide.md).
 * JSON everywhere; timestamps are ISO 8601 UTC; ids are UUIDs; money is a decimal string.
@@ -157,6 +157,12 @@ GitHub endpoints return `GITHUB_NOT_CONFIGURED` until `GITHUB_APP_ID` and
 |---|---|---|---|
 | GET | `/admin/dashboard` | `admin:dashboard` | Counts of users, workspaces, active sessions; month usage |
 | GET | `/admin/users` | `users:read` | Users with usage |
+| GET | `/admin/users/{id}` | `users:read` | User details |
+| GET | `/admin/users/{id}/activity` | `users:read` | Project count, session count, and estimated session cost |
+| GET | `/admin/users/{id}/projects` | `users:read` | That user's projects |
+| GET | `/admin/users/{id}/sessions` | `users:read` | That user's sessions, including estimated cost |
+| GET | `/admin/users/{id}/sessions/{session_id}` | `users:read` | One session owned by that user |
+| GET | `/admin/users/{id}/sessions/{session_id}/events` | `users:read` | Read-only stored chat history. The read is audited |
 | GET | `/admin/workspaces` | `workspaces:read_all` | All workspaces |
 | PATCH | `/admin/workspaces/{id}` | `workspaces:manage` | Quota, CPU, memory limits |
 | POST | `/admin/workspaces/{id}/backups` | `workspaces:manage` | Back up a workspace |

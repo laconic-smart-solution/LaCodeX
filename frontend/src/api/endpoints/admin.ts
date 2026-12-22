@@ -5,10 +5,20 @@ import type {
   AuditLogOut,
   BackupOut,
   Page,
+  ProjectOut,
+  SessionEventOut,
+  SessionOut,
   UserOut,
   WorkspaceLimitsUpdate,
   WorkspaceOut,
 } from '../types';
+
+export type AdminUserActivity = {
+  project_count: number;
+  session_count: number;
+  estimated_cost_usd: string;
+  cost_note: string;
+};
 
 export const adminApi = {
   dashboard() {
@@ -17,6 +27,34 @@ export const adminApi = {
   users(params?: { limit?: number; offset?: number }) {
     return apiFetch<Page<UserOut>>('/admin/users', {
       query: { limit: params?.limit ?? 100, offset: params?.offset ?? 0 },
+    });
+  },
+  user(userId: string) {
+    return apiFetch<UserOut>(`/admin/users/${userId}`);
+  },
+  userActivity(userId: string) {
+    return apiFetch<AdminUserActivity>(`/admin/users/${userId}/activity`);
+  },
+  userProjects(userId: string, params?: { limit?: number; offset?: number }) {
+    return apiFetch<Page<ProjectOut>>(`/admin/users/${userId}/projects`, {
+      query: { limit: params?.limit ?? 50, offset: params?.offset ?? 0 },
+    });
+  },
+  userSessions(userId: string, params?: { projectId?: string; limit?: number; offset?: number }) {
+    return apiFetch<Page<SessionOut>>(`/admin/users/${userId}/sessions`, {
+      query: {
+        project_id: params?.projectId,
+        limit: params?.limit ?? 50,
+        offset: params?.offset ?? 0,
+      },
+    });
+  },
+  userSession(userId: string, sessionId: string) {
+    return apiFetch<SessionOut>(`/admin/users/${userId}/sessions/${sessionId}`);
+  },
+  userSessionEvents(userId: string, sessionId: string, afterSequence = 0, limit = 500) {
+    return apiFetch<SessionEventOut[]>(`/admin/users/${userId}/sessions/${sessionId}/events`, {
+      query: { after_sequence: afterSequence, limit },
     });
   },
   workspaces(params?: { status?: string; limit?: number; offset?: number }) {
