@@ -145,6 +145,9 @@ class Settings(BaseSettings):
     mcp_connect_proxy_url: str = ""
     mcp_connect_proxy_username: str = "lacodex"
     mcp_connect_proxy_password: SecretStr = SecretStr("")
+    google_mcp_client_id: str = ""
+    google_mcp_client_secret: SecretStr = SecretStr("")
+    google_mcp_callback_port: int = 19876
 
     @model_validator(mode="after")
     def _validate_production(self) -> Settings:

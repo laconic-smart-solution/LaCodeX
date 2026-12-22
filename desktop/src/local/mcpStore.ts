@@ -3,7 +3,31 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app, type BrowserWindow, dialog, safeStorage } from 'electron';
 import { cachedConnector, searchConnectors } from './connectorCatalog';
-import { McpError, type McpServerSpec, summarize, toSdkServers, validateMcpServer, withServer } from './mcp';
+import {
+  type GoogleMcpAuth,
+  googleMcpHost,
+  McpError,
+  type McpServerSpec,
+  parseGoogleMcpAuth,
+  summarize,
+  toSdkServers,
+  validateMcpServer,
+  withServer,
+} from './mcp';
+
+let googleAuth: GoogleMcpAuth | null = null;
+
+const GOOGLE_SETUP =
+  'Gmail and the other Google connectors need a Google sign-in app for Laconic. Ask an administrator to set GOOGLE_MCP_CLIENT_ID and GOOGLE_MCP_CLIENT_SECRET.';
+
+export function setGoogleMcpAuth(value: unknown): void {
+  googleAuth = parseGoogleMcpAuth(value);
+}
+
+function rejectGoogleWithoutAuth(url: string | undefined): string | null {
+  if (url && googleMcpHost(url) && !googleAuth) return GOOGLE_SETUP;
+  return null;
+}
 
 const file = () => path.join(app.getPath('userData'), 'mcp-servers.bin');
 
@@ -38,6 +62,8 @@ export async function addMcpServer(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     const spec = validateMcpServer(input);
+    const blocked = rejectGoogleWithoutAuth(spec.url);
+    if (blocked) return { ok: false, error: blocked };
     const list = withServer(loadMcpServers(), spec);
     const what =
       spec.type === 'http'
@@ -77,6 +103,8 @@ export function connectBuiltin(id: unknown): { ok: true; name: string; title: st
   if (!match) return { ok: false, error: 'Search for that connection again.' };
   try {
     const spec = validateMcpServer({ name: match.serverName, type: 'http', url: match.url });
+    const blocked = rejectGoogleWithoutAuth(spec.url);
+    if (blocked) return { ok: false, error: blocked };
     saveMcpServers(withServer(loadMcpServers(), spec));
     return { ok: true, name: spec.name, title: match.name };
   } catch (err) {
@@ -92,5 +120,5 @@ export function removeMcpServer(name: unknown): { ok: boolean } {
 
 /** What each prompt carries to the Claude Code host. */
 export function mcpServersForPrompt() {
-  return toSdkServers(loadMcpServers());
+  return toSdkServers(loadMcpServers(), googleAuth);
 }

@@ -26,6 +26,22 @@ async def desktop_mcp_proxy(_: CurrentUser, container: ContainerDep) -> dict:
     }
 
 
+@router.get("/google-mcp", summary="Google OAuth client used by desktop Workspace connectors")
+async def desktop_google_mcp(_: CurrentUser, container: ContainerDep) -> dict:
+    client_id = container.settings.google_mcp_client_id.strip()
+    client_secret = container.settings.google_mcp_client_secret.get_secret_value()
+    port = container.settings.google_mcp_callback_port
+    if not client_id or not client_secret or port < 1024 or port > 65535:
+        return {"enabled": False}
+    return {
+        "enabled": True,
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "callback_port": port,
+        "redirect_uri": f"http://localhost:{port}/callback",
+    }
+
+
 @router.get("/installers", summary="List desktop installers")
 async def list_desktop_installers(_: CurrentUser, container: ContainerDep) -> dict:
     client = InstallerClient(container.settings.file_service_base_url)

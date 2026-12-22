@@ -38,6 +38,11 @@ When the server has `MCP_CONNECT_PROXY_URL` and `MCP_CONNECT_PROXY_PASSWORD`, MC
 an app window and Claude's MCP requests leave through that company tunnel. Closing the app stops
 that tunnel use. The user's normal browser stays on their own IP.
 
+Gmail, Drive, Sheets, and Calendar need `GOOGLE_MCP_CLIENT_ID` and `GOOGLE_MCP_CLIENT_SECRET` on the
+server. Create a Google Web OAuth client, select **Use this client for an AI-powered agent**, and add
+the redirect URI `http://localhost:19876/callback`. Claude's own Gmail sign-in uses Anthropic's app,
+which Laconic cannot reuse.
+
 ## Develop
 
 Needs Node 24 and the frontend dependencies (`yarn install` in `frontend/`).

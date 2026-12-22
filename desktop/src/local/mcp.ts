@@ -16,6 +16,62 @@ export interface McpServerSpec {
   headers?: Record<string, string>;
 }
 
+/** Pre-registered Google OAuth client. Google MCP servers reject dynamic client registration. */
+export interface GoogleMcpAuth {
+  clientId: string;
+  clientSecret: string;
+  callbackPort: number;
+}
+
+const GOOGLE_MCP_SCOPES: Record<string, string> = {
+  'gmailmcp.googleapis.com':
+    'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.settings.basic',
+  'drivemcp.googleapis.com':
+    'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file',
+  'docsmcp.googleapis.com':
+    'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/documents.readonly https://www.googleapis.com/auth/documents',
+  'sheetsmcp.googleapis.com':
+    'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets.readonly https://www.googleapis.com/auth/spreadsheets',
+  'slidesmcp.googleapis.com':
+    'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/presentations.readonly https://www.googleapis.com/auth/presentations',
+  'calendarmcp.googleapis.com':
+    'https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.freebusy https://www.googleapis.com/auth/calendar.events.readonly https://www.googleapis.com/auth/calendar.events',
+};
+
+export function googleMcpHost(url: string | undefined): string | null {
+  if (!url) return null;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host in GOOGLE_MCP_SCOPES || /^[a-z0-9-]+mcp\.googleapis\.com$/.test(host) ? host : null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseGoogleMcpAuth(value: unknown): GoogleMcpAuth | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  if (raw.enabled !== true) return null;
+  if (typeof raw.client_id !== 'string' || !raw.client_id.trim() || raw.client_id.length > 300) return null;
+  if (typeof raw.client_secret !== 'string' || !raw.client_secret || raw.client_secret.length > 300) return null;
+  const port = raw.callback_port;
+  if (typeof port !== 'number' || !Number.isInteger(port) || port < 1024 || port > 65535) return null;
+  return { clientId: raw.client_id.trim(), clientSecret: raw.client_secret, callbackPort: port };
+}
+
+function googleOAuth(url: string, auth: GoogleMcpAuth): Record<string, unknown> {
+  const host = googleMcpHost(url);
+  const scopes = host ? GOOGLE_MCP_SCOPES[host] : undefined;
+  return {
+    clientId: auth.clientId,
+    clientSecret: auth.clientSecret,
+    callbackPort: auth.callbackPort,
+    callbackHost: 'localhost',
+    appendOfflineAccess: true,
+    ...(scopes ? { scopes } : {}),
+  };
+}
+
 export interface McpServerSummary {
   name: string;
   type: 'stdio' | 'http';
@@ -96,15 +152,26 @@ export function withServer(list: McpServerSpec[], spec: McpServerSpec): McpServe
 const WITHHELD = ['ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_BASE_URL', 'CLAUDE_CONFIG_DIR'];
 
 /** The `mcpServers` entry for the Claude Agent SDK. */
-export function toSdkConfig(spec: McpServerSpec): Record<string, unknown> {
-  if (spec.type === 'http') return { type: 'http', url: spec.url, ...(spec.headers ? { headers: spec.headers } : {}) };
+export function toSdkConfig(spec: McpServerSpec, google?: GoogleMcpAuth | null): Record<string, unknown> {
+  if (spec.type === 'http') {
+    const oauth = google && spec.url && googleMcpHost(spec.url) ? googleOAuth(spec.url, google) : undefined;
+    return {
+      type: 'http',
+      url: spec.url,
+      ...(spec.headers ? { headers: spec.headers } : {}),
+      ...(oauth ? { oauth } : {}),
+    };
+  }
   const env: Record<string, string> = Object.fromEntries(WITHHELD.map((k) => [k, '']));
   Object.assign(env, spec.env ?? {});
   return { type: 'stdio', command: spec.command, args: spec.args ?? [], env };
 }
 
-export function toSdkServers(list: McpServerSpec[]): Record<string, Record<string, unknown>> {
-  return Object.fromEntries(list.map((s) => [s.name, toSdkConfig(s)]));
+export function toSdkServers(
+  list: McpServerSpec[],
+  google?: GoogleMcpAuth | null,
+): Record<string, Record<string, unknown>> {
+  return Object.fromEntries(list.map((s) => [s.name, toSdkConfig(s, google)]));
 }
 
 /** What the UI may see: never the secret values. */

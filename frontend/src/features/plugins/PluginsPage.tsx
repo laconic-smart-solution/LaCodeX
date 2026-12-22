@@ -27,9 +27,38 @@ function kindLabel(kind: string, t: ReturnType<typeof useI18n>['t']): string {
   return t('plugins.connector');
 }
 
-function PluginIcon({ plugin }: { plugin: PluginOut }) {
+function PluginIcon({ iconUrl }: { iconUrl: string | null }) {
+  return <PluginIconImage key={iconUrl ?? 'none'} iconUrl={iconUrl} />;
+}
+
+function PluginIconImage({ iconUrl }: { iconUrl: string | null }) {
+  const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  if (!plugin.icon_url || failed) {
+
+  useEffect(() => {
+    if (!iconUrl) return;
+    let objectUrl: string | null = null;
+    let cancelled = false;
+    void pluginsApi
+      .icon(iconUrl)
+      .then((next) => {
+        if (cancelled) {
+          URL.revokeObjectURL(next);
+          return;
+        }
+        objectUrl = next;
+        setSrc(next);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [iconUrl]);
+
+  if (!iconUrl || failed || !src) {
     return (
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-muted-foreground">
         <Plug className="h-4 w-4" aria-hidden="true" />
@@ -38,7 +67,7 @@ function PluginIcon({ plugin }: { plugin: PluginOut }) {
   }
   return (
     <img
-      src={plugin.icon_url}
+      src={src}
       alt=""
       className="h-9 w-9 shrink-0 rounded-lg bg-accent object-cover"
       onError={() => setFailed(true)}
@@ -60,7 +89,7 @@ function PluginCard({
   const { t } = useI18n();
   return (
     <article className="flex items-start gap-3 rounded-xl border border-border bg-card p-3.5">
-      <PluginIcon plugin={plugin} />
+      <PluginIcon iconUrl={plugin.icon_url} />
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -135,6 +164,14 @@ export function PluginsPage() {
     }
     return urls;
   }, [installed.data]);
+
+  const iconByUrl = useMemo(() => {
+    const icons: Record<string, string> = {};
+    for (const plugin of [...(catalog.data?.items ?? []), ...pages]) {
+      if (plugin.connector_url && plugin.icon_url) icons[plugin.connector_url] = plugin.icon_url;
+    }
+    return icons;
+  }, [catalog.data, pages]);
 
   const addedNames = useMemo(() => new Set((installed.data ?? []).map((server) => server.name)), [installed.data]);
 
@@ -238,9 +275,12 @@ export function PluginsPage() {
           <div className="grid gap-2 sm:grid-cols-2">
             {(installed.data ?? []).map((server) => (
               <div key={server.name} className="flex items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-3">
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-medium">{server.name}</div>
-                  <div className="truncate text-xs text-muted-foreground">{server.url || server.command}</div>
+                <div className="flex min-w-0 items-center gap-3">
+                  <PluginIcon iconUrl={server.url ? (iconByUrl[server.url] ?? null) : null} />
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium">{server.name}</div>
+                    <div className="truncate text-xs text-muted-foreground">{server.url || server.command}</div>
+                  </div>
                 </div>
                 <Button type="button" size="sm" variant="ghost" onClick={() => remove.mutate(server)}>
                   {t('plugins.remove')}

@@ -1,4 +1,4 @@
-import { apiFetch } from '../client';
+import { apiBlob, apiFetch } from '../client';
 
 export type PluginKind = 'all' | 'connectors' | 'skills' | 'addons';
 
@@ -32,5 +32,9 @@ export const pluginsApi = {
         kind: params?.kind ?? 'all',
       },
     });
+  },
+  async icon(url: string) {
+    const { blob } = await apiBlob('/plugins/icon', { url });
+    return URL.createObjectURL(blob);
   },
 };

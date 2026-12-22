@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { McpError, summarize, toSdkConfig, validateMcpServer, withServer } = require('../dist/local/mcp.js');
+const { McpError, googleMcpHost, parseGoogleMcpAuth, summarize, toSdkConfig, validateMcpServer, withServer } = require('../dist/local/mcp.js');
 
 const stdio = (extra = {}) => ({ name: 'tiktok', type: 'stdio', command: 'cmd', args: ['/c', 'npx', 'x'], ...extra });
 
@@ -45,4 +45,24 @@ test('the SDK config withholds the device token and the summary hides values', (
   assert.equal(cfg.env.API_TOKEN, 'secret-value');
   const shown = JSON.stringify(summarize(spec));
   assert.ok(shown.includes('API_TOKEN') && !shown.includes('secret-value'));
+});
+
+test('Google MCP servers get the pre-registered OAuth client', () => {
+  const spec = validateMcpServer({ name: 'gmail', type: 'http', url: 'https://gmailmcp.googleapis.com/mcp/v1' });
+  const auth = parseGoogleMcpAuth({
+    enabled: true,
+    client_id: 'laconic-client',
+    client_secret: 'laconic-secret',
+    callback_port: 19876,
+  });
+  const cfg = toSdkConfig(spec, auth);
+  assert.equal(googleMcpHost(spec.url), 'gmailmcp.googleapis.com');
+  assert.equal(cfg.oauth.clientId, 'laconic-client');
+  assert.equal(cfg.oauth.clientSecret, 'laconic-secret');
+  assert.equal(cfg.oauth.callbackPort, 19876);
+  assert.equal(cfg.oauth.callbackHost, 'localhost');
+  assert.match(cfg.oauth.scopes, /gmail\.readonly/);
+  assert.equal(toSdkConfig(spec).oauth, undefined);
+  const shown = JSON.stringify(summarize(spec));
+  assert.ok(!shown.includes('laconic-secret'));
 });

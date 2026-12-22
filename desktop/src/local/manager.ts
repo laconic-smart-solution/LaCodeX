@@ -23,7 +23,7 @@ import { safeAuthUrl } from './mcpAuth';
 import { closeMcpAuthWindow, openMcpAuthWindow } from './mcpAuthWindow';
 import { parseMcpProxy, type McpProxyConfig } from './mcpProxy';
 import { rememberSessionMcpOAuth, restoreSessionMcpOAuth } from './mcpOAuthStore';
-import { mcpServersForPrompt } from './mcpStore';
+import { mcpServersForPrompt, setGoogleMcpAuth } from './mcpStore';
 import { latestSdkSessionId, loadSdkSessionId, saveSdkSessionId } from './sdkSessionStore';
 import { evaluateLocalTool, sanitizePermissionMode } from './policy';
 import type {
@@ -119,6 +119,11 @@ export async function pickProjectFolder(
       error: err instanceof AccessError ? err.message : 'Selected folder cannot be used.',
     };
   }
+}
+
+export async function loadGoogleMcpAuth(): Promise<void> {
+  const res = await serverApiFetch('/desktop/google-mcp');
+  setGoogleMcpAuth(res.ok ? res.data : { enabled: false });
 }
 
 async function loadMcpProxy(): Promise<McpProxyConfig | null> {
@@ -333,6 +338,7 @@ export async function startLocalSession(
   const configDir = path.join(app.getPath('userData'), 'claude-local-config', params.sessionId);
   restoreSessionMcpOAuth(params.sessionId);
   const mcpProxy = await loadMcpProxy();
+  await loadGoogleMcpAuth();
 
   const hostEntry = path.join(__dirname, 'agentHost.js');
   const child = utilityProcess.fork(hostEntry, [], {
@@ -553,7 +559,7 @@ export function authorizeLocalMcp(
     return Promise.resolve({ ok: false, error: 'Finish the current step, then connect again.' });
   }
   const requestId = crypto.randomUUID();
-  return new Promise((resolve) => {
+  return loadGoogleMcpAuth().then(() => new Promise((resolve) => {
     const timer = setTimeout(() => {
       if (!active.pendingMcpAuth.has(requestId)) return;
       active.pendingMcpAuth.delete(requestId);
@@ -569,14 +575,14 @@ export function authorizeLocalMcp(
       serverName,
       mcpServers: mcpServersForPrompt(),
     } satisfies MainToHostMessage);
-  });
+  }));
 }
 
-export function sendLocalPrompt(
+export async function sendLocalPrompt(
   sessionId: string,
   content: string,
   files?: unknown,
-): { ok: boolean; error?: string } {
+): Promise<{ ok: boolean; error?: string }> {
   const active = sessions.get(sessionId);
   if (!active) return { ok: false, error: 'Local session host is not running.' };
   if (active.pendingApprovals.size > 0) {
@@ -588,6 +594,7 @@ export function sendLocalPrompt(
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Could not save the files.' };
   }
+  await loadGoogleMcpAuth();
   active.child.postMessage({
     type: 'prompt',
     content,

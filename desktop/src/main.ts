@@ -25,6 +25,7 @@ import {
   interruptLocalSession,
   pickProjectFolder,
   authorizeLocalMcp,
+  loadGoogleMcpAuth,
   sendLocalPrompt,
   setLocalPermissionMode,
   startLocalSession,
@@ -228,17 +229,21 @@ function registerIpc(): void {
     return sendLocalPrompt(sessionId, content, files);
   });
   ipcMain.handle('desktop:mcp-list', (event) => (asker(event) ? listMcpSummaries() : []));
-  ipcMain.handle('desktop:mcp-add', (event, value: unknown) => {
+  ipcMain.handle('desktop:mcp-add', async (event, value: unknown) => {
     const target = asker(event);
-    return target ? addMcpServer(target, value) : { ok: false, error: 'Not allowed' };
+    if (!target) return { ok: false, error: 'Not allowed' };
+    await loadGoogleMcpAuth();
+    return addMcpServer(target, value);
   });
   ipcMain.handle('desktop:mcp-remove', (event, name: unknown) =>
     asker(event) ? removeMcpServer(name) : { ok: false },
   );
   ipcMain.handle('desktop:mcp-search', (event, query: unknown) => (asker(event) ? searchCatalog(query) : []));
-  ipcMain.handle('desktop:mcp-connect', (event, name: unknown) =>
-    asker(event) ? connectBuiltin(name) : { ok: false, error: 'Not allowed' },
-  );
+  ipcMain.handle('desktop:mcp-connect', async (event, name: unknown) => {
+    if (!asker(event)) return { ok: false, error: 'Not allowed' };
+    await loadGoogleMcpAuth();
+    return connectBuiltin(name);
+  });
   ipcMain.handle('desktop:mcp-authorize', (event, sessionId: unknown, name: unknown) => {
     if (!asker(event) || typeof sessionId !== 'string' || typeof name !== 'string') {
       return { ok: false, error: 'Bad request' };
