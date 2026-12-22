@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import AliasChoices, BaseModel, Field
 
-from app.api.deps import ContainerDep, CurrentUser
+from app.api.deps import ContainerDep, CurrentUser, DbDep
 from app.billing.checkout import CheckoutService
 from app.billing.payni import PayniClient
 from app.schemas.common import ERROR_RESPONSES
@@ -52,7 +52,9 @@ def _service(container: ContainerDep) -> CheckoutService:
 
 
 @router.post("/checkout", response_model=CheckoutOut, summary="Start a Payni checkout for the signed-in user")
-async def start_checkout(body: CheckoutIn, request: Request, user: CurrentUser, container: ContainerDep) -> CheckoutOut:
+async def start_checkout(
+    body: CheckoutIn, request: Request, user: CurrentUser, container: ContainerDep, db: DbDep
+) -> CheckoutOut:
     record = await _service(container).start(
         user_id=user.id,
         username=user.username,
@@ -63,6 +65,7 @@ async def start_checkout(body: CheckoutIn, request: Request, user: CurrentUser, 
         amount=body.amount,
         return_url=body.return_url,
         origin=request.headers.get("origin"),
+        db=db,
     )
     return CheckoutOut(
         reference=record["reference"],
@@ -75,8 +78,8 @@ async def start_checkout(body: CheckoutIn, request: Request, user: CurrentUser, 
 
 
 @router.get("/checkout/{reference}", response_model=CheckoutOut, summary="Read a checkout, refreshing Payni status")
-async def checkout_status(reference: str, user: CurrentUser, container: ContainerDep) -> CheckoutOut:
-    record = await _service(container).status(reference, user.id)
+async def checkout_status(reference: str, user: CurrentUser, container: ContainerDep, db: DbDep) -> CheckoutOut:
+    record = await _service(container).status(reference, user.id, db)
     return CheckoutOut(
         reference=record["reference"],
         redirect_url=record["redirect_url"],
@@ -88,8 +91,8 @@ async def checkout_status(reference: str, user: CurrentUser, container: Containe
 
 
 @router.post("/payni/webhook", summary="Payni payment-status callback")
-async def payni_webhook(body: WebhookIn, container: ContainerDep) -> dict[str, str]:
+async def payni_webhook(body: WebhookIn, container: ContainerDep, db: DbDep) -> dict[str, str]:
     reference = (body.transaction_id or "").strip()
     if reference:
-        await _service(container).apply_webhook(reference, body.status)
+        await _service(container).apply_webhook(reference, body.status, db)
     return {"status": "ok"}

@@ -9,6 +9,8 @@ const STATUS_VARIANT: Record<string, BadgeProps['variant']> = {
   INITIALIZING: 'info',
   WAITING_FOR_APPROVAL: 'warning',
   PENDING: 'warning',
+  PAID: 'warning',
+  RECEIVED: 'success',
   STOPPED: 'secondary',
   INACTIVE: 'secondary',
   FAILED: 'danger',

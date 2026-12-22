@@ -30,6 +30,7 @@ export const queryKeys = {
   adminUsers: (params: Record<string, unknown>) => ['admin', 'users', params] as const,
   adminUser: (userId: string) => ['admin', 'users', userId] as const,
   adminUserActivity: (userId: string) => ['admin', 'users', userId, 'activity'] as const,
+  adminUserPayments: (userId: string) => ['admin', 'users', userId, 'payments'] as const,
   adminUserProjects: (userId: string, params: Record<string, unknown>) =>
     ['admin', 'users', userId, 'projects', params] as const,
   adminUserSessions: (userId: string, params: Record<string, unknown>) =>

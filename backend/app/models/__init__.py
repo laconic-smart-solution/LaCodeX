@@ -1,4 +1,5 @@
 from app.database.base import Base, fit_identifier_limit
+from app.models.billing import BillingPayment
 from app.models.coding import ApprovalRequest, CodingSession, SessionEvent
 from app.models.identity import ApiIdentity, Department, Device, DeviceToken, Role, User, UserRole
 from app.models.operations import AuditLog, RuntimeInstance, RuntimeWorker, UsageRecord
@@ -9,6 +10,7 @@ __all__ = [
     "ApprovalRequest",
     "AuditLog",
     "Base",
+    "BillingPayment",
     "CodingSession",
     "Department",
     "Device",

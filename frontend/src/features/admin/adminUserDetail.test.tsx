@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -96,6 +97,7 @@ describe('admin user detail', () => {
       http.get('/api/v1/admin/users/user-1/sessions', () =>
         HttpResponse.json({ items: [session], total: 1, limit: 25, offset: 0 }),
       ),
+      http.get('/api/v1/admin/users/user-1/payments', () => HttpResponse.json([])),
     );
 
     renderAdmin('/admin/users/user-1');
@@ -105,6 +107,82 @@ describe('admin user detail', () => {
     expect(screen.getByText('Owner chat')).toBeInTheDocument();
     expect(screen.getAllByText(/\$0\.1234 est\./).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'View chat' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Billing & payments' })).toBeInTheDocument();
+  });
+
+  it('asks the admin to confirm a paid credit top-up', async () => {
+    const actor = userEvent.setup();
+    let received = false;
+    server.use(
+      http.get('/api/v1/admin/users/user-1', () => HttpResponse.json(user)),
+      http.get('/api/v1/admin/users/user-1/activity', () =>
+        HttpResponse.json({
+          project_count: 0,
+          session_count: 0,
+          estimated_cost_usd: '0',
+          cost_note: 'Estimated cost from each session. This is not an invoice.',
+        }),
+      ),
+      http.get('/api/v1/admin/users/user-1/projects', () =>
+        HttpResponse.json({ items: [], total: 0, limit: 25, offset: 0 }),
+      ),
+      http.get('/api/v1/admin/users/user-1/sessions', () =>
+        HttpResponse.json({ items: [], total: 0, limit: 25, offset: 0 }),
+      ),
+      http.get('/api/v1/admin/users/user-1/payments', () =>
+        HttpResponse.json(
+          received
+            ? [
+                {
+                  reference: 'lcx-paid',
+                  kind: 'credit',
+                  label: 'Top up credit, 25.50 USD',
+                  amount: '25.50',
+                  currency: 'USD',
+                  status: 'RECEIVED',
+                  paid_at: '2026-12-22T00:00:00Z',
+                  received_at: '2026-12-22T01:00:00Z',
+                  created_at: '2026-12-22T00:00:00Z',
+                },
+              ]
+            : [
+                {
+                  reference: 'lcx-paid',
+                  kind: 'credit',
+                  label: 'Top up credit, 25.50 USD',
+                  amount: '25.50',
+                  currency: 'USD',
+                  status: 'PAID',
+                  paid_at: '2026-12-22T00:00:00Z',
+                  received_at: null,
+                  created_at: '2026-12-22T00:00:00Z',
+                },
+              ],
+        ),
+      ),
+      http.post('/api/v1/admin/users/user-1/payments/lcx-paid/receive', () => {
+        received = true;
+        return HttpResponse.json({
+          reference: 'lcx-paid',
+          kind: 'credit',
+          label: 'Top up credit, 25.50 USD',
+          amount: '25.50',
+          currency: 'USD',
+          status: 'RECEIVED',
+          paid_at: '2026-12-22T00:00:00Z',
+          received_at: '2026-12-22T01:00:00Z',
+          created_at: '2026-12-22T00:00:00Z',
+        });
+      }),
+    );
+
+    renderAdmin('/admin/users/user-1');
+
+    expect(await screen.findByText('Top up credit, 25.50 USD')).toBeInTheDocument();
+    await actor.click(screen.getByRole('button', { name: 'Received' }));
+    expect(await screen.findByText('User will top up 25.50 USD.')).toBeInTheDocument();
+    await actor.click(screen.getByRole('button', { name: 'Confirm received' }));
+    expect(await screen.findByText('RECEIVED')).toBeInTheDocument();
   });
 
   it('shows stored chat history without approval actions', async () => {

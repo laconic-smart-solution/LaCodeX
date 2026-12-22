@@ -75,7 +75,7 @@ def migrated(base_settings: Settings) -> None:
     assert result.returncode == 0, result.stderr
 
 
-TABLES = ["audit_logs", "usage_records", "approval_requests", "session_events", "runtime_instances",
+TABLES = ["billing_payments", "audit_logs", "usage_records", "approval_requests", "session_events", "runtime_instances",
           "device_tokens", "coding_sessions", "devices", "repositories", "projects", "api_identities", "workspaces",
           "user_roles", "users", "departments", "runtime_workers"]
 

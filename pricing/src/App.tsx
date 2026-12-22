@@ -10,12 +10,12 @@ const LEVELS = ['LEVEL 1', 'LEVEL 2', 'LEVEL 3']
 
 export default function App() {
   const [mode, setMode] = useState<QuoteMode>('plan')
-  const [planName, setPlanName] = useState('Studio')
-  const [planPrice, setPlanPrice] = useState(70)
+  const planName = 'Studio'
+  const planPrice = 70
   const [enterprisePrice, setEnterprisePrice] = useState('')
   const [enterpriseLine, setEnterpriseLine] = useState('')
-  const [agreedPrice, setAgreedPrice] = useState(0)
-  const [agreedLine, setAgreedLine] = useState('')
+  const agreedPrice = 0
+  const agreedLine = ''
   const [creditPrice, setCreditPrice] = useState(0)
   const [creditLabel, setCreditLabel] = useState('')
   const [typedCredit, setTypedCredit] = useState('')
@@ -74,24 +74,9 @@ export default function App() {
     setToast(message)
   }
 
-  function choosePlan(name: string, price: number) {
-    setMode('plan')
-    setPlanName(name)
-    setPlanPrice(price)
-  }
-
   function submitEnterprise(event: FormEvent) {
     event.preventDefault()
-    const price = Number(enterprisePrice)
-    if (!price || price <= 0) {
-      showToast('Please enter a valid Enterprise price.')
-      document.getElementById('enterprisePrice')?.focus()
-      return
-    }
-    setMode('enterprise')
-    setAgreedPrice(price)
-    setAgreedLine(enterpriseLine.trim())
-    setReviewOpen(true)
+    showToast('Coming soon')
   }
 
   function useTypedCredit() {
@@ -110,8 +95,8 @@ export default function App() {
   }
 
   async function pay() {
-    if (mode === 'enterprise' || summary.total <= 0) {
-      showToast('Choose a plan or a credit amount first.')
+    if (mode !== 'credit' || summary.total <= 0) {
+      showToast('Enter a credit amount first.')
       return
     }
     if (!account) {
@@ -126,18 +111,11 @@ export default function App() {
     setPaying(true)
     try {
       const returnUrl = window.location.href.split('?')[0]
-      const result =
-        mode === 'plan'
-          ? await startCheckout({
-              kind: 'plan',
-              plan_id: PLANS.find((plan) => plan.name === planName)?.id,
-              return_url: returnUrl,
-            })
-          : await startCheckout({
-              kind: 'credit',
-              amount: creditPrice,
-              return_url: returnUrl,
-            })
+      const result = await startCheckout({
+        kind: 'credit',
+        amount: creditPrice,
+        return_url: returnUrl,
+      })
       popup.location.href = result.redirect_url
       showToast('Complete payment in the Payni window.')
       let stopWatch = () => {}
@@ -240,10 +218,7 @@ export default function App() {
                   <button
                     className="choose"
                     type="button"
-                    onClick={() => {
-                      choosePlan(plan.name, plan.price)
-                      setReviewOpen(true)
-                    }}
+                    onClick={() => showToast('Coming soon')}
                   >
                     Choose {plan.name}
                   </button>

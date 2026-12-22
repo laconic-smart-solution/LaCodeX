@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { adminApi } from '@/api/endpoints';
+import type { AdminBillingPayment } from '@/api/endpoints/admin';
 import { queryKeys } from '@/api/queryKeys';
 import type { ProjectOut, SessionOut } from '@/api/types';
 import { type ColumnDef, DataTable } from '@/components/shared/DataTable';
@@ -12,6 +13,14 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { formatEstimatedUsd, formatShortDate } from '@/lib/utils';
 
 const PAGE_SIZE = 25;
@@ -19,8 +28,10 @@ const PAGE_SIZE = 25;
 export function AdminUserDetailPage() {
   const { userId = '' } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [projectOffset, setProjectOffset] = useState(0);
   const [sessionOffset, setSessionOffset] = useState(0);
+  const [receiving, setReceiving] = useState<AdminBillingPayment | null>(null);
 
   const userQuery = useQuery({
     queryKey: queryKeys.adminUser(userId),
@@ -42,6 +53,71 @@ export function AdminUserDetailPage() {
     queryFn: () => adminApi.userSessions(userId, { limit: PAGE_SIZE, offset: sessionOffset }),
     enabled: Boolean(userId),
   });
+  const paymentsQuery = useQuery({
+    queryKey: queryKeys.adminUserPayments(userId),
+    queryFn: () => adminApi.userPayments(userId),
+    enabled: Boolean(userId),
+  });
+  const receivePayment = useMutation({
+    mutationFn: (reference: string) => adminApi.receivePayment(userId, reference),
+    onSuccess: async () => {
+      setReceiving(null);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.adminUserPayments(userId) });
+    },
+  });
+
+  const paymentColumns: ColumnDef<AdminBillingPayment>[] = [
+    {
+      key: 'label',
+      header: 'Payment',
+      cell: (payment) => (
+        <div>
+          <div className="font-medium">{payment.label}</div>
+          <div className="font-mono text-xs text-muted-foreground">{payment.reference}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'amount',
+      header: 'Amount',
+      cell: (payment) => (
+        <span className="font-mono text-xs">
+          {payment.amount} {payment.currency}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (payment) => <StatusBadge status={payment.status} />,
+    },
+    {
+      key: 'paid',
+      header: 'Paid',
+      cell: (payment) => (
+        <span className="text-xs text-muted-foreground">{formatShortDate(payment.paid_at)}</span>
+      ),
+    },
+    {
+      key: 'receive',
+      header: '',
+      cell: (payment) =>
+        payment.status === 'PAID' ? (
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={(event) => {
+              event.stopPropagation();
+              setReceiving(payment);
+            }}
+          >
+            Received
+          </Button>
+        ) : (
+          <span className="text-xs text-muted-foreground">Received</span>
+        ),
+    },
+  ];
 
   const projectColumns: ColumnDef<ProjectOut>[] = [
     {
@@ -180,6 +256,29 @@ export function AdminUserDetailPage() {
 
       <Card>
         <CardHeader className="pb-3">
+          <CardTitle className="text-base">Billing & payments</CardTitle>
+          <CardDescription>Paid credit top-ups. Confirm received after the payment arrives.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DataTable
+            columns={paymentColumns}
+            items={paymentsQuery.data ?? []}
+            total={paymentsQuery.data?.length ?? 0}
+            limit={Math.max(paymentsQuery.data?.length ?? 0, 1)}
+            offset={0}
+            onPageChange={() => undefined}
+            getRowKey={(payment) => payment.reference}
+            isLoading={paymentsQuery.isPending}
+            error={paymentsQuery.error}
+            onRetry={() => void paymentsQuery.refetch()}
+            emptyTitle="No paid credit top-ups"
+            emptyDescription="Paid credit top-ups for this user appear here."
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-3">
           <CardTitle className="text-base">Projects</CardTitle>
           <CardDescription>Projects owned by this user.</CardDescription>
         </CardHeader>
@@ -224,6 +323,31 @@ export function AdminUserDetailPage() {
           />
         </CardContent>
       </Card>
+
+      <Dialog open={receiving !== null} onOpenChange={(open) => !open && setReceiving(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm credit top-up</DialogTitle>
+            <DialogDescription>
+              User will top up {receiving?.amount} USD.
+            </DialogDescription>
+          </DialogHeader>
+          {receivePayment.error ? (
+            <p className="text-sm text-destructive">{receivePayment.error.message}</p>
+          ) : null}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReceiving(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={!receiving || receivePayment.isPending}
+              onClick={() => receiving && receivePayment.mutate(receiving.reference)}
+            >
+              Confirm received
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

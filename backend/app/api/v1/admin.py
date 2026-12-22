@@ -18,8 +18,20 @@ from app.api.deps import (
     require,
 )
 from app.audit.service import record_audit
+from app.billing.checkout import CheckoutService
+from app.billing.payni import PayniClient
 from app.core.errors import NotFoundError
-from app.models import AuditLog, CodingSession, Project, Repository, RuntimeInstance, RuntimeWorker, User, Workspace
+from app.models import (
+    AuditLog,
+    BillingPayment,
+    CodingSession,
+    Project,
+    Repository,
+    RuntimeInstance,
+    RuntimeWorker,
+    User,
+    Workspace,
+)
 from app.models.enums import ACTIVE_SESSION_STATUSES, Permission, RuntimeStatus
 from app.schemas.common import ERROR_RESPONSES, ORMModel, Page
 from app.schemas.sessions import SessionEventOut, SessionOut
@@ -31,6 +43,43 @@ router = APIRouter(prefix="/admin", tags=["admin"], responses=ERROR_RESPONSES)
 
 DashboardUser = Annotated[User, Depends(require(Permission.ADMIN_DASHBOARD))]
 UsersReader = Annotated[User, Depends(require(Permission.USERS_READ))]
+UsersWriter = Annotated[User, Depends(require(Permission.USERS_WRITE))]
+
+
+class BillingPaymentOut(ORMModel):
+    reference: str
+    kind: str
+    label: str
+    amount: str
+    currency: str
+    status: str
+    paid_at: datetime | None
+    received_at: datetime | None
+    created_at: datetime
+
+
+def _payment_out(payment: BillingPayment) -> BillingPaymentOut:
+    return BillingPaymentOut(
+        reference=payment.reference,
+        kind=payment.kind,
+        label=payment.label,
+        amount=f"{payment.amount:.2f}",
+        currency=payment.currency,
+        status=payment.status,
+        paid_at=payment.paid_at,
+        received_at=payment.received_at,
+        created_at=payment.created_at,
+    )
+
+
+def _checkout(container: ContainerDep) -> CheckoutService:
+    settings = container.settings
+    payni = PayniClient(
+        settings.payni_base_url,
+        settings.payni_app_id,
+        settings.payni_app_secret.get_secret_value(),
+    )
+    return CheckoutService(container.broker, payni, settings.payni_currency)
 
 
 class AuditLogOut(ORMModel):
@@ -113,6 +162,37 @@ async def admin_user_activity(user_id: uuid.UUID, db: DbDep, users: UserServiceD
         "estimated_cost_usd": str(cost or 0),
         "cost_note": "Estimated cost from each session. This is not an invoice.",
     }
+
+
+@router.get(
+    "/users/{user_id}/payments",
+    response_model=list[BillingPaymentOut],
+    summary="A user's paid credit top-ups",
+)
+async def admin_user_payments(
+    user_id: uuid.UUID, db: DbDep, users: UserServiceDep, container: ContainerDep, _: UsersReader
+) -> list[BillingPaymentOut]:
+    await users.get(user_id)
+    payments = await _checkout(container).list_credit_payments(db, user_id)
+    return [_payment_out(payment) for payment in payments]
+
+
+@router.post(
+    "/users/{user_id}/payments/{reference}/receive",
+    response_model=BillingPaymentOut,
+    summary="Confirm a paid credit top-up was received",
+)
+async def admin_receive_payment(
+    user_id: uuid.UUID,
+    reference: str,
+    db: DbDep,
+    users: UserServiceDep,
+    container: ContainerDep,
+    actor: UsersWriter,
+) -> BillingPaymentOut:
+    await users.get(user_id)
+    payment = await _checkout(container).receive_credit(db, user_id, reference, actor.id)
+    return _payment_out(payment)
 
 
 @router.get("/users/{user_id}/projects", response_model=Page[ProjectOut], summary="A user's projects")

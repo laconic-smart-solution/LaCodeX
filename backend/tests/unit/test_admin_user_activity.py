@@ -8,6 +8,8 @@ def test_admin_user_activity_routes_are_in_openapi():
     paths = create_app().openapi()["paths"]
     assert "/api/v1/admin/users/{user_id}" in paths
     assert "/api/v1/admin/users/{user_id}/activity" in paths
+    assert "/api/v1/admin/users/{user_id}/payments" in paths
+    assert "/api/v1/admin/users/{user_id}/payments/{reference}/receive" in paths
     assert "/api/v1/admin/users/{user_id}/projects" in paths
     assert "/api/v1/admin/users/{user_id}/sessions" in paths
     assert "/api/v1/admin/users/{user_id}/sessions/{session_id}" in paths

@@ -20,6 +20,18 @@ export type AdminUserActivity = {
   cost_note: string;
 };
 
+export type AdminBillingPayment = {
+  reference: string;
+  kind: string;
+  label: string;
+  amount: string;
+  currency: string;
+  status: string;
+  paid_at: string | null;
+  received_at: string | null;
+  created_at: string;
+};
+
 export const adminApi = {
   dashboard() {
     return apiFetch<AdminDashboardResponse>('/admin/dashboard');
@@ -34,6 +46,14 @@ export const adminApi = {
   },
   userActivity(userId: string) {
     return apiFetch<AdminUserActivity>(`/admin/users/${userId}/activity`);
+  },
+  userPayments(userId: string) {
+    return apiFetch<AdminBillingPayment[]>(`/admin/users/${userId}/payments`);
+  },
+  receivePayment(userId: string, reference: string) {
+    return apiFetch<AdminBillingPayment>(`/admin/users/${userId}/payments/${reference}/receive`, {
+      method: 'POST',
+    });
   },
   userProjects(userId: string, params?: { limit?: number; offset?: number }) {
     return apiFetch<Page<ProjectOut>>(`/admin/users/${userId}/projects`, {

@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.core.config import Settings
 from app.models import Base
 
-ALEMBIC_HEAD = "c8e1a4b72f09"
+ALEMBIC_HEAD = "d4a91c0e7b12"
 
 _VERSION_TABLE = text("select count(*) from user_tables where table_name = 'ALEMBIC_VERSION'")
 _VERSION = text("select max(version_num) from alembic_version")
