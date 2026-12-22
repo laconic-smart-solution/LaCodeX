@@ -1,7 +1,8 @@
-"""Pay for a workspace plan or tokens through Payni."""
+"""Pay for a workspace plan or a credit top-up through Payni."""
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -16,10 +17,11 @@ router = APIRouter(prefix="/billing", tags=["billing"], responses=ERROR_RESPONSE
 
 
 class CheckoutIn(BaseModel):
-    kind: Literal["plan", "tokens"]
+    kind: Literal["plan", "tokens", "credit"]
     plan_id: Literal["personal", "studio", "office"] | None = None
     model_id: Literal["haiku-5-5", "sonnet-5-5", "opus-5-5"] | None = None
     tokens: int | None = Field(default=None, ge=1, le=100_000_000)
+    amount: Decimal | None = Field(default=None, ge=1, le=100_000)
     return_url: str | None = None
 
 
@@ -58,6 +60,7 @@ async def start_checkout(body: CheckoutIn, request: Request, user: CurrentUser, 
         plan_id=body.plan_id,
         model_id=body.model_id,
         tokens=body.tokens,
+        amount=body.amount,
         return_url=body.return_url,
         origin=request.headers.get("origin"),
     )

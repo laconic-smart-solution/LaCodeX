@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 PLANS: dict[str, tuple[str, Decimal]] = {
     "personal": ("Personal workspace, 30 days", Decimal("40")),
@@ -30,6 +30,22 @@ def plan_charge(plan_id: str) -> tuple[str, Decimal]:
     except KeyError as exc:
         raise ValueError("Choose Personal, Studio, or Office.") from exc
     return label, price
+
+
+CREDIT_MIN = Decimal("1")
+CREDIT_MAX = Decimal("100000")
+
+
+def credit_charge(amount: Decimal | int | float | str) -> tuple[str, Decimal]:
+    try:
+        value = _money(Decimal(str(amount)))
+    except (InvalidOperation, ValueError) as exc:
+        raise ValueError("Enter a credit amount.") from exc
+    if value < CREDIT_MIN:
+        raise ValueError("Enter a credit amount of at least 1 USD.")
+    if value > CREDIT_MAX:
+        raise ValueError("That credit amount is above the maximum.")
+    return f"Top up credit, {value} USD", value
 
 
 def token_charge(model_id: str, tokens: int) -> tuple[str, Decimal]:

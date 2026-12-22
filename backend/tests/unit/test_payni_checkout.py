@@ -3,7 +3,7 @@ from decimal import Decimal
 import httpx
 import pytest
 
-from app.billing.catalog import plan_charge, token_charge
+from app.billing.catalog import credit_charge, plan_charge, token_charge
 from app.billing.checkout import CheckoutService
 from app.billing.payni import PayniClient
 from app.core.errors import ValidationFailedError
@@ -15,6 +15,7 @@ def test_plan_and_token_prices_match_the_pricing_page():
     label, amount = token_charge("sonnet-5-5", 1_000_000)
     assert amount == Decimal("3.33")
     assert "Sonnet" in label
+    assert credit_charge("25.5") == ("Top up credit, 25.50 USD", Decimal("25.50"))
 
 
 @pytest.mark.asyncio
@@ -36,6 +37,7 @@ async def test_checkout_uses_the_server_price_and_stores_the_redirect():
         plan_id="personal",
         model_id=None,
         tokens=None,
+        amount=None,
         return_url="https://pricing.example/buy",
         origin="https://pricing.example",
     )
@@ -52,6 +54,20 @@ async def test_checkout_uses_the_server_price_and_stores_the_redirect():
             plan_id="personal",
             model_id=None,
             tokens=None,
+            amount=None,
             return_url="https://evil.example/buy",
             origin="https://pricing.example",
         )
+    credit = await service.start(
+        user_id=user,
+        username="alice",
+        kind="credit",
+        plan_id=None,
+        model_id=None,
+        tokens=None,
+        amount=Decimal("25.50"),
+        return_url="https://pricing.example/buy",
+        origin="https://pricing.example",
+    )
+    assert credit["amount"] == "25.50"
+    assert credit["label"] == "Top up credit, 25.50 USD"

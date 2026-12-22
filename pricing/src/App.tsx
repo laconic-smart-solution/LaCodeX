@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { checkoutStatus, clearToken, currentUser, savedToken, startCheckout, type Account } from './api'
-import { MODEL_CREDITS, creditsText, modelCredit, priceTokens, tokenLabel } from './credits'
-import { PLANS } from './plans'
+import { CREDIT_MAX, CREDIT_MIN, PLANS } from './plans'
 import { money, quotationSummary, type QuoteMode } from './quote'
 import { downloadQuotation } from './quotationPdf'
 import { notifyCheckoutOpener, openPayniCheckoutWindow, watchPayniPopup } from './payni'
@@ -17,18 +16,15 @@ export default function App() {
   const [enterpriseLine, setEnterpriseLine] = useState('')
   const [agreedPrice, setAgreedPrice] = useState(0)
   const [agreedLine, setAgreedLine] = useState('')
-  const [category, setCategory] = useState('sonnet-5-5')
-  const [creditAmount, setCreditAmount] = useState(0)
   const [creditPrice, setCreditPrice] = useState(0)
   const [creditLabel, setCreditLabel] = useState('')
-  const [customCredits, setCustomCredits] = useState('')
+  const [typedCredit, setTypedCredit] = useState('')
   const [toast, setToast] = useState('')
   const [account, setAccount] = useState<Account | null>(null)
   const [signInOpen, setSignInOpen] = useState(false)
   const [paying, setPaying] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
 
-  const categoryData = modelCredit(category)
   const summary = quotationSummary({
     mode,
     plan: planName,
@@ -84,25 +80,6 @@ export default function App() {
     setPlanPrice(price)
   }
 
-  function chooseCategory(next: string) {
-    setCategory(next)
-    setCreditAmount(0)
-    setCreditPrice(0)
-    setCreditLabel('')
-    setCustomCredits('')
-    if (mode === 'credit') choosePlan('Studio', 70)
-  }
-
-  function choosePackage(count: number, price: number) {
-    const name = modelCredit(category).name
-    setMode('credit')
-    setCreditAmount(count)
-    setCreditPrice(price)
-    setCreditLabel(`${name}, ${tokenLabel(count)} tokens, ${creditsText(count)} credits`)
-    setCustomCredits('')
-    showToast(`${tokenLabel(count)} tokens, ${creditsText(count)} credits of ${name} selected.`)
-  }
-
   function submitEnterprise(event: FormEvent) {
     event.preventDefault()
     const price = Number(enterprisePrice)
@@ -117,26 +94,24 @@ export default function App() {
     setReviewOpen(true)
   }
 
-  function useCustomAmount() {
-    const amount = Number(customCredits)
-    if (!amount || amount <= 0) {
-      showToast('Enter a valid token amount.')
+  function useTypedCredit() {
+    const amount = Number(typedCredit)
+    if (!Number.isFinite(amount) || amount < CREDIT_MIN || amount > CREDIT_MAX) {
+      showToast('Enter a credit amount from 1 to 100,000 USD.')
+      document.getElementById('typedCredit')?.focus()
       return false
     }
-    const count = Math.round(amount)
-    const name = modelCredit(category).name
-    const price = priceTokens(categoryData.id, count)
+    const price = Math.round(amount * 100) / 100
     setMode('credit')
-    setCreditAmount(count)
     setCreditPrice(price)
-    setCreditLabel(`${name}, ${tokenLabel(count)} tokens, ${creditsText(count)} credits`)
-    showToast(`${tokenLabel(count)} tokens, ${creditsText(count)} credits of ${name} selected.`)
+    setCreditLabel(`Top up credit, ${money(price)}`)
+    showToast(`${money(price)} of credit selected.`)
     return true
   }
 
   async function pay() {
     if (mode === 'enterprise' || summary.total <= 0) {
-      showToast('Choose a plan or a token package first.')
+      showToast('Choose a plan or a credit amount first.')
       return
     }
     if (!account) {
@@ -159,9 +134,8 @@ export default function App() {
               return_url: returnUrl,
             })
           : await startCheckout({
-              kind: 'tokens',
-              model_id: category,
-              tokens: creditAmount,
+              kind: 'credit',
+              amount: creditPrice,
               return_url: returnUrl,
             })
       popup.location.href = result.redirect_url
@@ -186,7 +160,7 @@ export default function App() {
       type: mode,
       plan: mode === 'plan' ? planName : null,
       enterprise: mode === 'enterprise' ? { price: agreedPrice, description: agreedLine } : null,
-      credits: mode === 'credit' ? { category, amount: creditAmount, price: creditPrice } : null,
+      credits: mode === 'credit' ? { amount: creditPrice, price: creditPrice } : null,
     }
     console.log('Mock quotation:', details)
     try {
@@ -356,10 +330,8 @@ export default function App() {
           <div className="section-head">
             <div>
               <div className="section-kicker">03 / Flexible usage</div>
-              <h2>Buy tokens</h2>
-              <p className="section-desc">
-                1,000 tokens equal 1 credit. Choose a model, then a package. A plan is not included.
-              </p>
+              <h2>Top up Credit</h2>
+              <p className="section-desc">Type the credit amount you want. A plan is not included.</p>
             </div>
           </div>
           <div className="credit-wrap">
@@ -368,82 +340,36 @@ export default function App() {
                 <div className="credit-title">
                   <div className="credit-icon">▤</div>
                   <div>
-                    <h3>Token packages</h3>
-                    <p>Choose a model, then a package.</p>
+                    <h3>Top up Credit</h3>
+                    <p>Enter the amount in USD.</p>
                   </div>
                 </div>
               </div>
             </div>
-            <div className="credit-tabs">
-              {MODEL_CREDITS.map((item) => (
-                <button
-                  key={item.id}
-                  className={item.id === category ? 'tab active' : 'tab'}
-                  type="button"
-                  onClick={() => chooseCategory(item.id)}
-                >
-                  {item.name}
-                </button>
-              ))}
-            </div>
-            <div className="credit-category">
-              <div className="category-head">
-                <div>
-                  <div className="category-name">
-                    <span className="category-symbol">{categoryData.name.split(' ')[1]?.[0] ?? 'C'}</span>
-                    <span>{categoryData.name}</span>
-                  </div>
-                  <p>{categoryData.description}</p>
-                </div>
+            <form
+              className="custom-credit"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (useTypedCredit()) setReviewOpen(true)
+              }}
+            >
+              <div>
+                <label htmlFor="typedCredit">Credit amount, USD</label>
+                <input
+                  id="typedCredit"
+                  type="number"
+                  min={CREDIT_MIN}
+                  max={CREDIT_MAX}
+                  step="0.01"
+                  placeholder="Enter amount"
+                  value={typedCredit}
+                  onChange={(event) => setTypedCredit(event.target.value)}
+                />
               </div>
-              <div className="package-grid">
-                {categoryData.packages.map((pkg) => {
-                  const selected =
-                    creditLabel ===
-                    `${categoryData.name}, ${tokenLabel(pkg.tokens)} tokens, ${creditsText(pkg.tokens)} credits`
-                  return (
-                    <div key={pkg.tokens} className={selected ? 'package selected' : 'package'}>
-                      {pkg.popular && <span className="popular">POPULAR</span>}
-                      <div className="package-amount">{tokenLabel(pkg.tokens)}</div>
-                      <div className="package-unit">tokens</div>
-                      <div className="package-credits">{creditsText(pkg.tokens)} credits</div>
-                      <div className="package-price">{money(pkg.price)}</div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          choosePackage(pkg.tokens, pkg.price)
-                          setReviewOpen(true)
-                        }}
-                      >
-                        Choose package
-                      </button>
-                    </div>
-                  )
-                })}
-              </div>
-              <div className="custom-credit">
-                <div>
-                  <label htmlFor="customCredits">Custom token amount</label>
-                  <input
-                    id="customCredits"
-                    type="number"
-                    min="1"
-                    placeholder="Enter amount"
-                    value={customCredits}
-                    onChange={(event) => setCustomCredits(event.target.value)}
-                  />
-                </div>
-                <button
-                  className="outline-btn"
-                  type="button"
-                  onClick={() => {
-                    if (useCustomAmount()) setReviewOpen(true)
-                  }}
-                >
-                  Use custom amount
-                </button>
-              </div>
-            </div>
+              <button className="outline-btn" type="submit">
+                Top up
+              </button>
+            </form>
           </div>
         </section>
 

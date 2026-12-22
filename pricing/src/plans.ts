@@ -24,13 +24,12 @@ export const PLANS: Plan[] = [
     includesLabel: "What's included",
     features: [
       'Claude Haiku 5.5 and Claude Sonnet 5.5',
-      'One workspace',
-      'Projects and files',
+      'We will save 3 of your session',
       'Editor and terminal',
       'Git in the project',
-      'Up to 3 coding sessions at a time',
-      '2 GB of storage',
       'Approval before a change is applied',
+      '2 GB of storage in memory',
+      'Coding on this computer',
     ],
   },
   {
@@ -46,9 +45,7 @@ export const PLANS: Plan[] = [
       'Claude Opus 5.5',
       'Coding on this computer',
       'MCP servers you add',
-      'Devices you sign in from',
       'A record of use',
-      'Your own API key',
     ],
   },
   {
@@ -65,7 +62,6 @@ export const PLANS: Plan[] = [
       'Users and departments',
       'Every workspace',
       'Backups and restore',
-      'A GitHub connection',
       'Storage, CPU, and memory limits',
       'Usage for the organisation',
       'An audit log',
@@ -82,7 +78,8 @@ export const ENTERPRISE = {
   features: ['Limits set for the organisation', 'A price agreed for that group', 'One line you add to this quotation'],
 }
 
-export const CREDIT_AMOUNTS = [50, 100, 200]
+export const CREDIT_MIN = 1
+export const CREDIT_MAX = 100_000
 
 export function usd(amount: number): string {
   return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(amount)

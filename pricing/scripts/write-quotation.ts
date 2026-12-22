@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CREDIT_AMOUNTS, ENTERPRISE, PLANS, usd } from '../src/plans.ts'
+import { ENTERPRISE, PLANS, usd } from '../src/plans.ts'
 
 const require = createRequire(import.meta.url)
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib') as typeof import('pdf-lib')
@@ -93,13 +93,11 @@ page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 0.6, col
 y -= 22
 
 room(80)
-draw('Credit only', left, 16, italic)
+draw('Top up Credit', left, 16, italic)
 y -= 18
-draw('Buy credit for Laconic AI Workspace. A plan is not included.', left, 11, roman, muted)
+draw('Top up credit for Laconic AI Workspace. A plan is not included.', left, 11, roman, muted)
 y -= 18
-draw(CREDIT_AMOUNTS.map((amount) => `${usd(amount)} USD`).join('    '), left, 12)
-y -= 16
-draw('Any other amount can be written on the quotation.', left, 11, roman, muted)
+draw('Type the credit amount you want. That amount is written on the quotation.', left, 11, roman, muted)
 
 const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'Laconic-AI-Workspace-quotation.pdf')
 await writeFile(out, await doc.save())

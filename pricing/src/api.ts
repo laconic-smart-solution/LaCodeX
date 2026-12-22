@@ -66,10 +66,9 @@ export function currentUser() {
 }
 
 export function startCheckout(body: {
-  kind: 'plan' | 'tokens'
+  kind: 'plan' | 'credit'
   plan_id?: string
-  model_id?: string
-  tokens?: number
+  amount?: number
   return_url: string
 }) {
   return send<Checkout>('/billing/checkout', { method: 'POST', body: JSON.stringify(body) })
