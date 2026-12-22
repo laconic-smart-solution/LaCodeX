@@ -102,6 +102,33 @@ describe('Local Claude Code UI (NewLocalSessionDialog & DevicesSection)', () => 
     clearAccessToken();
   });
 
+  it('asks a browser user to install the desktop app before On this computer', async () => {
+    const user = userEvent.setup();
+    server.use(http.get('/api/v1/users/me', () => HttpResponse.json(makeMe('APPROVED'))));
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/']}>
+            <Routes>
+              <Route path="/" element={<NewLocalSessionDialog open onOpenChange={() => {}} />} />
+              <Route path="/download" element={<div>Download page</div>} />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Desktop app required')).toBeInTheDocument();
+    expect(
+      screen.getByText('You need to install the desktop application to use On this computer.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('New local session (On this computer)')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Download desktop app' }));
+    expect(await screen.findByText('Download page')).toBeInTheDocument();
+  });
+
   it('blocks local session creation with neutral compliance message when eligibility is PENDING', async () => {
     window.laconicDesktop = makeMockDesktop();
     server.use(http.get('/api/v1/users/me', () => HttpResponse.json(makeMe('PENDING'))));

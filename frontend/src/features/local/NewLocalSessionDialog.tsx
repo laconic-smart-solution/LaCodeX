@@ -21,6 +21,7 @@ import {
   type LocalPermissionMode,
   type LocalRuntimeCheck,
 } from '@/platform/desktop';
+import { useI18n } from '@/i18n';
 import { useUiStore } from '@/stores/ui';
 
 const DEFAULT_MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'];
@@ -59,6 +60,7 @@ export interface NewLocalSessionDialogProps {
 }
 
 export function NewLocalSessionDialog({ open, onOpenChange }: NewLocalSessionDialogProps) {
+  const { t } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -179,6 +181,33 @@ export function NewLocalSessionDialog({ open, onOpenChange }: NewLocalSessionDia
     (runtime ? runtime.ok : true) &&
     !createMutation.isPending;
 
+  if (!localAgent) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('plugins.desktopTitle')}</DialogTitle>
+            <DialogDescription>{t('local.desktopBody')}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              {t('plugins.desktopClose')}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                onOpenChange(false);
+                navigate('/download');
+              }}
+            >
+              {t('nav.downloadApp')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
@@ -211,24 +240,7 @@ export function NewLocalSessionDialog({ open, onOpenChange }: NewLocalSessionDia
           </div>
         )}
 
-        {!localAgent && (
-          <div
-            role="status"
-            className="flex items-start gap-2.5 rounded-md border border-border bg-muted/50 p-3 text-xs"
-          >
-            <Laptop className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-            <div className="space-y-1">
-              <div className="font-medium text-foreground">Laconic Desktop app required</div>
-              <p className="text-muted-foreground">
-                &ldquo;On this computer&rdquo; sessions run Claude Code locally inside the desktop
-                app so files stay on your machine and approvals are enforced locally. Open Laconic
-                Desktop to start one.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {localAgent && runtime && !runtime.ok && (
+        {runtime && !runtime.ok && (
           <div
             role="alert"
             className="flex items-start gap-2.5 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive"
