@@ -1,0 +1,41 @@
+---
+title: Mac
+description: Install Laconic AI Workspace on a Mac. Copy it to Applications, then allow it in Privacy & Security.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import gatekeeper from '../../assets/mac-gatekeeper.png';
+
+Download the `.dmg` file and open it. The Mac app is not signed with an Apple Developer ID yet, so macOS blocks the first launch until you allow it.
+
+## 1. Copy the app
+
+Drag **Laconic AI Workspace** into the **Applications** folder.
+
+## 2. Open the app
+
+Open **Applications** and double-click **Laconic AI Workspace**. macOS says it cannot verify the app.
+
+<figure>
+	<img src={gatekeeper.src} alt="macOS dialog saying Laconic AI Workspace was not opened" />
+	<figcaption>macOS blocks the first launch. Click Done. Do not move the app to the Trash.</figcaption>
+</figure>
+
+## 3. Click Done
+
+Click **Done** (完成). Do not click **Move to Trash** (移到废纸篓). Moving it to the Trash deletes the app.
+
+## After step 3, allow it and open it like a normal app
+
+1. Open **System Settings**.
+2. Open **Privacy & Security**.
+3. Scroll down to the message about **Laconic AI Workspace**.
+4. Click **Open Anyway**.
+5. Confirm with **Open**.
+6. If macOS asks for your password or Touch ID, approve it.
+
+After that, open **Laconic AI Workspace** from Applications or Launchpad like any other Mac app.
+
+<Aside type="tip">
+	You only need to allow the app once. Later launches open normally.
+</Aside>

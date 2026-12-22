@@ -1,0 +1,29 @@
+:root {
+	--sl-color-accent-low: #2e1065;
+	--sl-color-accent: #7c3aed;
+	--sl-color-accent-high: #ddd6fe;
+	--sl-color-text-accent: #c4b5fd;
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #ede9fe;
+	--sl-color-accent: #6d28d9;
+	--sl-color-accent-high: #4c1d95;
+	--sl-color-text-accent: #5b21b6;
+}
+
+.sl-markdown-content img {
+	border: 1px solid var(--sl-color-gray-5);
+	border-radius: 0.5rem;
+	background: #fff;
+}
+
+.sl-markdown-content figure {
+	margin: 1.25rem 0 1.75rem;
+}
+
+.sl-markdown-content figcaption {
+	margin-top: 0.5rem;
+	color: var(--sl-color-gray-3);
+	font-size: var(--sl-text-sm);
+}

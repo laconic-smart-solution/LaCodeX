@@ -1,0 +1,59 @@
+---
+title: Windows
+description: Install Laconic AI Workspace on Windows. Click More info, then Run anyway, then finish the setup.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import smartscreen from '../../assets/windows-smartscreen.png';
+import moreInfo from '../../assets/windows-more-info.png';
+import runAnyway from '../../assets/windows-run-anyway.png';
+import setupNext from '../../assets/windows-setup-next.png';
+
+Download `Laconic-AI-Workspace-…-win-x64.exe` and double-click it. Windows may show a blue **Windows protected your PC** screen because the installer is not signed yet. That is expected.
+
+## 1. Click More info
+
+On the first screen, click **More info**. Do not click **Don't run**.
+
+<figure>
+	<img src={smartscreen.src} alt="Windows protected your PC screen with a More info link" />
+	<figcaption>The first SmartScreen window. Click More info.</figcaption>
+</figure>
+
+<figure>
+	<img src={moreInfo.src} alt="More info link marked as step 1" />
+	<figcaption>Step 1: More info.</figcaption>
+</figure>
+
+## 2. Click Run anyway
+
+The window then shows the app name and **Unknown publisher**. Click **Run anyway**.
+
+<figure>
+	<img src={runAnyway.src} alt="SmartScreen window with Run anyway marked as step 2" />
+	<figcaption>Step 2: Run anyway.</figcaption>
+</figure>
+
+## 3. Click Next
+
+Setup opens. Leave **Only for me** selected, then click **Next**.
+
+If an older copy is already installed, setup says it will reinstall or upgrade it. That message is normal.
+
+<figure>
+	<img src={setupNext.src} alt="Laconic AI Workspace Setup with Next marked as step 3" />
+	<figcaption>Step 3: Next.</figcaption>
+</figure>
+
+## After step 3, install it like a normal app
+
+From here the screens are the usual Windows setup:
+
+1. Click **Next** on the following pages.
+2. Click **Install**.
+3. Wait until setup finishes, then click **Finish**.
+4. Open **Laconic AI Workspace** from the Start menu.
+
+<Aside type="tip">
+	If SmartScreen appears again the next time you open the installer, repeat More info and Run anyway.
+</Aside>

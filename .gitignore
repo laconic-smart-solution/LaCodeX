@@ -40,6 +40,12 @@ api-docs/node_modules/
 api-docs/dist/
 api-docs/.astro/
 api-docs/.yarn/
+
+# installation guide (Astro)
+installation-guide/node_modules/
+installation-guide/dist/
+installation-guide/.astro/
+installation-guide/.yarn/
 frontend/playwright-report/
 frontend/test-results/
 frontend/.yarn/install-state.gz

@@ -1,0 +1,41 @@
+---
+title: Mac
+description: 在 Mac 上安装 Laconic AI Workspace。复制到“应用程序”，然后在“隐私与安全性”里允许打开。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import gatekeeper from '../../../assets/mac-gatekeeper.png';
+
+下载 `.dmg` 文件并打开。Mac 应用目前还没有 Apple Developer ID 签名，所以第一次启动时 macOS 会拦截，需要你手动允许。
+
+## 1. 复制应用
+
+把 **Laconic AI Workspace** 拖到 **应用程序** 文件夹。
+
+## 2. 打开应用
+
+打开 **应用程序**，双击 **Laconic AI Workspace**。macOS 会提示无法验证该应用。
+
+<figure>
+	<img src={gatekeeper.src} alt="macOS 提示未打开 Laconic AI Workspace" />
+	<figcaption>macOS 会拦截第一次启动。点击“完成”。不要把应用移到废纸篓。</figcaption>
+</figure>
+
+## 3. 点击“完成”
+
+点击 **完成**。不要点 **移到废纸篓**。移到废纸篓会删除这个应用。
+
+## 第 3 步之后，允许打开，再像普通应用一样使用
+
+1. 打开 **系统设置**。
+2. 打开 **隐私与安全性**。
+3. 向下滚动，找到关于 **Laconic AI Workspace** 的提示。
+4. 点击 **仍要打开**。
+5. 再确认 **打开**。
+6. 如果 macOS 要求输入密码或使用触控 ID，按提示确认。
+
+之后就可以从“应用程序”或启动台打开 **Laconic AI Workspace**，和其他 Mac 应用一样。
+
+<Aside type="tip">
+	只需要允许一次。之后再打开就会正常启动。
+</Aside>
