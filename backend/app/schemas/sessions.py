@@ -22,8 +22,9 @@ class SessionCreate(BaseModel):
     model: str | None = Field(default=None, description="One of the configured allowed Claude models")
     permission_mode: PermissionModeIn = Field(
         default="default",
-        description="default: ask before edits and non-safe commands; acceptEdits: auto-approve file edits "
-        "inside the project; plan: read-only planning. bypassPermissions is never accepted.",
+        description="default: ask before terminal commands; other tools are auto-approved; "
+        "acceptEdits: auto-approve file edits inside the project; plan: read-only planning. "
+        "bypassPermissions is never accepted.",
     )
     initial_prompt: str | None = Field(default=None, max_length=100_000)
 
@@ -129,7 +130,7 @@ class ApprovalOut(ORMModel):
 class SessionEventOut(BaseModel):
     """Stable event envelope delivered over REST and WebSocket.
 
-    ``sequence`` is null for ephemeral events (``text_delta``) that are streamed
+    ``sequence`` is null for ephemeral events (``text_delta``, ``thinking_delta``) that are streamed
     live but not persisted/replayed.
     """
 

@@ -93,4 +93,31 @@ describe('ChatEventItem rendering across event types and fixtures', () => {
     expect(screen.getByText(/Resorce not found/)).toBeInTheDocument();
     expect(screen.getByText(/Resource not found/)).toBeInTheDocument();
   });
+
+  it('hides thinking token system lines and shows live Thinking text', () => {
+    const items = buildTimeline(
+      [
+        {
+          event_id: 'sys-think',
+          session_id: 's1',
+          sequence: 1,
+          type: 'system',
+          data: { subtype: 'thinking_tokens' },
+          created_at: '2026-12-22T09:00:00Z',
+        },
+      ],
+      {},
+      { __root__: 'The user wants a Telegram message.' },
+    );
+    render(
+      <div>
+        {items.map((item) => (
+          <ChatEventItem key={item.key} item={item} />
+        ))}
+      </div>,
+    );
+    expect(screen.queryByText(/System: thinking_tokens/)).not.toBeInTheDocument();
+    expect(screen.getByText('Thinking')).toBeInTheDocument();
+    expect(screen.getByText(/The user wants a Telegram message/)).toBeInTheDocument();
+  });
 });

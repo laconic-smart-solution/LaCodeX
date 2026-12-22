@@ -80,8 +80,8 @@ const PERMISSION_MODES: Array<{
 }> = [
   {
     value: 'default',
-    label: 'Default (ask before edits & commands)',
-    help: 'Prompts for approval on file edits and non-safe commands.',
+    label: 'Default (ask before terminal commands)',
+    help: 'Prompts for approval before running shell commands. Other tools are auto-approved.',
   },
   {
     value: 'acceptEdits',
@@ -346,8 +346,8 @@ export function ChatPanel({
   ]);
 
   const timeline = useMemo(
-    () => buildTimeline(stream?.events ?? [], stream?.streamingBuffers ?? {}),
-    [stream?.events, stream?.streamingBuffers],
+    () => buildTimeline(stream?.events ?? [], stream?.streamingBuffers ?? {}, stream?.thinkingBuffers ?? {}),
+    [stream?.events, stream?.streamingBuffers, stream?.thinkingBuffers],
   );
 
   const pendingApprovalsList = useMemo(

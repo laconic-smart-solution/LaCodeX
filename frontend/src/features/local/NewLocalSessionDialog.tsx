@@ -33,8 +33,8 @@ const PERMISSION_MODES: Array<{
 }> = [
   {
     value: 'default',
-    label: 'Default (ask before edits & commands)',
-    help: 'Prompts for approval before editing files or running shell commands.',
+    label: 'Default (ask before terminal commands)',
+    help: 'Prompts for approval before running shell commands. Other tools are auto-approved.',
   },
   {
     value: 'acceptEdits',

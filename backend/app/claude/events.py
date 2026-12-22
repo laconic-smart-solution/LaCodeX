@@ -2,9 +2,9 @@
 
 Persisted events get a per-session monotonically increasing ``sequence``
 (allocated atomically in PostgreSQL) so clients can reconnect and replay
-everything after the last sequence they saw. ``text_delta`` events are
+everything after the last sequence they saw. ``text_delta`` and ``thinking_delta`` events are
 ephemeral: live-streamed for responsiveness, never persisted (the complete
-text arrives in the following ``assistant_message``).
+text arrives in the following ``assistant_message`` or ``thinking`` event).
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ class EventType:
     SYSTEM = "system"
     ASSISTANT_MESSAGE = "assistant_message"
     TEXT_DELTA = "text_delta"
+    THINKING_DELTA = "thinking_delta"
     THINKING = "thinking"
     TOOL_CALL = "tool_call"
     TOOL_STATUS = "tool_status"
@@ -38,7 +39,7 @@ class EventType:
     SESSION_COMPLETED = "session_completed"
 
 
-EPHEMERAL_TYPES = {EventType.TEXT_DELTA}
+EPHEMERAL_TYPES = {EventType.TEXT_DELTA, EventType.THINKING_DELTA}
 
 
 async def update_session_status(db: Any, session_id: uuid.UUID, status: str, **extra: Any) -> str | None:

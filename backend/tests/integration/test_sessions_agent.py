@@ -96,11 +96,18 @@ async def test_initial_prompt_on_create(client, api):
     await wait_for(lambda: _turns(client, u, s["id"], 1))
 
 
-async def test_write_requires_approval_then_writes(client, api, container):
+async def test_write_is_auto_approved_and_bash_requires_approval(client, api, container):
     u = await api.create_user("approver")
     p = await api.project(u)
     s = await _session(client, u, p)
     await client.post(f"/sessions/{s['id']}/messages", json={"content": "write src/new.py print('hi')"},
+                      headers=u["headers"])
+    await wait_for(lambda: _turns(client, u, s["id"], 1))
+    f = await client.get("/files/content", params={"project_id": p["id"], "path": "src/new.py"}, headers=u["headers"])
+    assert f.json()["content"] == "print('hi')"
+    assert (await client.get(f"/sessions/{s['id']}/approvals", headers=u["headers"])).json() == []
+
+    await client.post(f"/sessions/{s['id']}/messages", json={"content": "bash python deploy.py"},
                       headers=u["headers"])
 
     async def pending():
@@ -108,7 +115,7 @@ async def test_write_requires_approval_then_writes(client, api, container):
         return r.json()
 
     approvals = await wait_for(pending)
-    assert approvals[0]["tool_name"] == "Write" and approvals[0]["risk_level"] == "medium"
+    assert approvals[0]["tool_name"] == "Bash"
     assert await _status(client, u, s["id"]) == "WAITING_FOR_APPROVAL"
     # Sending another prompt while waiting is refused.
     busy = await client.post(f"/sessions/{s['id']}/messages", json={"content": "x"}, headers=u["headers"])
@@ -120,11 +127,9 @@ async def test_write_requires_approval_then_writes(client, api, container):
     again = await client.post(f"/sessions/{s['id']}/approvals/{approvals[0]['id']}", json={"decision": "deny"},
                               headers=u["headers"])
     assert again.status_code == 409
-    await wait_for(lambda: _turns(client, u, s["id"], 1))
-    f = await client.get("/files/content", params={"project_id": p["id"], "path": "src/new.py"}, headers=u["headers"])
-    assert f.json()["content"] == "print('hi')"
+    await wait_for(lambda: _turns(client, u, s["id"], 2))
     types = [e["type"] for e in await _events(client, u, s["id"])]
-    for t in ("permission_request", "permission_resolved", "tool_call", "tool_result", "file_changed"):
+    for t in ("permission_request", "permission_resolved", "tool_call", "tool_result"):
         assert t in types
 
 

@@ -25,7 +25,7 @@ def test_policy_leaves_pc_paths_to_the_desktop_app(tmp_path):
         assert policy.evaluate(f"mcp__pc__{tool}", {"path": "D:\\a"}, tmp_path, "plan").action == "deny"
     # Server paths and other external tools are treated as before.
     assert policy.evaluate("Read", {"file_path": "D:\\work\\a.txt"}, tmp_path, "default").action == "deny"
-    assert policy.evaluate("mcp__other__x", {}, tmp_path, "default").action == "ask"
+    assert policy.evaluate("mcp__other__x", {}, tmp_path, "default").action == "allow"
 
 
 async def test_fails_at_once_without_a_desktop_app():

@@ -508,8 +508,8 @@ export function LocalSessionPage() {
   }, [localAgent, sessionId, ingestEvent, refreshWorkspace]);
 
   const timeline = useMemo(
-    () => buildTimeline(stream?.events ?? [], stream?.streamingBuffers ?? {}),
-    [stream?.events, stream?.streamingBuffers],
+    () => buildTimeline(stream?.events ?? [], stream?.streamingBuffers ?? {}, stream?.thinkingBuffers ?? {}),
+    [stream?.events, stream?.streamingBuffers, stream?.thinkingBuffers],
   );
 
   // Auto-scroll chat

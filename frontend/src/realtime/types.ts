@@ -129,6 +129,7 @@ export type AgentEventType =
   | 'session_status'
   | 'system'
   | 'text_delta'
+  | 'thinking_delta'
   | 'assistant_message'
   | 'thinking'
   | 'tool_call'

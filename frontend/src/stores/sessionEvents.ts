@@ -8,6 +8,7 @@ import type {
   SessionStatusData,
   SystemEventData,
   TextDeltaData,
+  ThinkingData,
   ToolCallData,
   ToolResultData,
   ToolStatusData,
@@ -36,6 +37,7 @@ export interface SessionStreamState {
   events: SessionEventEnvelope[];
   lastSequence: number;
   streamingBuffers: Record<string, string>;
+  thinkingBuffers: Record<string, string>;
   status: SessionStatus | null;
   pendingApprovals: Record<string, PendingApproval>;
   initInfo: SessionInitInfo | null;
@@ -51,6 +53,7 @@ function createEmptySession(sessionId: string): SessionStreamState {
     events: [],
     lastSequence: 0,
     streamingBuffers: {},
+    thinkingBuffers: {},
     status: null,
     pendingApprovals: {},
     initInfo: null,
@@ -71,6 +74,10 @@ function applyPersistedEvent(session: SessionStreamState, event: SessionEventEnv
     const d = event.data as unknown as AssistantMessageData;
     const key = d.parent_tool_use_id || ROOT_STREAM_KEY;
     delete session.streamingBuffers[key];
+  } else if (event.type === 'thinking') {
+    const d = event.data as unknown as ThinkingData;
+    const key = d.parent_tool_use_id || ROOT_STREAM_KEY;
+    delete session.thinkingBuffers[key];
   } else if (event.type === 'session_status') {
     const d = event.data as unknown as SessionStatusData;
     if (d.status) session.status = d.status;
@@ -145,6 +152,7 @@ export const useSessionEventsStore = create<SessionEventsStore>((set) => ({
             ...existing,
             status,
             streamingBuffers: {},
+            thinkingBuffers: {},
             replayComplete: false,
           },
         },
@@ -174,22 +182,22 @@ export const useSessionEventsStore = create<SessionEventsStore>((set) => ({
       const sid = event.session_id;
       const existing = state.sessions[sid] ?? createEmptySession(sid);
 
-      // Ephemeral text_delta (sequence === null)
-      if (event.type === 'text_delta' || event.ephemeral || event.sequence === null) {
-        if (event.type === 'text_delta') {
+      // Ephemeral text_delta / thinking_delta (sequence === null)
+      if (event.type === 'text_delta' || event.type === 'thinking_delta' || event.ephemeral || event.sequence === null) {
+        if (event.type === 'text_delta' || event.type === 'thinking_delta') {
           const d = event.data as unknown as TextDeltaData;
           const key = d.parent_tool_use_id || ROOT_STREAM_KEY;
-          const prevText = existing.streamingBuffers[key] ?? '';
+          const buffers = event.type === 'thinking_delta' ? existing.thinkingBuffers : existing.streamingBuffers;
+          const prevText = buffers[key] ?? '';
           accepted = true;
           return {
             sessions: {
               ...state.sessions,
               [sid]: {
                 ...existing,
-                streamingBuffers: {
-                  ...existing.streamingBuffers,
-                  [key]: prevText + (d.text ?? ''),
-                },
+                ...(event.type === 'thinking_delta'
+                  ? { thinkingBuffers: { ...existing.thinkingBuffers, [key]: prevText + (d.text ?? '') } }
+                  : { streamingBuffers: { ...existing.streamingBuffers, [key]: prevText + (d.text ?? '') } }),
               },
             },
           };
@@ -213,6 +221,7 @@ export const useSessionEventsStore = create<SessionEventsStore>((set) => ({
       }
 
       const nextBuffers = { ...existing.streamingBuffers };
+      const nextThinking = { ...existing.thinkingBuffers };
       let nextStatus = existing.status;
       const nextApprovals = { ...existing.pendingApprovals };
       let nextInitInfo = existing.initInfo;
@@ -224,6 +233,10 @@ export const useSessionEventsStore = create<SessionEventsStore>((set) => ({
         const d = event.data as unknown as AssistantMessageData;
         const key = d.parent_tool_use_id || ROOT_STREAM_KEY;
         delete nextBuffers[key];
+      } else if (event.type === 'thinking') {
+        const d = event.data as unknown as ThinkingData;
+        const key = d.parent_tool_use_id || ROOT_STREAM_KEY;
+        delete nextThinking[key];
       } else if (event.type === 'session_status') {
         const d = event.data as unknown as SessionStatusData;
         if (d.status) nextStatus = d.status;
@@ -270,6 +283,7 @@ export const useSessionEventsStore = create<SessionEventsStore>((set) => ({
             events: nextEvents,
             lastSequence: Math.max(existing.lastSequence, event.sequence),
             streamingBuffers: nextBuffers,
+            thinkingBuffers: nextThinking,
             status: nextStatus,
             pendingApprovals: nextApprovals,
             initInfo: nextInitInfo,
@@ -296,6 +310,7 @@ export const useSessionEventsStore = create<SessionEventsStore>((set) => ({
       rebuilt.status = existing.status;
       rebuilt.replayComplete = existing.replayComplete;
       rebuilt.streamingBuffers = existing.streamingBuffers;
+      rebuilt.thinkingBuffers = existing.thinkingBuffers;
       rebuilt.lastSequence = existing.lastSequence;
       for (const event of merged) {
         applyPersistedEvent(rebuilt, event);
@@ -387,11 +402,22 @@ export interface StreamingTimelineItem {
   parentToolUseId?: string | null;
 }
 
-export type TimelineItem = MergedToolItem | EventTimelineItem | StreamingTimelineItem;
+export interface ThinkingTimelineItem {
+  kind: 'thinking';
+  key: string;
+  text: string;
+  live: boolean;
+  parentToolUseId?: string | null;
+}
+
+export type TimelineItem = MergedToolItem | EventTimelineItem | StreamingTimelineItem | ThinkingTimelineItem;
+
+const HIDDEN_SYSTEM_SUBTYPES = new Set(['status', 'thinking_tokens']);
 
 export function buildTimeline(
   events: SessionEventEnvelope[],
   streamingBuffers: Record<string, string>,
+  thinkingBuffers: Record<string, string> = {},
 ): TimelineItem[] {
   const rootItems: TimelineItem[] = [];
   const toolMap = new Map<string, MergedToolItem>();
@@ -468,9 +494,30 @@ export function buildTimeline(
 
     // Hide file_changed from cluttering chat (it triggers editor refresh); keep all others
     if (ev.type === 'file_changed') continue;
+    if (ev.type === 'system') {
+      const subtype = String((ev.data as { subtype?: string }).subtype ?? '');
+      if (HIDDEN_SYSTEM_SUBTYPES.has(subtype)) continue;
+    }
 
     const parentId = (ev.data as { parent_tool_use_id?: string | null }).parent_tool_use_id;
+    if (ev.type === 'thinking') {
+      const text = String((ev.data as { text?: string }).text ?? '');
+      appendToTarget(
+        { kind: 'thinking', key: ev.event_id, text, live: false, parentToolUseId: parentId },
+        parentId,
+      );
+      continue;
+    }
     appendToTarget({ kind: 'event', key: ev.event_id, event: ev }, parentId);
+  }
+
+  for (const [key, text] of Object.entries(thinkingBuffers)) {
+    if (!text) continue;
+    const parentId = key === ROOT_STREAM_KEY ? null : key;
+    appendToTarget(
+      { kind: 'thinking', key: `thinking-${key}`, text, live: true, parentToolUseId: parentId },
+      parentId,
+    );
   }
 
   for (const [key, text] of Object.entries(streamingBuffers)) {

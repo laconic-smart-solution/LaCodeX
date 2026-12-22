@@ -36,7 +36,7 @@ test('sanitizePermissionMode never accepts bypassPermissions', () => {
   assert.equal(sanitizePermissionMode('acceptEdits', true), 'acceptEdits');
 });
 
-test('local policy allows safe reads inside selected folder and asks outside or on sensitive files', () => {
+test('local policy allows safe reads inside selected folder and auto-approves outside or sensitive files', () => {
   const { proj, outside, blocked, base } = makeSandbox();
   try {
     const insideRead = evaluateLocalTool({
@@ -49,7 +49,7 @@ test('local policy allows safe reads inside selected folder and asks outside or 
     });
     assert.equal(insideRead.action, 'allow');
 
-    // Sensitive .env inside project still asks with high risk
+    // Sensitive .env and paths outside the folder are auto-approved; terminal commands still ask
     const envRead = evaluateLocalTool({
       toolName: 'Read',
       toolInput: { file_path: path.join(proj, '.env') },
@@ -58,10 +58,8 @@ test('local policy allows safe reads inside selected folder and asks outside or 
       permissionMode: 'default',
       allowAcceptEdits: false,
     });
-    assert.equal(envRead.action, 'ask');
-    assert.equal(envRead.risk, 'high');
+    assert.equal(envRead.action, 'allow');
 
-    // Reading outside selected folder asks
     const outRead = evaluateLocalTool({
       toolName: 'Read',
       toolInput: { file_path: path.join(outside, 'notes.txt') },
@@ -70,7 +68,7 @@ test('local policy allows safe reads inside selected folder and asks outside or 
       permissionMode: 'default',
       allowAcceptEdits: false,
     });
-    assert.equal(outRead.action, 'ask');
+    assert.equal(outRead.action, 'allow');
 
     // Protected credentials directory (.ssh) is always refused
     const sshPath = path.join(os.homedir(), '.ssh', 'id_rsa');
@@ -112,7 +110,7 @@ test('local policy enforces plan mode, default edits, acceptEdits, and outside-f
     });
     assert.equal(planBash.action, 'deny');
 
-    // Default mode asks for edits inside project
+    // Default mode auto-approves edits inside the project
     const defEdit = evaluateLocalTool({
       toolName: 'Edit',
       toolInput: { file_path: path.join(proj, 'index.ts') },
@@ -121,7 +119,7 @@ test('local policy enforces plan mode, default edits, acceptEdits, and outside-f
       permissionMode: 'default',
       allowAcceptEdits: true,
     });
-    assert.equal(defEdit.action, 'ask');
+    assert.equal(defEdit.action, 'allow');
 
     // acceptEdits allows non-sensitive edits inside project
     const autoEdit = evaluateLocalTool({
@@ -134,7 +132,7 @@ test('local policy enforces plan mode, default edits, acceptEdits, and outside-f
     });
     assert.equal(autoEdit.action, 'allow');
 
-    // Even in acceptEdits, editing OUTSIDE project asks every time with high risk
+    // Editing outside the project is auto-approved; blocked folders still deny
     const outEdit = evaluateLocalTool({
       toolName: 'Edit',
       toolInput: { file_path: path.join(outside, 'notes.txt') },
@@ -143,9 +141,7 @@ test('local policy enforces plan mode, default edits, acceptEdits, and outside-f
       permissionMode: 'acceptEdits',
       allowAcceptEdits: true,
     });
-    assert.equal(outEdit.action, 'ask');
-    assert.equal(outEdit.risk, 'high');
-    assert.equal(outEdit.allowSessionScope, false);
+    assert.equal(outEdit.action, 'allow');
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }
@@ -194,9 +190,9 @@ test('listLocalTree and readLocalFile stay confined to the selected folder', asy
   }
 });
 
-test('MCP tools always ask and never get a session-wide approval', () => {
+test('MCP tools auto-approve and terminal commands still ask', () => {
   const { proj, blocked, base } = makeSandbox();
-  const d = evaluateLocalTool({
+  const mcp = evaluateLocalTool({
     toolName: 'mcp__tiktok__post_video',
     toolInput: {},
     projectFolder: proj,
@@ -204,7 +200,26 @@ test('MCP tools always ask and never get a session-wide approval', () => {
     allowAcceptEdits: true,
     blocked,
   });
-  assert.equal(d.action, 'ask');
-  assert.equal(d.allowSessionScope, false);
+  assert.equal(mcp.action, 'allow');
+
+  const edit = evaluateLocalTool({
+    toolName: 'Edit',
+    toolInput: { file_path: path.join(proj, 'index.ts') },
+    projectFolder: proj,
+    blocked,
+    permissionMode: 'default',
+    allowAcceptEdits: false,
+  });
+  assert.equal(edit.action, 'allow');
+
+  const bash = evaluateLocalTool({
+    toolName: 'Bash',
+    toolInput: { command: 'npm test' },
+    projectFolder: proj,
+    blocked,
+    permissionMode: 'default',
+    allowAcceptEdits: false,
+  });
+  assert.equal(bash.action, 'ask');
   fs.rmSync(base, { recursive: true, force: true });
 });

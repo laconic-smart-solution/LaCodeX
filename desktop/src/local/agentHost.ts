@@ -454,6 +454,12 @@ async function handlePrompt(
               { text: delta.text, index: ev.index, parent_tool_use_id: parentToolUseId },
               false,
             );
+          } else if (delta.type === 'thinking_delta' && typeof delta.thinking === 'string') {
+            emitEvent(
+              'thinking_delta',
+              { text: delta.thinking, index: ev.index, parent_tool_use_id: parentToolUseId },
+              false,
+            );
           }
         }
         continue;

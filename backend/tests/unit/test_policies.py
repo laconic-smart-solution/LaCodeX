@@ -80,7 +80,7 @@ def test_paths_outside_project_denied(tools, project, tool, inp):
 
 def test_edit_modes(tools, project):
     inp = {"file_path": str(project / "x.py"), "content": ""}
-    assert tools.evaluate("Write", inp, project, "default").action == "ask"
+    assert tools.evaluate("Write", inp, project, "default").action == "allow"
     assert tools.evaluate("Write", inp, project, "acceptEdits").action == "allow"
     assert tools.evaluate("Write", inp, project, "plan").action == "deny"
 
@@ -100,6 +100,7 @@ def test_bash_decisions(tools, project):
 
 def test_web_tools_and_unknown(tools, project):
     assert tools.evaluate("WebFetch", {"url": "https://x"}, project, "default").action == "deny"
-    assert ToolPolicy(policy, allow_web=True).evaluate("WebFetch", {"url": "x"}, project, "default").action == "ask"
-    assert tools.evaluate("SomethingNew", {}, project, "default").action == "ask"
-    assert tools.evaluate("mcp__x__y", {}, project, "default").action == "ask"
+    assert ToolPolicy(policy, allow_web=True).evaluate("WebFetch", {"url": "x"}, project, "default").action == "allow"
+    assert tools.evaluate("SomethingNew", {}, project, "default").action == "allow"
+    assert tools.evaluate("mcp__x__y", {}, project, "default").action == "allow"
+    assert tools.evaluate("Bash", {"command": "python app.py"}, project, "default").action == "ask"

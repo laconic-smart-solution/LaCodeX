@@ -32,22 +32,31 @@ import { MarkdownMessage } from './MarkdownMessage';
 import { ToolCard } from './ToolCard';
 import { SentAttachments } from './attachments';
 
-function ThinkingBlock({ text }: { text: string }) {
-  const [open, setOpen] = useState(false);
+function ThinkingBlock({ text, live = false }: { text: string; live?: boolean }) {
+  const [open, setOpen] = useState(live);
+  const expanded = live || open;
   return (
-    <div className="text-xs text-muted-foreground">
+    <div className="rounded-md text-xs text-muted-foreground">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left text-muted-foreground hover:text-foreground cursor-pointer"
+        onClick={() => {
+          if (!live) setOpen((o) => !o);
+        }}
+        className="flex w-full items-center gap-1.5 px-1 py-1.5 text-left text-muted-foreground hover:text-foreground cursor-pointer"
       >
-        {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-        <Brain className="h-3.5 w-3.5 text-purple-400" />
+        {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+        <Brain className={`h-3.5 w-3.5 text-purple-400 ${live ? 'animate-pulse' : ''}`} />
         <span className="font-medium">Thinking</span>
       </button>
-      {open && (
-        <div className="border-t border-border/60 px-3 py-2 whitespace-pre-wrap font-mono text-[11px] text-muted-foreground">
+      {expanded && text && (
+        <div className="px-1 pb-2 whitespace-pre-wrap text-[13px] leading-6 text-muted-foreground">
           {text}
+          {live && (
+            <span
+              aria-label="Thinking"
+              className="ml-0.5 inline-block h-3.5 w-1.5 animate-blink bg-muted-foreground align-middle"
+            />
+          )}
         </div>
       )}
     </div>
@@ -80,6 +89,10 @@ export function ChatEventItem({
         renderChildItem={(child) => <ChatEventItem item={child} onOpenFile={onOpenFile} />}
       />
     );
+  }
+
+  if (item.kind === 'thinking') {
+    return <ThinkingBlock text={item.text} live={item.live} />;
   }
 
   if (item.kind === 'streaming') {
@@ -161,12 +174,7 @@ export function ChatEventItem({
           </div>
         );
       }
-      return (
-        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <Info className="h-3 w-3" />
-          <span>{d.message ?? `System: ${d.subtype}`}</span>
-        </div>
-      );
+      return null;
     }
 
     case 'permission_request': {

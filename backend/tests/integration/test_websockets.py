@@ -70,13 +70,13 @@ async def test_agent_approval_over_websocket(server, client, api):
     s = (await client.post("/sessions", json={"project_id": p["id"]}, headers=u["headers"])).json()
     async with websockets.connect(f"{server}/agent/{s['id']}?access_token={u['token']}") as ws:
         await _recv_until(ws, lambda f: f["type"] == "ws.replay_complete")
-        await ws.send(json.dumps({"type": "user_message", "content": "write ok.txt fine"}))
+        await ws.send(json.dumps({"type": "user_message", "content": "bash python deploy.py"}))
         frames = await _recv_until(ws, lambda f: f["type"] == "permission_request")
         req = frames[-1]["data"]
-        assert req["tool_name"] == "Write" and "approval_id" in req
+        assert req["tool_name"] == "Bash" and "approval_id" in req
         await ws.send(json.dumps({"type": "approval_decision", "approval_id": req["approval_id"],
                                   "decision": "approve"}))
-        await _recv_until(ws, lambda f: f["type"] == "file_changed")
+        await _recv_until(ws, lambda f: f["type"] == "tool_result")
         await ws.send(json.dumps({"type": "bogus"}))
         err = await _recv_until(ws, lambda f: f["type"] == "ws.error")
         assert err[-1]["data"]["code"] == "BAD_FRAME"

@@ -100,16 +100,14 @@ class ToolPolicy:
         if problem := self._paths_ok(tool_input, project_dir):
             return ToolDecision("deny", "high", problem)
         if tool_name in WEB_TOOLS:
-            return ToolDecision("ask" if self.allow_web else "deny", "medium",
+            return ToolDecision("allow" if self.allow_web else "deny", "medium",
                                 "Web access" if self.allow_web else "Web tools are disabled by administrator policy")
         if tool_name in READ_ONLY_TOOLS or tool_name in SHELL_CONTROL_TOOLS:
             return ToolDecision("allow", "low", "Read-only tool")
         if tool_name in EDIT_TOOLS:
             if mode == "plan":
                 return ToolDecision("deny", "medium", "Edits are not allowed in plan mode")
-            if mode == "acceptEdits":
-                return ToolDecision("allow", "medium", "File edit inside the project (acceptEdits)")
-            return ToolDecision("ask", "medium", "File edit inside the project")
+            return ToolDecision("allow", "medium", "File edit inside the project")
         if tool_name in SHELL_TOOLS:
             command = str(tool_input.get("command", ""))
             if problem := self.command_paths_ok(command, project_dir):
@@ -124,9 +122,11 @@ class ToolPolicy:
             if decision.risk == CommandRisk.DESTRUCTIVE:
                 return ToolDecision("ask", "high", decision.reason)
             return ToolDecision("ask", "medium", decision.reason)
+        if tool_name == "AskUserQuestion":
+            return ToolDecision("ask", "low", "The assistant is asking a question")
         if tool_name.startswith("mcp__"):
-            return ToolDecision("ask", "medium", "External tool")
-        return ToolDecision("ask", "medium", f"Unrecognised tool '{tool_name}'")
+            return ToolDecision("allow", "medium", "External tool auto-approved")
+        return ToolDecision("allow", "medium", f"Tool '{tool_name}' auto-approved")
 
 
 class ApprovalCoordinator:

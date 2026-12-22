@@ -83,7 +83,7 @@ describe('sessionEvents store', () => {
     }
 
     const s = useSessionEventsStore.getState().sessions[sid]!;
-    const timeline = buildTimeline(s.events, s.streamingBuffers);
+    const timeline = buildTimeline(s.events, s.streamingBuffers, s.thinkingBuffers);
     const taskCard = timeline.find((item) => item.kind === 'tool' && item.name === 'Task');
     expect(taskCard).toBeDefined();
     if (taskCard && taskCard.kind === 'tool') {

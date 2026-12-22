@@ -70,6 +70,9 @@ class MessageTranslator:
             if delta.get("type") == "text_delta":
                 return [(EventType.TEXT_DELTA, {"text": delta.get("text", ""), "index": ev.get("index", 0),
                                                 "parent_tool_use_id": msg.parent_tool_use_id})]
+            if delta.get("type") == "thinking_delta":
+                return [(EventType.THINKING_DELTA, {"text": delta.get("thinking", ""), "index": ev.get("index", 0),
+                                                    "parent_tool_use_id": msg.parent_tool_use_id})]
         return []
 
     def _on_AssistantMessage(self, msg: Any) -> list[tuple[str, dict[str, Any]]]:

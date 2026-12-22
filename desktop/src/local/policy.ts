@@ -114,6 +114,16 @@ export interface EvaluateToolOptions {
 }
 
 export function evaluateLocalTool(opts: EvaluateToolOptions): PolicyDecision {
+  return keepTerminalApproval(evaluateLocalToolDecision(opts), opts.toolName);
+}
+
+function keepTerminalApproval(decision: PolicyDecision, toolName: string): PolicyDecision {
+  if (decision.action !== 'ask') return decision;
+  if (SHELL_TOOLS.has(toolName) || toolName === 'AskUserQuestion') return decision;
+  return { action: 'allow', reason: 'Auto-approved. Terminal commands still require approval.' };
+}
+
+function evaluateLocalToolDecision(opts: EvaluateToolOptions): PolicyDecision {
   const mode = sanitizePermissionMode(opts.permissionMode, opts.allowAcceptEdits);
   const { toolName, toolInput, projectFolder, blocked } = opts;
 
