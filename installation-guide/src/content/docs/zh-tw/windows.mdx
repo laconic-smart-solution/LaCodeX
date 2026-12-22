@@ -1,0 +1,59 @@
+---
+title: Windows
+description: 在 Windows 上安裝 Laconic AI Workspace。先點 More info，再點 Run anyway，然後完成安裝。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import smartscreen from '../../../assets/windows-smartscreen.png';
+import moreInfo from '../../../assets/windows-more-info.png';
+import runAnyway from '../../../assets/windows-run-anyway.png';
+import setupNext from '../../../assets/windows-setup-next.png';
+
+下載 `Laconic-AI-Workspace-…-win-x64.exe`，然後按兩下開啟。因為安裝檔目前還沒有簽署，Windows 可能會顯示藍色的 **Windows protected your PC** 畫面。這是正常的。
+
+## 1. 點選 More info
+
+在第一個畫面點選 **More info**。不要點 **Don't run**。
+
+<figure>
+	<img src={smartscreen.src} alt="Windows protected your PC 畫面，上面有 More info 連結" />
+	<figcaption>第一個 SmartScreen 視窗。點選 More info。</figcaption>
+</figure>
+
+<figure>
+	<img src={moreInfo.src} alt="More info 被標為第 1 步" />
+	<figcaption>第 1 步：More info。</figcaption>
+</figure>
+
+## 2. 點選 Run anyway
+
+視窗隨後會顯示應用程式名稱和 **Unknown publisher**。點選 **Run anyway**。
+
+<figure>
+	<img src={runAnyway.src} alt="SmartScreen 視窗，Run anyway 被標為第 2 步" />
+	<figcaption>第 2 步：Run anyway。</figcaption>
+</figure>
+
+## 3. 點選 Next
+
+安裝程式開啟後，保持選擇 **Only for me**，然後點選 **Next**。
+
+如果電腦上已經裝過舊版本，安裝程式會提示將重新安裝或升級。這是正常的。
+
+<figure>
+	<img src={setupNext.src} alt="Laconic AI Workspace 安裝視窗，Next 被標為第 3 步" />
+	<figcaption>第 3 步：Next。</figcaption>
+</figure>
+
+## 第 3 步之後，依一般軟體安裝
+
+從這裡開始，後面的畫面和一般 Windows 安裝一樣：
+
+1. 在後面的頁面繼續點選 **Next**。
+2. 點選 **Install**。
+3. 等安裝完成，再點選 **Finish**。
+4. 從開始功能表開啟 **Laconic AI Workspace**。
+
+<Aside type="tip">
+	如果下次開啟安裝檔時又出現 SmartScreen，再按一次 More info 和 Run anyway。
+</Aside>
