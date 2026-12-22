@@ -34,6 +34,7 @@ export interface LocalStartConfig {
   deviceToken: string;
   claudeConfigDir: string;
   sdkSessionId?: string | null;
+  mcpProxy?: { url: string; username: string; password: string } | null;
 }
 
 // Messages between Electron Main Process and Utility Process Agent Host

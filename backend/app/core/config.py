@@ -142,6 +142,9 @@ class Settings(BaseSettings):
     local_event_store_command_output: bool = False
     local_event_max_batch_size: int = 100
     local_event_max_payload_bytes: int = 256 * 1024
+    mcp_connect_proxy_url: str = ""
+    mcp_connect_proxy_username: str = "lacodex"
+    mcp_connect_proxy_password: SecretStr = SecretStr("")
 
     @model_validator(mode="after")
     def _validate_production(self) -> Settings:

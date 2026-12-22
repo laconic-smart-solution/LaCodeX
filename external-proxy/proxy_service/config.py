@@ -62,6 +62,9 @@ class ProxySettings:
     default_timeout_seconds: float = 600.0
     max_body_bytes: int = 10 * 1024 * 1024
     admin_key: str | None = None
+    connect_port: int = 8091
+    connect_username: str = "lacodex"
+    connect_key: str | None = None
     upstreams: dict[str, UpstreamConfig] = field(default_factory=dict)
     apps: dict[str, AppConfig] = field(default_factory=dict)
 
@@ -127,6 +130,7 @@ def load_settings(base_dir: Path | None = None) -> ProxySettings:
     db_path = _resolve_path(os.getenv("PROXY_DB_PATH", "data/proxy_stats.db"), root)
     log_dir = _resolve_path(os.getenv("PROXY_LOG_DIR", "logs"), root)
     admin_key = os.getenv("PROXY_ADMIN_KEY", "").strip() or None
+    connect_key = os.getenv("PROXY_CONNECT_KEY", "").strip() or os.getenv("PROXY_KEY_LACODEX", "").strip() or None
 
     upstreams, apps = load_registry(config_path)
     return ProxySettings(
@@ -138,6 +142,9 @@ def load_settings(base_dir: Path | None = None) -> ProxySettings:
         default_timeout_seconds=float(os.getenv("PROXY_TIMEOUT_SECONDS", "600")),
         max_body_bytes=int(os.getenv("PROXY_MAX_BODY_BYTES", str(10 * 1024 * 1024))),
         admin_key=admin_key,
+        connect_port=int(os.getenv("PROXY_CONNECT_PORT", "8091")),
+        connect_username=os.getenv("PROXY_CONNECT_USERNAME", "lacodex").strip() or "lacodex",
+        connect_key=connect_key,
         upstreams=upstreams,
         apps=apps,
     )

@@ -16,7 +16,7 @@ cd external-proxy
 run.bat
 ```
 
-`run.bat` automatically creates `.venv`, installs dependencies from `requirements.txt`, and starts the proxy on `http://0.0.0.0:8090`.
+`run.bat` automatically creates `.venv`, installs dependencies from `requirements.txt`, and starts the API proxy on `http://0.0.0.0:8090`. It also starts an authenticated HTTPS tunnel on port `8091` for desktop MCP sign-in. That tunnel is used only while the desktop app is open.
 
 ---
 

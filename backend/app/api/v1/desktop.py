@@ -12,6 +12,20 @@ from app.schemas.common import ERROR_RESPONSES
 router = APIRouter(prefix="/desktop", tags=["desktop"], responses=ERROR_RESPONSES)
 
 
+@router.get("/mcp-proxy", summary="HTTPS tunnel used by desktop MCP sign-in")
+async def desktop_mcp_proxy(_: CurrentUser, container: ContainerDep) -> dict:
+    url = container.settings.mcp_connect_proxy_url.strip()
+    password = container.settings.mcp_connect_proxy_password.get_secret_value()
+    if not url or not password:
+        return {"enabled": False}
+    return {
+        "enabled": True,
+        "url": url.rstrip("/"),
+        "username": container.settings.mcp_connect_proxy_username,
+        "password": password,
+    }
+
+
 @router.get("/installers", summary="List desktop installers")
 async def list_desktop_installers(_: CurrentUser, container: ContainerDep) -> dict:
     client = InstallerClient(container.settings.file_service_base_url)

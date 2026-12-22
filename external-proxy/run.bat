@@ -42,6 +42,7 @@ if not exist "%VENV_PY%" (
 
 set "PROXY_HOST=0.0.0.0"
 set "PROXY_PORT=8090"
+set "PROXY_CONNECT_PORT=8091"
 
 if exist ".env" (
     for /f "usebackq tokens=1,* delims==" %%A in (".env") do (
@@ -49,12 +50,14 @@ if exist ".env" (
         if not "!LINE!"=="" if not "!LINE:~0,1!"=="#" (
             if /i "%%A"=="PROXY_HOST" set "PROXY_HOST=%%B"
             if /i "%%A"=="PROXY_PORT" set "PROXY_PORT=%%B"
+            if /i "%%A"=="PROXY_CONNECT_PORT" set "PROXY_CONNECT_PORT=%%B"
         )
     )
 )
 
 echo.
 echo   Listen URL : http://%PROXY_HOST%:%PROXY_PORT%
+echo   MCP tunnel : %PROXY_HOST%:%PROXY_CONNECT_PORT%
 echo   Health     : http://127.0.0.1:%PROXY_PORT%/health
 echo   App Stats  : http://127.0.0.1:%PROXY_PORT%/stats
 echo   Call Logs  : http://127.0.0.1:%PROXY_PORT%/logs  (and logs\proxy.log)
@@ -64,7 +67,7 @@ echo   Press Ctrl+C to stop.
 echo =====================================================================
 echo.
 
-"%VENV_PY%" -m uvicorn proxy_service.app:get_app --factory --host %PROXY_HOST% --port %PROXY_PORT% --no-access-log --no-use-colors
+"%VENV_PY%" -m proxy_service.serve
 set "EXIT_CODE=%ERRORLEVEL%"
 
 if not "%EXIT_CODE%"=="0" (

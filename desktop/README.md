@@ -34,6 +34,10 @@ Running Claude Code on this computer, a local terminal, browser tabs and compute
 The window only loads files shipped inside the app, from `app://laconic`. Requests to `/api` are
 forwarded to your server, and WebSockets go to it directly. The server needs no changes.
 
+When the server has `MCP_CONNECT_PROXY_URL` and `MCP_CONNECT_PROXY_PASSWORD`, MCP sign-in opens in
+an app window and Claude's MCP requests leave through that company tunnel. Closing the app stops
+that tunnel use. The user's normal browser stays on their own IP.
+
 ## Develop
 
 Needs Node 24 and the frontend dependencies (`yarn install` in `frontend/`).

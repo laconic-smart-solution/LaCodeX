@@ -20,6 +20,8 @@ import {
 } from '../store';
 import { saveAttachments } from './attachments';
 import { safeAuthUrl } from './mcpAuth';
+import { closeMcpAuthWindow, openMcpAuthWindow } from './mcpAuthWindow';
+import { parseMcpProxy, type McpProxyConfig } from './mcpProxy';
 import { rememberSessionMcpOAuth, restoreSessionMcpOAuth } from './mcpOAuthStore';
 import { mcpServersForPrompt } from './mcpStore';
 import { latestSdkSessionId, loadSdkSessionId, saveSdkSessionId } from './sdkSessionStore';
@@ -117,6 +119,21 @@ export async function pickProjectFolder(
       error: err instanceof AccessError ? err.message : 'Selected folder cannot be used.',
     };
   }
+}
+
+async function loadMcpProxy(): Promise<McpProxyConfig | null> {
+  const envUrl = process.env.LACONIC_MCP_PROXY_URL;
+  const envKey = process.env.LACONIC_MCP_PROXY_KEY;
+  if (envUrl && envKey) {
+    return parseMcpProxy({
+      enabled: true,
+      url: envUrl,
+      username: process.env.LACONIC_MCP_PROXY_USERNAME || 'lacodex',
+      password: envKey,
+    });
+  }
+  const res = await serverApiFetch('/desktop/mcp-proxy');
+  return res.ok ? parseMcpProxy(res.data) : null;
 }
 
 async function serverApiFetch(
@@ -315,6 +332,7 @@ export async function startLocalSession(
   const permMode = sanitizePermissionMode(params.permissionMode, params.allowAcceptEdits);
   const configDir = path.join(app.getPath('userData'), 'claude-local-config', params.sessionId);
   restoreSessionMcpOAuth(params.sessionId);
+  const mcpProxy = await loadMcpProxy();
 
   const hostEntry = path.join(__dirname, 'agentHost.js');
   const child = utilityProcess.fork(hostEntry, [], {
@@ -382,11 +400,16 @@ export async function startLocalSession(
 
     if (msg.type === 'mcp_auth_open') {
       const url = safeAuthUrl(msg.url);
-      if (url) void shell.openExternal(url);
+      if (!url) return;
+      void loadMcpProxy().then((proxy) => {
+        if (proxy) return openMcpAuthWindow(msg.requestId, url, proxy);
+        return shell.openExternal(url);
+      });
       return;
     }
 
     if (msg.type === 'mcp_auth_done') {
+      closeMcpAuthWindow(msg.requestId);
       const finish = active.pendingMcpAuth.get(msg.requestId);
       if (finish) {
         active.pendingMcpAuth.delete(msg.requestId);
@@ -510,6 +533,7 @@ export async function startLocalSession(
       deviceToken: tokenBundle.token,
       claudeConfigDir: configDir,
       sdkSessionId: active.sdkSessionId,
+      mcpProxy,
     },
   };
   child.postMessage(initMsg);

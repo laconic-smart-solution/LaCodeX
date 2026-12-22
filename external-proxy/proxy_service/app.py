@@ -384,6 +384,7 @@ def create_app(
             "uptime_seconds": round(time.monotonic() - started_at, 1),
             "apps": sorted(cur.apps.keys()),
             "upstreams": sorted(cur.upstreams.keys()),
+            "connect_port": cur.connect_port,
         }
 
     @app.get("/stats")
