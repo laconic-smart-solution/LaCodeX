@@ -1,6 +1,9 @@
 import { ensureFreshAccessToken, refreshSession } from '@/auth/refresh';
 import { usesBearerToken } from '@/auth/tokenStorage';
+import { apiRaw } from './desktopFetch';
 import type { ErrorResponse } from './types';
+
+export { apiRaw };
 
 export const API_BASE = '/api/v1';
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -172,12 +175,16 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
 
   let response: Response;
   try {
-    response = await fetch(url, {
-      ...rest,
-      headers,
-      body: encodedBody,
-      signal: controller.signal,
-    });
+    response = await apiRaw(
+      url,
+      {
+        ...rest,
+        headers,
+        body: encodedBody,
+        signal: controller.signal,
+      },
+      timeoutMs,
+    );
   } catch (err) {
     clearTimeout(timeoutId);
     externalSignal?.removeEventListener('abort', onExternalAbort);
@@ -257,12 +264,12 @@ export async function apiBlob(
     if (token) headers.set('Authorization', `Bearer ${token}`);
   }
 
-  let response = await fetch(url, { headers });
+  let response = await apiRaw(url, { headers }, 600_000);
   if (response.status === 401 && usesBearerToken() && (await refreshSession())) {
     const retryHeaders = new Headers();
     const token = await ensureFreshAccessToken();
     if (token) retryHeaders.set('Authorization', `Bearer ${token}`);
-    response = await fetch(url, { headers: retryHeaders });
+    response = await apiRaw(url, { headers: retryHeaders }, 600_000);
   }
   if (!response.ok) {
     let code = `HTTP_${response.status}`;

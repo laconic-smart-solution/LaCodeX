@@ -43,6 +43,9 @@ jobs:
       - name: Smoke test
         run: npm run test:smoke
         working-directory: desktop
+      - name: Record the desktop build number
+        run: node -e "require('fs').writeFileSync('static/build.json', JSON.stringify({ build: Number(process.env.GITHUB_RUN_NUMBER) || 0 }))"
+        working-directory: desktop
       - run: npm run dist
         working-directory: desktop
       # Installers go to file-service. Pull requests build and test but never publish.
@@ -117,6 +120,9 @@ jobs:
       - name: Smoke test
         run: xvfb-run -a npm run test:smoke
         working-directory: desktop
+      - name: Record the desktop build number
+        run: node -e "require('fs').writeFileSync('static/build.json', JSON.stringify({ build: Number(process.env.GITHUB_RUN_NUMBER) || 0 }))"
+        working-directory: desktop
       - run: npm run dist
         working-directory: desktop
       # Installers go to file-service. Pull requests build and test but never publish.
@@ -188,6 +194,10 @@ jobs:
         working-directory: desktop
       - name: Smoke test
         run: npm run test:smoke
+        working-directory: desktop
+      - name: Record the desktop build number
+        shell: bash
+        run: node -e "require('fs').writeFileSync('static/build.json', JSON.stringify({ build: Number(process.env.GITHUB_RUN_NUMBER) || 0 }))"
         working-directory: desktop
       - run: npm run dist
         working-directory: desktop

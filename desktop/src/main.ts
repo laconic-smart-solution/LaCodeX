@@ -34,8 +34,10 @@ import {
 } from './local/manager';
 import { addMcpServer, connectBuiltin, listMcpSummaries, removeMcpServer, searchCatalog } from './local/mcpStore';
 import type { LocalPermissionMode } from './local/types';
+import { proxyApiRequest } from './apiProxy';
 import { addGrant, handlePcRequest, listGrants, removeGrant } from './pc/access';
 import { handleScheme, registerScheme } from './protocol';
+import { checkForUpdate, startUpdateChecks } from './update';
 import { clearToken, getServerUrl, loadToken, saveToken, setServerUrl } from './store';
 import {
   APP_ORIGIN,
@@ -132,6 +134,11 @@ function lockDownContents(): void {
       openOutside(url);
     });
     contents.on('will-attach-webview', (event) => event.preventDefault());
+    contents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown') return;
+      const key = input.key.toLowerCase();
+      if (key === 'f5' || ((input.control || input.meta) && key === 'r')) event.preventDefault();
+    });
   });
 }
 
@@ -184,6 +191,12 @@ function registerIpc(): void {
   });
   ipcMain.on('desktop:focus', (event) => {
     if (fromApp(event)) showWindow();
+  });
+  ipcMain.handle('desktop:api', (event, value: unknown) => {
+    if (!fromApp(event) || !value || typeof value !== 'object') {
+      return { ok: false, status: 403, headers: {}, body: new Uint8Array(), error: 'Not allowed' };
+    }
+    return proxyApiRequest(value as Record<string, unknown>);
   });
 
   // Claude's access to this computer: see pc/access.ts.
@@ -325,17 +338,22 @@ function buildMenus(): void {
     label: 'Change server…',
     click: go(SETUP_PATH),
   };
+  const checkUpdates: MenuItemConstructorOptions = {
+    label: 'Check for updates…',
+    click: () => {
+      void checkForUpdate(true);
+    },
+  };
   const template: MenuItemConstructorOptions[] = [
     ...(mac ? [{ role: 'appMenu' as const }] : []),
     {
       label: 'File',
-      submenu: [changeServer, { type: 'separator' }, { role: mac ? 'close' : 'quit' }],
+      submenu: [changeServer, checkUpdates, { type: 'separator' }, { role: mac ? 'close' : 'quit' }],
     },
     { role: 'editMenu' },
     {
       label: 'View',
       submenu: [
-        { role: 'reload' },
         { role: 'toggleDevTools' },
         { type: 'separator' },
         { role: 'resetZoom' },
@@ -391,6 +409,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     buildMenus();
     createWindow();
+    startUpdateChecks();
     app.on('activate', showWindow);
   });
   app.on('before-quit', () => {

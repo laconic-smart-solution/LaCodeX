@@ -1,4 +1,5 @@
 import { ApiError, apiFetch, buildApiUrl } from '@/api/client';
+import { apiRaw } from '@/api/desktopFetch';
 import { ensureFreshAccessToken, refreshSession } from '@/auth/refresh';
 import { usesBearerToken } from '@/auth/tokenStorage';
 import type { ErrorResponse } from '@/api/types';
@@ -27,12 +28,12 @@ export async function downloadInstaller(
     if (token) headers.set('Authorization', `Bearer ${token}`);
   }
   const downloadUrl = buildApiUrl('/desktop/installers/download', { relativePath: file.relativePath });
-  let response = await fetch(downloadUrl, { headers });
+  let response = await apiRaw(downloadUrl, { headers }, 600_000);
   if (response.status === 401 && usesBearerToken() && (await refreshSession())) {
     const retryHeaders = new Headers();
     const token = await ensureFreshAccessToken();
     if (token) retryHeaders.set('Authorization', `Bearer ${token}`);
-    response = await fetch(downloadUrl, { headers: retryHeaders });
+    response = await apiRaw(downloadUrl, { headers: retryHeaders }, 600_000);
   }
   if (!response.ok || !response.body) {
     let message = 'Download failed';

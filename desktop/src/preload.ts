@@ -88,4 +88,12 @@ contextBridge.exposeInMainWorld('laconicDesktop', {
   },
   setServer: (value: string, allowPlainText: boolean) =>
     ipcRenderer.invoke('desktop:set-server', value, allowPlainText),
+  /** Page API calls leave from the desktop app, not from the window's network stack. */
+  apiRequest: (value: {
+    method: string;
+    path: string;
+    headers: Record<string, string>;
+    body?: ArrayBuffer;
+    timeoutMs?: number;
+  }) => ipcRenderer.invoke('desktop:api', value),
 });

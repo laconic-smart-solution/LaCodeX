@@ -1,3 +1,4 @@
+import { apiRaw } from '@/api/desktopFetch';
 import {
   getAccessToken,
   getRefreshToken,
@@ -28,7 +29,7 @@ async function renewSession(): Promise<boolean> {
   const refreshToken = getRefreshToken();
   if (!refreshToken) return false;
   try {
-    const response = await fetch(REFRESH_PATH, {
+    const response = await apiRaw(REFRESH_PATH, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: refreshToken }),

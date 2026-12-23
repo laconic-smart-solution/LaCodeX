@@ -167,6 +167,20 @@ export interface DesktopBridge {
   localAgent?: DesktopLocalAgent;
   platform: string;
   serverUrl: string | null;
+  /** Present in desktop builds that send API calls from the app process. */
+  apiRequest?: (value: {
+    method: string;
+    path: string;
+    headers: Record<string, string>;
+    body?: ArrayBuffer;
+    timeoutMs?: number;
+  }) => Promise<{
+    ok: boolean;
+    status: number;
+    headers: Record<string, string>;
+    body: ArrayBuffer | Uint8Array;
+    error?: string;
+  }>;
   savedToken: { token: string; expiresAt: number; refreshToken?: string | null } | null;
   saveToken: (token: string, expiresAt: number, refreshToken?: string | null) => void;
   clearToken: () => void;

@@ -31,8 +31,10 @@ Running Claude Code on this computer, a local terminal, browser tabs and compute
 
 ## How it connects
 
-The window only loads files shipped inside the app, from `app://laconic`. Requests to `/api` are
-forwarded to your server, and WebSockets go to it directly. The server needs no changes.
+The window only loads files shipped inside the app, from `app://laconic`. The desktop app sends
+`/api` requests to your server itself, and WebSockets go to it directly. The server needs no changes.
+Reload shortcuts are turned off. A packaged app checks for a newer installer on start and every
+4 hours, then offers to download and open it. **File → Check for updates…** does the same check.
 
 When the server has `MCP_CONNECT_PROXY_URL` and `MCP_CONNECT_PROXY_PASSWORD`, MCP sign-in opens in
 an app window and Claude's MCP requests leave through that company tunnel. Closing the app stops

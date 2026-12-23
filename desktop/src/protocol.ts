@@ -42,11 +42,11 @@ async function proxy(request: Request, url: URL): Promise<Response> {
   for (const name of ['host', 'origin', 'referer', 'cookie']) headers.delete(name);
 
   try {
+    const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
     const upstream = await net.fetch(`${server}${url.pathname}${url.search}`, {
       method: request.method,
       headers,
-      body: request.body,
-      duplex: 'half',
+      ...(hasBody ? { body: request.body, duplex: 'half' } : {}),
       redirect: 'manual',
       credentials: 'omit',
       signal: request.signal,
@@ -62,7 +62,10 @@ async function proxy(request: Request, url: URL): Promise<Response> {
     out.set('content-security-policy', "default-src 'none'; sandbox");
     const empty = [101, 204, 205, 304].includes(upstream.status);
     return new Response(empty ? null : upstream.body, { status: upstream.status, headers: out });
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      return errorResponse(499, 'CANCELLED', 'The request was cancelled.');
+    }
     return errorResponse(503, 'SERVICE_UNAVAILABLE', `Cannot reach the server at ${server}`);
   }
 }
