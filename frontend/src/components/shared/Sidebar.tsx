@@ -340,6 +340,50 @@ export function Sidebar({
     if (mode === 'cloud' && location.pathname.startsWith('/local/')) navigate('/');
   };
 
+  const modeTabs = (
+  <div
+    role="tablist"
+    aria-label={t('nav.workspaceMode')}
+    className={cn(
+      'grid gap-0.5 rounded-lg bg-muted p-0.5',
+      collapsed ? 'mb-1 grid-cols-1' : 'ml-auto shrink-0 grid-cols-2',
+    )}
+  >
+    <button
+      type="button"
+      role="tab"
+      aria-selected={workspaceMode === 'cloud'}
+      aria-label={t('nav.cloud')}
+      title={t('nav.cloud')}
+      onClick={() => chooseMode('cloud')}
+      className={cn(
+        'flex h-7 w-8 items-center justify-center rounded-md transition-colors',
+        workspaceMode === 'cloud'
+          ? 'bg-background text-foreground shadow-sm'
+          : 'text-muted-foreground hover:text-foreground',
+      )}
+    >
+      <Cloud className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+    </button>
+    <button
+      type="button"
+      role="tab"
+      aria-selected={workspaceMode === 'local'}
+      aria-label={t('nav.onThisComputer')}
+      title={t('nav.onThisComputer')}
+      onClick={() => chooseMode('local')}
+      className={cn(
+        'flex h-7 w-8 items-center justify-center rounded-md transition-colors',
+        workspaceMode === 'local'
+          ? 'bg-background text-foreground shadow-sm'
+          : 'text-muted-foreground hover:text-foreground',
+      )}
+    >
+      <Laptop className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+    </button>
+  </div>
+  );
+
   return (
     <aside
       aria-label={t('nav.main')}
@@ -362,52 +406,11 @@ export function Sidebar({
             Laconic AI
           </Link>
         )}
+        {splitModes && !collapsed && modeTabs}
       </div>
 
       <nav className="space-y-0.5 px-2">
-        {splitModes && (
-          <div
-            role="tablist"
-            aria-label={t('nav.workspaceMode')}
-            className={cn(
-              'mb-1 grid gap-0.5 rounded-lg bg-muted p-0.5',
-              collapsed ? 'grid-cols-1' : 'grid-cols-2',
-            )}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={workspaceMode === 'cloud'}
-              title={t('nav.cloud')}
-              onClick={() => chooseMode('cloud')}
-              className={cn(
-                'flex h-8 items-center justify-center gap-1.5 rounded-md text-[12px] font-medium transition-colors',
-                workspaceMode === 'cloud'
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <Cloud className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {!collapsed && t('nav.cloud')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={workspaceMode === 'local'}
-              title={t('nav.onThisComputer')}
-              onClick={() => chooseMode('local')}
-              className={cn(
-                'flex h-8 items-center justify-center gap-1.5 rounded-md text-[12px] font-medium transition-colors',
-                workspaceMode === 'local'
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <Laptop className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {!collapsed && <span className="truncate">{t('nav.onThisComputer')}</span>}
-            </button>
-          </div>
-        )}
+        {splitModes && collapsed && modeTabs}
         {canCode && (
           <button
             type="button"
