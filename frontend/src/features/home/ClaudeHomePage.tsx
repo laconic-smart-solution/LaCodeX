@@ -13,6 +13,7 @@ import { SelectNative } from '@/components/ui/select-native';
 import { Textarea } from '@/components/ui/textarea';
 import { NewLocalSessionDialog } from '@/features/local/NewLocalSessionDialog';
 import { useI18n } from '@/i18n';
+import { getDesktop } from '@/platform/desktop';
 import { useUiStore } from '@/stores/ui';
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
@@ -24,7 +25,7 @@ export function ClaudeHomePage() {
   const queryClient = useQueryClient();
   const addToast = useUiStore((s) => s.addToast);
   const canCode = can('coding:use');
-  const canLocal = can('local:sessions');
+  const canLocal = can('local:sessions') && Boolean(getDesktop());
   const [prompt, setPrompt] = useState('');
   const [projectId, setProjectId] = useState('');
   const [localOpen, setLocalOpen] = useState(false);

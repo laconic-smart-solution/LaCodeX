@@ -14,6 +14,7 @@ import {
   Pin,
   Plus,
   Search,
+  Settings,
   Shield,
   Sun,
   User as UserIcon,
@@ -55,6 +56,7 @@ interface SidebarProps {
   adminNav: NavItem[];
   onOpenSearch: () => void;
   onOpenProfile: () => void;
+  onOpenSettings: () => void;
   onToggleTheme: () => void;
   onSignOut?: () => void;
   onPluginsBlocked?: () => void;
@@ -158,10 +160,9 @@ function SessionTree({
   }, [projects.data]);
 
   const recents = useMemo(() => {
-    const split = desktop && canLocal;
     return [...(sessions.data?.items ?? [])]
       .filter((session) => {
-        if (!split) return true;
+        if (!desktop || !canLocal) return session.location !== 'local';
         return workspaceMode === 'local' ? session.location === 'local' : session.location !== 'local';
       })
       .filter((session) =>
@@ -184,7 +185,11 @@ function SessionTree({
     shown.some((session) => prefs.sectionOf[session.id] === section),
   );
   const loose = shown.filter((session) => !prefs.sectionOf[session.id]);
-  const archivedCount = (sessions.data?.items ?? []).filter((session) => prefs.archived.includes(session.id)).length;
+  const archivedCount = (sessions.data?.items ?? []).filter((session) => {
+    if (!prefs.archived.includes(session.id)) return false;
+    if (!desktop || !canLocal) return session.location !== 'local';
+    return workspaceMode === 'local' ? session.location === 'local' : session.location !== 'local';
+  }).length;
 
   const renderSession = (session: SessionOut) => {
     const active =
@@ -206,9 +211,6 @@ function SessionTree({
             }
           }}
         >
-          {session.location === 'local' && !(desktop && canLocal) && (
-            <Laptop className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
-          )}
           {prefs.pinned.includes(session.id) && (
             <Pin className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />
           )}
@@ -264,7 +266,7 @@ function SessionTree({
           </li>
         ))}
         {loose.map(renderSession)}
-        {recents.length === 0 && canLocal && (!desktop || workspaceMode === 'local') && (
+        {recents.length === 0 && desktop && canLocal && workspaceMode === 'local' && (
           <li>
             <button type="button" onClick={onNewLocalSession} className={cn(ROW, ROW_IDLE)}>
               {t('sidebar.startLocalInline')}
@@ -295,6 +297,7 @@ export function Sidebar({
   adminNav,
   onOpenSearch,
   onOpenProfile,
+  onOpenSettings,
   onToggleTheme,
   onSignOut,
   onPluginsBlocked,
@@ -425,18 +428,6 @@ export function Sidebar({
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
             )}
             {!collapsed && (splitModes && workspaceMode === 'local' ? t('nav.onThisComputer') : t('nav.newSession'))}
-          </button>
-        )}
-        {canLocal && !splitModes && (
-          <button
-            type="button"
-            onClick={() => setLocalDialogOpen(true)}
-            aria-label={t('nav.newLocalAria')}
-            title={collapsed ? t('nav.onThisComputer') : undefined}
-            className={cn(ROW, ROW_IDLE)}
-          >
-            <Laptop className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-            {!collapsed && t('nav.onThisComputer')}
           </button>
         )}
         <button
@@ -573,6 +564,10 @@ export function Sidebar({
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={onOpenSettings}>
+                <Settings className="h-4 w-4" />
+                {t('settings.title')}
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={onOpenProfile}>
                 <UserIcon className="h-4 w-4" />
                 {t('nav.profile')}
@@ -615,7 +610,7 @@ export function Sidebar({
         <LanguageMenu />
       </div>
       </div>
-      {canLocal && (
+      {desktop && canLocal && (
         <NewLocalSessionDialog open={localDialogOpen} onOpenChange={setLocalDialogOpen} />
       )}
     </aside>

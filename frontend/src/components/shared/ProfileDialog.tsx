@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n';
+import { getDesktop } from '@/platform/desktop';
 import { useUiStore } from '@/stores/ui';
 import { LcnKeySection, PasswordSection } from './AccountSecurity';
 import { CopyId } from './CopyId';
@@ -78,8 +79,8 @@ export function ProfileDialog({
             await refetchUser();
           }}
         />
-        {can('local:sessions') && <DevicesSection />}
-        {can('local:sessions') && <McpServersSection />}
+        {can('local:sessions') && getDesktop() && <DevicesSection />}
+        {can('local:sessions') && getDesktop() && <McpServersSection />}
         {authMode === 'dev' && <PasswordSection />}
         <form onSubmit={handleSubmit} className="space-y-4 border-t border-border pt-4">
           <div className="grid grid-cols-2 gap-3 rounded-md border border-border bg-muted/40 p-3 text-xs">

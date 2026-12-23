@@ -1,7 +1,8 @@
 /* eslint-disable react-refresh/only-export-components */
-import { lazy, Suspense } from 'react';
-import { createBrowserRouter } from 'react-router';
+import { lazy, Suspense, type ReactNode } from 'react';
+import { createBrowserRouter, Navigate } from 'react-router';
 import { RequireAuth, RequirePermission } from '@/auth/guards';
+import { getDesktop } from '@/platform/desktop';
 import { LoginPage } from '@/auth/LoginPage';
 import { AppShell } from '@/components/shared/AppShell';
 import { LoadingState } from '@/components/shared/LoadingState';
@@ -53,8 +54,13 @@ const AdminAuditPage = lazy(() =>
   import('@/features/admin/AdminAuditPage').then((m) => ({ default: m.AdminAuditPage })),
 );
 
-function LazyRoute({ children }: { children: React.ReactNode }) {
+function LazyRoute({ children }: { children: ReactNode }) {
   return <Suspense fallback={<LoadingState label="Loading page…" />}>{children}</Suspense>;
+}
+
+function DesktopLocalRoute({ children }: { children: ReactNode }) {
+  if (!getDesktop()) return <Navigate to="/" replace />;
+  return children;
 }
 
 export const router = createBrowserRouter([
@@ -112,9 +118,11 @@ export const router = createBrowserRouter([
         path: 'local/:sessionId',
         element: (
           <RequirePermission permission="local:sessions">
-            <LazyRoute>
-              <LocalSessionPage />
-            </LazyRoute>
+            <DesktopLocalRoute>
+              <LazyRoute>
+                <LocalSessionPage />
+              </LazyRoute>
+            </DesktopLocalRoute>
           </RequirePermission>
         ),
       },

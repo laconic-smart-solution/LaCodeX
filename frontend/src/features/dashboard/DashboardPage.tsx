@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { NewLocalSessionDialog } from '@/features/local/NewLocalSessionDialog';
+import { getDesktop } from '@/platform/desktop';
 import {
   formatBytes,
   formatDateTime,
@@ -70,7 +71,7 @@ export function DashboardPage() {
   const addToast = useUiStore((s) => s.addToast);
 
   const canCode = can('coding:use');
-  const canLocal = can('local:sessions');
+  const canLocal = can('local:sessions') && Boolean(getDesktop());
   const [localDialogOpen, setLocalDialogOpen] = useState(false);
 
   const statusQuery = useQuery({
@@ -503,43 +504,45 @@ export function DashboardPage() {
               <LoadingState />
             ) : sessionsQuery.error ? (
               <ErrorState error={sessionsQuery.error} onRetry={() => void sessionsQuery.refetch()} />
-            ) : sessionsQuery.data.items.length === 0 ? (
+            ) : sessionsQuery.data.items.filter((session) => canLocal || session.location !== 'local').length === 0 ? (
               <EmptyState
                 title="No coding sessions yet"
                 description="Open a project and start a new session in the Chat panel."
               />
             ) : (
               <div className="divide-y divide-border">
-                {sessionsQuery.data.items.map((session) => {
-                  const isLocal = session.location === 'local';
-                  const href = isLocal
-                    ? `/local/${session.id}`
-                    : `/projects/${session.project_id}?session=${session.id}`;
-                  return (
-                    <Link
-                      key={session.id}
-                      to={href}
-                      className="group -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 transition-colors duration-150 hover:bg-accent"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 truncate text-sm font-medium text-foreground">
-                          {isLocal && (
-                            <Laptop className="h-3.5 w-3.5 shrink-0 text-primary" aria-label="On this computer" />
-                          )}
-                          <span className="truncate">{session.title || 'Untitled session'}</span>
+                {sessionsQuery.data.items
+                  .filter((session) => canLocal || session.location !== 'local')
+                  .map((session) => {
+                    const isLocal = session.location === 'local';
+                    const href = isLocal
+                      ? `/local/${session.id}`
+                      : `/projects/${session.project_id}?session=${session.id}`;
+                    return (
+                      <Link
+                        key={session.id}
+                        to={href}
+                        className="group -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 transition-colors duration-150 hover:bg-accent"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 truncate text-sm font-medium text-foreground">
+                            {isLocal && (
+                              <Laptop className="h-3.5 w-3.5 shrink-0 text-primary" aria-label="On this computer" />
+                            )}
+                            <span className="truncate">{session.title || 'Untitled session'}</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <span className="font-mono">{session.model}</span>
+                            <span>·</span>
+                            <span>{isLocal ? 'On this computer' : `${session.turn_count} turns`}</span>
+                            <span>·</span>
+                            <span>{formatEstimatedUsd(session.estimated_cost_usd)} est.</span>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <span className="font-mono">{session.model}</span>
-                          <span>·</span>
-                          <span>{isLocal ? 'On this computer' : `${session.turn_count} turns`}</span>
-                          <span>·</span>
-                          <span>{formatEstimatedUsd(session.estimated_cost_usd)} est.</span>
-                        </div>
-                      </div>
-                      <StatusBadge status={session.status} />
-                    </Link>
-                  );
-                })}
+                        <StatusBadge status={session.status} />
+                      </Link>
+                    );
+                  })}
               </div>
             )}
           </CardContent>
