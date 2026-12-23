@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ChatEventItem } from '@/features/chat/ChatEventItem';
+import { ChatPreviewProvider } from '@/features/preview/ChatPreviewContext';
 import type { SessionEventEnvelope } from '@/realtime/types';
 import { buildTimeline } from '@/stores/sessionEvents';
 import bashDenied from '@/test/fixtures/agentSessions/bash-denied.json';
@@ -28,6 +29,32 @@ describe('ChatEventItem rendering across event types and fixtures', () => {
     expect(container.querySelector('script')).toBeNull();
     const link = screen.getByRole('link', { name: 'docs' });
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('opens chat links and file paths in the session preview handlers', async () => {
+    const user = userEvent.setup();
+    const onOpenLink = vi.fn();
+    const onOpenFile = vi.fn();
+    const ev: SessionEventEnvelope = {
+      event_id: 'e-preview',
+      session_id: 's1',
+      sequence: 1,
+      type: 'assistant_message',
+      data: {
+        content: '[policy](https://example.com/policy) and [report](PetCare-Practice-Report.docx)',
+        model: 'claude-sonnet-5-5',
+      },
+      created_at: '2026-12-10T09:00:00Z',
+    };
+    render(
+      <ChatPreviewProvider onOpenLink={onOpenLink} onOpenFile={onOpenFile}>
+        <ChatEventItem item={{ kind: 'event', key: ev.event_id, event: ev }} />
+      </ChatPreviewProvider>,
+    );
+    await user.click(screen.getByRole('link', { name: 'policy' }));
+    await user.click(screen.getByRole('link', { name: 'report' }));
+    expect(onOpenLink).toHaveBeenCalledWith('https://example.com/policy');
+    expect(onOpenFile).toHaveBeenCalledWith('PetCare-Practice-Report.docx');
   });
 
   it('renders Write tool card with Open button from write-approved fixture', async () => {

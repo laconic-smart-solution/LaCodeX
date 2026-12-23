@@ -1,24 +1,46 @@
 import type { Components } from 'react-markdown';
+import type { MouseEvent, ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
 import remarkGfm from 'remark-gfm';
 import { CodeBlock } from '@/components/shared/CodeBlock';
+import { useChatPreview } from '@/features/preview/ChatPreviewContext';
+import { filePathFromHref, isHttpUrl } from '@/features/preview/previewUrl';
+
+function ChatLink({ href, children, ...props }: { href?: string; children?: ReactNode }) {
+  const { onOpenFile, onOpenLink } = useChatPreview();
+  const isExternal = href ? isHttpUrl(href) : false;
+  const filePath = href ? filePathFromHref(href) : null;
+
+  const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!href || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey) return;
+    if (isExternal && onOpenLink) {
+      event.preventDefault();
+      onOpenLink(href);
+      return;
+    }
+    if (filePath && onOpenFile) {
+      event.preventDefault();
+      onOpenFile(filePath);
+    }
+  };
+
+  return (
+    <a
+      href={href}
+      target={isExternal && !onOpenLink ? '_blank' : undefined}
+      rel={isExternal ? 'noopener noreferrer' : undefined}
+      className="text-primary underline underline-offset-2 hover:opacity-80"
+      {...props}
+      onClick={onClick}
+    >
+      {children}
+    </a>
+  );
+}
 
 const components: Components = {
-  a({ href, children, ...props }) {
-    const isExternal = href ? /^https?:\/\//i.test(href) : false;
-    return (
-      <a
-        href={href}
-        target={isExternal ? '_blank' : undefined}
-        rel={isExternal ? 'noopener noreferrer' : undefined}
-        className="text-primary underline underline-offset-2 hover:opacity-80"
-        {...props}
-      >
-        {children}
-      </a>
-    );
-  },
+  a: ChatLink,
   pre({ children }) {
     return <>{children}</>;
   },

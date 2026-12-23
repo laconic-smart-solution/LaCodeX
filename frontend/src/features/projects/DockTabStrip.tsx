@@ -10,6 +10,7 @@ import {
   PanelRightClose,
   Plus,
   Search,
+  SquareArrowOutUpRight,
   Terminal as TerminalIcon,
   X,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ const TOOLS: Record<ToolId, { label: string; icon: LucideIcon }> = {
   search: { label: 'Search', icon: Search },
   changes: { label: 'Changes', icon: GitBranch },
   terminal: { label: 'Terminal', icon: TerminalIcon },
+  preview: { label: 'Preview', icon: SquareArrowOutUpRight },
 };
 
 const EDITOR_ICONS = { file: FileCode, diff: FileDiff, image: ImageIcon };

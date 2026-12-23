@@ -35,6 +35,8 @@ The window only loads files shipped inside the app, from `app://laconic`. The de
 `/api` requests to your server itself, and WebSockets go to it directly. The server needs no changes.
 Reload shortcuts are turned off. A packaged app checks for a newer installer on start and every
 4 hours, then offers to download and open it. **File → Check for updates…** does the same check.
+Clicking a chat link opens it in the right-side Preview panel. Clicking a file path opens that file
+in the same panel.
 
 When the server has `MCP_CONNECT_PROXY_URL` and `MCP_CONNECT_PROXY_PASSWORD`, MCP sign-in opens in
 an app window and Claude's MCP requests leave through that company tunnel. Closing the app stops

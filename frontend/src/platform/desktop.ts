@@ -167,6 +167,18 @@ export interface DesktopBridge {
   localAgent?: DesktopLocalAgent;
   platform: string;
   serverUrl: string | null;
+  /** Present in desktop builds that open chat links in a right-side browser pane. */
+  preview?: {
+    open: (url: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+    setBounds: (bounds: { x: number; y: number; width: number; height: number }) => Promise<void>;
+    back: () => Promise<void>;
+    forward: () => Promise<void>;
+    reload: () => Promise<void>;
+    close: () => Promise<void>;
+    onState: (
+      callback: (state: { url: string; title: string; canGoBack: boolean; canGoForward: boolean }) => void,
+    ) => () => void;
+  };
   /** Present in desktop builds that send API calls from the app process. */
   apiRequest?: (value: {
     method: string;

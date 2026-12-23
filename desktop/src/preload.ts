@@ -88,6 +88,25 @@ contextBridge.exposeInMainWorld('laconicDesktop', {
   },
   setServer: (value: string, allowPlainText: boolean) =>
     ipcRenderer.invoke('desktop:set-server', value, allowPlainText),
+  preview: {
+    open: (url: string) => ipcRenderer.invoke('desktop:preview-open', url),
+    setBounds: (bounds: { x: number; y: number; width: number; height: number }) =>
+      ipcRenderer.invoke('desktop:preview-bounds', bounds),
+    back: () => ipcRenderer.invoke('desktop:preview-back'),
+    forward: () => ipcRenderer.invoke('desktop:preview-forward'),
+    reload: () => ipcRenderer.invoke('desktop:preview-reload'),
+    close: () => ipcRenderer.invoke('desktop:preview-close'),
+    onState: (
+      callback: (state: { url: string; title: string; canGoBack: boolean; canGoForward: boolean }) => void,
+    ) => {
+      const listener = (
+        _event: unknown,
+        state: { url: string; title: string; canGoBack: boolean; canGoForward: boolean },
+      ) => callback(state);
+      ipcRenderer.on('desktop:preview-state', listener);
+      return () => ipcRenderer.removeListener('desktop:preview-state', listener);
+    },
+  },
   /** Page API calls leave from the desktop app, not from the window's network stack. */
   apiRequest: (value: {
     method: string;

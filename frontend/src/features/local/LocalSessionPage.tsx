@@ -48,6 +48,8 @@ import {
 import { ChatEventItem } from '@/features/chat/ChatEventItem';
 import { safeFileName, useAttachments } from '@/features/chat/useAttachments';
 import type { EditorTab } from '@/features/editor/EditorTabsPane';
+import { ChatPreviewProvider } from '@/features/preview/ChatPreviewContext';
+import { LinkPreviewPane } from '@/features/preview/LinkPreviewPane';
 import { DockTabStrip } from '@/features/projects/DockTabStrip';
 import type { ToolId } from '@/features/projects/tools';
 import { cn, formatBytes, formatEstimatedUsd } from '@/lib/utils';
@@ -156,7 +158,7 @@ function TreeRow({
   );
 }
 
-const LOCAL_TOOLS: ToolId[] = ['files', 'changes'];
+const LOCAL_TOOLS: ToolId[] = ['files', 'changes', 'preview'];
 const VIEWER_TAB = 'viewer';
 
 type InspectorState =
@@ -240,8 +242,9 @@ export function LocalSessionPage() {
   const setDockOpen = useUiStore((s) => s.setDockOpen);
   const setDockWidth = useUiStore((s) => s.setDockWidth);
   const [maximized, setMaximized] = useState(false);
-  const [tools, setTools] = useState<ToolId[]>(LOCAL_TOOLS);
+  const [tools, setTools] = useState<ToolId[]>(['files', 'changes']);
   const [activeTabId, setActiveTabId] = useState('files');
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [treeRoot, setTreeRoot] = useState<LocalTreeNode | null>(null);
   const [treeLoading, setTreeLoading] = useState(false);
   const [treeError, setTreeError] = useState<string | null>(null);
@@ -294,7 +297,11 @@ export function LocalSessionPage() {
   const openLocalFile = useCallback(
     async (relPath: string) => {
       if (!localAgent || !projectFolder) return;
-      const normalized = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
+      const raw = relPath.replace(/\\/g, '/');
+      const root = projectFolder.replace(/\\/g, '/').replace(/\/+$/, '');
+      const normalized = raw.toLowerCase().startsWith(`${root.toLowerCase()}/`)
+        ? raw.slice(root.length + 1)
+        : raw.replace(/^\/+/, '');
       setSelectedPath(normalized);
       setInspectorLoading(true);
       setActiveTabId(VIEWER_TAB);
@@ -808,6 +815,12 @@ export function LocalSessionPage() {
   const addTool = (tool: ToolId) => {
     setTools((prev) => (prev.includes(tool) ? prev : [...prev, tool]));
     setActiveTabId(tool);
+    setDockOpen(true);
+  };
+
+  const openLink = (url: string) => {
+    setPreviewUrl(url);
+    addTool('preview');
   };
 
   // Drag the divider (or use the arrow keys on it) to resize the right panel.
@@ -827,6 +840,10 @@ export function LocalSessionPage() {
   };
 
   return (
+    <ChatPreviewProvider
+      onOpenFile={localAgent ? (p) => void openLocalFile(p) : undefined}
+      onOpenLink={openLink}
+    >
     <div className="relative flex h-full min-h-0 overflow-hidden">
       {/* Conversation: the centre of the window, laid out like a server session */}
       <section
@@ -1257,6 +1274,12 @@ export function LocalSessionPage() {
                 </div>
               )}
 
+              {activeTabId === 'preview' || tools.includes('preview') ? (
+                <div className={cn('h-full', activeTabId !== 'preview' && 'hidden')}>
+                  <LinkPreviewPane url={previewUrl} active={showPanel && activeTabId === 'preview'} />
+                </div>
+              ) : null}
+
               {activeTabId === VIEWER_TAB && (
                 <div className="flex h-full flex-col">
                   {inspectorLoading && <LoadingState label="Loading local file…" />}
@@ -1338,5 +1361,6 @@ export function LocalSessionPage() {
       )}
 
     </div>
+    </ChatPreviewProvider>
   );
 }

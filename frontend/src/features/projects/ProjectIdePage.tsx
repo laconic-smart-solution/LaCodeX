@@ -18,6 +18,7 @@ import { imageMimeType } from '@/features/editor/fileTypes';
 import { FileSearchPane } from '@/features/files/FileSearchPane';
 import { FileTreePane } from '@/features/files/FileTreePane';
 import { GitPanel } from '@/features/git/GitPanel';
+import { LinkPreviewPane } from '@/features/preview/LinkPreviewPane';
 import { TerminalPanel } from '@/features/terminal/TerminalPanel';
 import { cn } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui';
@@ -34,6 +35,7 @@ export function ProjectIdePage() {
   // The right panel's active tab: a tool id or an editor tab id.
   const [activeTabId, setActiveTabId] = useState<string | null>('files');
   const [tools, setTools] = useState<ToolId[]>(['files', 'changes', 'terminal']);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   // A panel loads when first shown, then stays mounted (hidden) so its folders, commit
   // text and terminal output survive tab switches.
   const [loaded, setLoaded] = useState<ToolId[]>(['files']);
@@ -110,6 +112,11 @@ export function ProjectIdePage() {
     setActiveTabId(tool);
     markLoaded(tool);
     setDockOpen(true);
+  };
+
+  const openLink = (url: string) => {
+    setPreviewUrl(url);
+    showTool('preview');
   };
 
   const openFile = useCallback(
@@ -475,6 +482,7 @@ export function ProjectIdePage() {
             selectedSessionId={selectedSessionId}
             onSelectSession={handleSelectSession}
             onOpenFile={(p) => void openFile(p)}
+            onOpenLink={openLink}
             onFileChanged={handleAgentFileChanged}
           />
         </div>
@@ -568,6 +576,11 @@ export function ProjectIdePage() {
                   })
                 }
               />
+            </div>
+          )}
+          {loaded.includes('preview') && (
+            <div className={cn('h-full', activeTabId !== 'preview' && 'hidden')}>
+              <LinkPreviewPane url={previewUrl} active={dock.open && activeTabId === 'preview'} />
             </div>
           )}
           {activeTab && (

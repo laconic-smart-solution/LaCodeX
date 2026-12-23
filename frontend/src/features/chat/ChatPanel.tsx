@@ -46,6 +46,7 @@ import {
   AttachButton,
   PendingAttachments,
 } from './attachments';
+import { ChatPreviewProvider } from '@/features/preview/ChatPreviewContext';
 import { ChatEventItem } from './ChatEventItem';
 import { rememberPreview, safeFileName, useAttachments } from './useAttachments';
 
@@ -100,6 +101,7 @@ export interface ChatPanelProps {
   selectedSessionId: string | null;
   onSelectSession: (sessionId: string) => void;
   onOpenFile?: (path: string) => void;
+  onOpenLink?: (url: string) => void;
   onFileChanged?: (path: string) => void;
 }
 
@@ -108,6 +110,7 @@ export function ChatPanel({
   selectedSessionId,
   onSelectSession,
   onOpenFile,
+  onOpenLink,
   onFileChanged,
 }: ChatPanelProps) {
   const queryClient = useQueryClient();
@@ -594,6 +597,7 @@ export function ChatPanel({
     Boolean(activeSessionMeta?.resumable);
 
   return (
+    <ChatPreviewProvider onOpenFile={onOpenFile} onOpenLink={onOpenLink}>
     <div className="flex h-full min-h-0 flex-col">
       {/* Mock mode banner */}
       {isMockMode && (
@@ -950,5 +954,6 @@ export function ChatPanel({
         </DialogContent>
       </Dialog>
     </div>
+    </ChatPreviewProvider>
   );
 }

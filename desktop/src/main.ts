@@ -35,6 +35,15 @@ import {
 import { addMcpServer, connectBuiltin, listMcpSummaries, removeMcpServer, searchCatalog } from './local/mcpStore';
 import type { LocalPermissionMode } from './local/types';
 import { proxyApiRequest } from './apiProxy';
+import {
+  closePreview,
+  isPreviewContents,
+  openPreview,
+  previewBack,
+  previewForward,
+  previewReload,
+  setPreviewBounds,
+} from './preview';
 import { addGrant, handlePcRequest, listGrants, removeGrant } from './pc/access';
 import { handleScheme, registerScheme } from './protocol';
 import { checkForUpdate, startUpdateChecks } from './update';
@@ -110,6 +119,7 @@ function createWindow(): void {
   });
   window.once('ready-to-show', () => window?.show());
   window.on('closed', () => {
+    closePreview();
     window = null;
   });
   window.webContents.on('did-start-navigation', (details) => {
@@ -125,17 +135,19 @@ function lockDownContents(): void {
   };
   app.on('web-contents-created', (_event, contents) => {
     contents.setWindowOpenHandler(({ url }) => {
+      if (isPreviewContents(contents)) return { action: 'deny' };
       openOutside(url);
       return { action: 'deny' };
     });
     contents.on('will-navigate', (event, url) => {
+      if (isPreviewContents(contents)) return;
       if (isAppUrl(url) && !isApiPath(new URL(url).pathname)) return;
       event.preventDefault();
       openOutside(url);
     });
     contents.on('will-attach-webview', (event) => event.preventDefault());
     contents.on('before-input-event', (event, input) => {
-      if (input.type !== 'keyDown') return;
+      if (isPreviewContents(contents) || input.type !== 'keyDown') return;
       const key = input.key.toLowerCase();
       if (key === 'f5' || ((input.control || input.meta) && key === 'r')) event.preventDefault();
     });
@@ -191,6 +203,26 @@ function registerIpc(): void {
   });
   ipcMain.on('desktop:focus', (event) => {
     if (fromApp(event)) showWindow();
+  });
+  ipcMain.handle('desktop:preview-open', (event, url: unknown) => {
+    if (!fromApp(event) || !window) return { ok: false, error: 'Not allowed' };
+    return openPreview(window, url);
+  });
+  ipcMain.handle('desktop:preview-bounds', (event, bounds: unknown) => {
+    if (!fromApp(event)) return;
+    setPreviewBounds(bounds);
+  });
+  ipcMain.handle('desktop:preview-back', (event) => {
+    if (fromApp(event)) previewBack();
+  });
+  ipcMain.handle('desktop:preview-forward', (event) => {
+    if (fromApp(event)) previewForward();
+  });
+  ipcMain.handle('desktop:preview-reload', (event) => {
+    if (fromApp(event)) previewReload();
+  });
+  ipcMain.handle('desktop:preview-close', (event) => {
+    if (fromApp(event)) closePreview();
   });
   ipcMain.handle('desktop:api', (event, value: unknown) => {
     if (!fromApp(event) || !value || typeof value !== 'object') {
