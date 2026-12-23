@@ -74,6 +74,51 @@ describe('sessionEvents store', () => {
     expect(state.status).toBe('COMPLETED');
   });
 
+  it('hides recovered model retries and keeps only the latest unresolved retry', () => {
+    const recovered: SessionEventEnvelope[] = [
+      {
+        event_id: 'retry-1',
+        session_id: 's-retry',
+        sequence: 1,
+        type: 'system',
+        data: { subtype: 'api_retry', message: 'The model request failed and will be retried.' },
+        created_at: '2026-12-23T08:00:00Z',
+      },
+      {
+        event_id: 'retry-2',
+        session_id: 's-retry',
+        sequence: 2,
+        type: 'system',
+        data: { subtype: 'api_retry', message: 'The model request failed and will be retried.' },
+        created_at: '2026-12-23T08:00:01Z',
+      },
+      {
+        event_id: 'hello',
+        session_id: 's-retry',
+        sequence: 3,
+        type: 'user_message',
+        data: { content: 'Hello' },
+        created_at: '2026-12-23T08:00:02Z',
+      },
+      {
+        event_id: 'reply',
+        session_id: 's-retry',
+        sequence: 4,
+        type: 'assistant_message',
+        data: { content: 'Hi' },
+        created_at: '2026-12-23T08:00:03Z',
+      },
+    ];
+    const recoveredTimeline = buildTimeline(recovered, {});
+    expect(recoveredTimeline.some((item) => item.kind === 'event' && item.event.type === 'system')).toBe(false);
+
+    const stillFailing = recovered.slice(0, 2);
+    const failingTimeline = buildTimeline(stillFailing, {});
+    const retries = failingTimeline.filter((item) => item.kind === 'event' && item.event.type === 'system');
+    expect(retries).toHaveLength(1);
+    expect(retries[0]?.kind === 'event' && retries[0].event.event_id).toBe('retry-2');
+  });
+
   it('merges tool_call/tool_result and nests child tools under Task via parent_tool_use_id', () => {
     const store = useSessionEventsStore.getState();
     const sid = 'mock-session-subagent';

@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { MergedToolItem, TimelineItem } from '@/stores/sessionEvents';
 
-const COMPACT_TOOLS = new Set(['Read', 'Grep', 'Glob', 'LS', 'TodoWrite']);
+const COMPACT_TOOLS = new Set(['Read', 'Grep', 'Glob', 'LS', 'TodoWrite', 'WebSearch', 'WebFetch']);
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 const EDIT_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 

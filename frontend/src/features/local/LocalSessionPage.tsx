@@ -59,6 +59,7 @@ import {
   type ConnectorMatch,
   type LocalGitChange,
   type LocalPermissionMode,
+  type LocalSessionEventPayload,
   type LocalTreeNode,
 } from '@/platform/desktop';
 import { connectQuery } from './connectQuery';
@@ -182,9 +183,7 @@ function loadLocalHistory(
   const pending = historyLoads.get(sessionId);
   if (pending) return pending;
   const task = (async () => {
-    const session = await sessionsApi.get(sessionId);
-    const after = Math.max(0, (session.last_sequence ?? 0) - HISTORY_PAGE);
-    const rows = await sessionsApi.events(sessionId, after, HISTORY_PAGE);
+    const rows = await sessionsApi.events(sessionId, 0, HISTORY_PAGE, { latest: true });
     for (const row of rows) {
       seen.add(row.event_id);
       const clientEventId =
@@ -221,6 +220,7 @@ export function LocalSessionPage() {
 
   const ensureSession = useSessionEventsStore((s) => s.ensureSession);
   const ingestEvent = useSessionEventsStore((s) => s.ingestEvent);
+  const resetSession = useSessionEventsStore((s) => s.resetSession);
   const resolveApprovalLocally = useSessionEventsStore((s) => s.resolveApprovalLocally);
   const stream = useSessionEventsStore((s) => (sessionId ? s.sessions[sessionId] : undefined));
 
@@ -268,6 +268,9 @@ export function LocalSessionPage() {
   const localSeqRef = useRef(0);
   const hydratedSessionRef = useRef<string | null>(null);
   const startedHostRef = useRef<string | null>(null);
+  const historyReadyRef = useRef(false);
+  const pendingLiveRef = useRef<LocalSessionEventPayload[]>([]);
+  const onLocalEventRef = useRef<(raw: LocalSessionEventPayload) => void>(() => {});
 
   const sessionQuery = useQuery({
     queryKey: queryKeys.session(sessionId ?? ''),
@@ -391,12 +394,22 @@ export function LocalSessionPage() {
     hydratedSessionRef.current = sessionId;
     seenEventIdsRef.current = new Set();
     localSeqRef.current = 0;
+    historyReadyRef.current = false;
+    pendingLiveRef.current = [];
+    resetSession(sessionId);
     ensureSession(sessionId);
 
-    void loadLocalHistory(sessionId, seenEventIdsRef.current, localSeqRef, ingestEvent).catch(() => {
-      // Non-fatal: live events still stream from local host
-    });
-  }, [sessionId, ensureSession, ingestEvent]);
+    void loadLocalHistory(sessionId, seenEventIdsRef.current, localSeqRef, ingestEvent)
+      .catch(() => {
+        // Non-fatal: live events still stream from local host
+      })
+      .finally(() => {
+        historyReadyRef.current = true;
+        const queued = pendingLiveRef.current;
+        pendingLiveRef.current = [];
+        for (const raw of queued) onLocalEventRef.current(raw);
+      });
+  }, [sessionId, ensureSession, ingestEvent, resetSession]);
 
   // Connect / start local Electron utilityProcess host
   const connectLocalHost = useCallback(async () => {
@@ -475,8 +488,12 @@ export function LocalSessionPage() {
   useEffect(() => {
     if (!localAgent || !sessionId) return;
 
-    const unsubEvent = localAgent.onEvent((raw) => {
+    const onLocalEvent = (raw: LocalSessionEventPayload) => {
       if (!raw || raw.session_id !== sessionId) return;
+      if (!historyReadyRef.current) {
+        pendingLiveRef.current.push(raw);
+        return;
+      }
 
       if (raw.type === 'text_delta' || raw.ephemeral) {
         ingestEvent({
@@ -514,7 +531,9 @@ export function LocalSessionPage() {
       ) {
         void refreshWorkspace();
       }
-    });
+    };
+    onLocalEventRef.current = onLocalEvent;
+    const unsubEvent = localAgent.onEvent(onLocalEvent);
 
     const unsubState = localAgent.onState((st) => {
       if (st.sessionId !== sessionId) return;

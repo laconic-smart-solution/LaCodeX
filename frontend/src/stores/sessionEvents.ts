@@ -413,6 +413,45 @@ export interface ThinkingTimelineItem {
 export type TimelineItem = MergedToolItem | EventTimelineItem | StreamingTimelineItem | ThinkingTimelineItem;
 
 const HIDDEN_SYSTEM_SUBTYPES = new Set(['status', 'thinking_tokens']);
+const RETRY_SYSTEM_SUBTYPES = new Set(['api_error', 'api_retry']);
+
+function systemSubtype(event: SessionEventEnvelope): string {
+  return String((event.data as { subtype?: string }).subtype ?? '');
+}
+
+function isRetryEvent(event: SessionEventEnvelope): boolean {
+  return event.type === 'system' && RETRY_SYSTEM_SUBTYPES.has(systemSubtype(event));
+}
+
+function turnRecoveredAfter(events: SessionEventEnvelope[], index: number): boolean {
+  for (let i = index + 1; i < events.length; i += 1) {
+    const event = events[i]!;
+    if (
+      event.type === 'assistant_message' ||
+      event.type === 'tool_call' ||
+      event.type === 'thinking' ||
+      event.type === 'tool_result'
+    ) {
+      return true;
+    }
+    if (event.type === 'session_completed' && !(event.data as { is_error?: boolean }).is_error) {
+      return true;
+    }
+    if (event.type === 'session_status' && String((event.data as { status?: string }).status ?? '') === 'COMPLETED') {
+      return true;
+    }
+  }
+  return false;
+}
+
+function visibleRetryIds(events: SessionEventEnvelope[]): Set<string> {
+  let lastRetry = -1;
+  for (let i = 0; i < events.length; i += 1) {
+    if (isRetryEvent(events[i]!)) lastRetry = i;
+  }
+  if (lastRetry < 0 || turnRecoveredAfter(events, lastRetry)) return new Set();
+  return new Set([events[lastRetry]!.event_id]);
+}
 
 export function buildTimeline(
   events: SessionEventEnvelope[],
@@ -421,6 +460,7 @@ export function buildTimeline(
 ): TimelineItem[] {
   const rootItems: TimelineItem[] = [];
   const toolMap = new Map<string, MergedToolItem>();
+  const retryIds = visibleRetryIds(events);
 
   const appendToTarget = (item: TimelineItem, parentId?: string | null) => {
     if (parentId && toolMap.has(parentId)) {
@@ -495,8 +535,9 @@ export function buildTimeline(
     // Hide file_changed from cluttering chat (it triggers editor refresh); keep all others
     if (ev.type === 'file_changed') continue;
     if (ev.type === 'system') {
-      const subtype = String((ev.data as { subtype?: string }).subtype ?? '');
+      const subtype = systemSubtype(ev);
       if (HIDDEN_SYSTEM_SUBTYPES.has(subtype)) continue;
+      if (RETRY_SYSTEM_SUBTYPES.has(subtype) && !retryIds.has(ev.event_id)) continue;
     }
 
     const parentId = (ev.data as { parent_tool_use_id?: string | null }).parent_tool_use_id;
