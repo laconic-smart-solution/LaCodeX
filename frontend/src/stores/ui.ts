@@ -28,6 +28,14 @@ export interface ServiceBannerState {
 
 const THEME_STORAGE_KEY = 'laconic_ui_theme';
 const LOCALE_STORAGE_KEY = 'laconic_ui_locale';
+const WORKSPACE_MODE_KEY = 'laconic_ui_workspace_mode';
+
+export type WorkspaceMode = 'cloud' | 'local';
+
+function loadWorkspaceMode(): WorkspaceMode {
+  if (typeof window === 'undefined') return 'cloud';
+  return window.localStorage.getItem(WORKSPACE_MODE_KEY) === 'local' ? 'local' : 'cloud';
+}
 
 export type Locale = 'en' | 'zh-CN' | 'zh-TW';
 
@@ -85,6 +93,7 @@ export function applyThemeToDom(mode: ThemeMode): void {
 interface UiState {
   theme: ThemeMode;
   locale: Locale;
+  workspaceMode: WorkspaceMode;
   sidebarCollapsed: boolean;
   dock: DockState;
   toasts: ToastItem[];
@@ -93,6 +102,7 @@ interface UiState {
 
   setTheme: (mode: ThemeMode) => void;
   setLocale: (locale: Locale) => void;
+  setWorkspaceMode: (mode: WorkspaceMode) => void;
   toggleSidebar: () => void;
   setDockOpen: (open: boolean) => void;
   setDockWidth: (width: number) => void;
@@ -108,6 +118,7 @@ let toastSeq = 0;
 export const useUiStore = create<UiState>((set) => ({
   theme: loadInitialTheme(),
   locale: loadLocale(),
+  workspaceMode: loadWorkspaceMode(),
   sidebarCollapsed: typeof window !== 'undefined' && window.innerWidth < 768,
   dock: loadDock(),
   toasts: [],
@@ -130,6 +141,13 @@ export const useUiStore = create<UiState>((set) => ({
       document.documentElement.lang = locale;
     }
     set({ locale });
+  },
+
+  setWorkspaceMode(mode) {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(WORKSPACE_MODE_KEY, mode);
+    }
+    set({ workspaceMode: mode });
   },
 
   toggleSidebar() {

@@ -11,6 +11,20 @@ export function cleanPreviewUrl(value: unknown): string | null {
   }
 }
 
+/** CSS pixels from the page, scaled by the window zoom so the preview lines up. */
+export function scalePreviewBounds(
+  bounds: { x: number; y: number; width: number; height: number },
+  zoom: number,
+): { x: number; y: number; width: number; height: number } {
+  const factor = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+  return {
+    x: bounds.x * factor,
+    y: bounds.y * factor,
+    width: bounds.width * factor,
+    height: bounds.height * factor,
+  };
+}
+
 export function cleanPreviewBounds(value: unknown): { x: number; y: number; width: number; height: number } | null {
   if (!value || typeof value !== 'object') return null;
   const raw = value as Record<string, unknown>;

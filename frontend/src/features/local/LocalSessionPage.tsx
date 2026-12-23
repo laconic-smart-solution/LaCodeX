@@ -961,7 +961,7 @@ export function LocalSessionPage() {
             className="h-full overflow-y-auto px-4 py-5"
             aria-label="Chat transcript"
           >
-            <div className="mx-auto w-full max-w-3xl space-y-3">
+            <div className={cn('w-full space-y-3', showPanel ? 'max-w-none' : 'mx-auto max-w-3xl')}>
               {timeline.length === 0 ? (
                 <div className="py-10 text-center text-xs text-muted-foreground">
                   Ready on this computer. Send a prompt below to work in{' '}
@@ -1041,7 +1041,7 @@ export function LocalSessionPage() {
 
         {/* Composer */}
         <form onSubmit={(e) => void handleSend(e)} className="shrink-0 px-4 pb-4">
-          <div className="mx-auto w-full max-w-3xl">
+          <div className={cn('w-full', showPanel ? 'max-w-none' : 'mx-auto max-w-3xl')}>
             {activeApproval && (
               <div className="mb-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
                 Resolve the pending tool approval before sending another message.
@@ -1188,7 +1188,7 @@ export function LocalSessionPage() {
             aria-label="Workspace panel"
             style={{ width: maximized ? '100%' : dock.width }}
             className={cn(
-              'flex min-h-0 min-w-0 flex-col bg-background max-lg:absolute max-lg:inset-0 max-lg:z-20 max-lg:!w-full',
+              'flex min-h-0 min-w-0 shrink-0 flex-col bg-background max-lg:absolute max-lg:inset-0 max-lg:z-20 max-lg:!w-full',
               !dock.open && 'hidden',
             )}
           >

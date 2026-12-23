@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('laconicDesktop', {
     return () => ipcRenderer.removeListener('desktop:open-link', listener);
   },
   focusWindow: () => ipcRenderer.send('desktop:focus'),
+  openWindow: (route: string) => ipcRenderer.invoke('desktop:open-window', route),
   /** Claude's access to folders on this computer; the app asks the user before each use. */
   pc: {
     request: (value: { sessionId: string; op: string; args: unknown; timeoutSeconds: number }) =>

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { cleanPreviewUrl, cleanPreviewBounds } = require('../dist/previewUrl.js');
+const { cleanPreviewUrl, cleanPreviewBounds, scalePreviewBounds } = require('../dist/previewUrl.js');
 
 test('preview accepts only http and https URLs', () => {
   assert.equal(cleanPreviewUrl('https://example.com/a'), 'https://example.com/a');
@@ -19,4 +19,19 @@ test('preview bounds must be finite and on-screen sized', () => {
   });
   assert.equal(cleanPreviewBounds({ x: 0, y: 0, width: -1, height: 10 }), null);
   assert.equal(cleanPreviewBounds({ x: 0, y: 0, width: 10 }), null);
+});
+
+test('preview bounds follow the window zoom', () => {
+  assert.deepEqual(scalePreviewBounds({ x: 100, y: 40, width: 400, height: 300 }, 1.25), {
+    x: 125,
+    y: 50,
+    width: 500,
+    height: 375,
+  });
+  assert.deepEqual(scalePreviewBounds({ x: 10, y: 10, width: 20, height: 20 }, 0), {
+    x: 10,
+    y: 10,
+    width: 20,
+    height: 20,
+  });
 });

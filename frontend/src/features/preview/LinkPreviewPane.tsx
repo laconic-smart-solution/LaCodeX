@@ -41,19 +41,23 @@ export function LinkPreviewPane({ url, active }: { url: string | null; active: b
       }
       const rect = host.getBoundingClientRect();
       void desktopPreview.setBounds({
-        x: Math.round(rect.x),
-        y: Math.round(rect.y),
+        x: Math.round(rect.left),
+        y: Math.round(rect.top),
         width: Math.round(rect.width),
         height: Math.round(rect.height),
       });
     };
     sendBounds();
+    const frame = window.requestAnimationFrame(sendBounds);
     const observer = host ? new ResizeObserver(sendBounds) : null;
     if (host && observer) observer.observe(host);
     window.addEventListener('resize', sendBounds);
+    window.visualViewport?.addEventListener('resize', sendBounds);
     return () => {
+      window.cancelAnimationFrame(frame);
       observer?.disconnect();
       window.removeEventListener('resize', sendBounds);
+      window.visualViewport?.removeEventListener('resize', sendBounds);
       void desktopPreview.setBounds({ x: 0, y: 0, width: 0, height: 0 });
     };
   }, [desktopPreview, active, safeUrl]);
@@ -121,7 +125,7 @@ export function LinkPreviewPane({ url, active }: { url: string | null; active: b
         </Button>
       </div>
       {desktopPreview ? (
-        <div ref={hostRef} className="min-h-0 flex-1 bg-white" aria-label="Link preview" />
+        <div ref={hostRef} className="min-h-0 w-full flex-1 bg-white" aria-label="Link preview" />
       ) : (
         <iframe
           title="Link preview"

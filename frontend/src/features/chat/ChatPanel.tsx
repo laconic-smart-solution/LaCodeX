@@ -103,6 +103,8 @@ export interface ChatPanelProps {
   onOpenFile?: (path: string) => void;
   onOpenLink?: (url: string) => void;
   onFileChanged?: (path: string) => void;
+  /** When the side panel is open, the chat uses the full column so no empty band sits beside the preview. */
+  fillWidth?: boolean;
 }
 
 export function ChatPanel({
@@ -112,6 +114,7 @@ export function ChatPanel({
   onOpenFile,
   onOpenLink,
   onFileChanged,
+  fillWidth = false,
 }: ChatPanelProps) {
   const queryClient = useQueryClient();
   const { logout } = useAuth();
@@ -660,7 +663,7 @@ export function ChatPanel({
               className="h-full overflow-y-auto px-4 py-6"
               aria-label="Chat transcript"
             >
-              <div className="mx-auto w-full max-w-3xl space-y-4">
+              <div className={cn('w-full space-y-4', fillWidth ? 'max-w-none' : 'mx-auto max-w-3xl')}>
               {fatalSocketMsg && (
                 <div
                   role="alert"
@@ -739,7 +742,7 @@ export function ChatPanel({
       {/* Composer */}
       {activeSessionId && (
         <div className="shrink-0 px-4 pb-4">
-          <div className="mx-auto w-full max-w-3xl">
+          <div className={cn('w-full', fillWidth ? 'max-w-none' : 'mx-auto max-w-3xl')}>
             {isWaitingApproval && (
               <div className="mb-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
                 Resolve the pending tool approval before sending another message.

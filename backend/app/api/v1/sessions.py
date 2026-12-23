@@ -19,6 +19,7 @@ from app.api.deps import (
 )
 from app.claude.attachments import resolve_attachments
 from app.claude.sessions import ClaudeAgentService
+from app.core.errors import AppError
 from app.devices.service import DeviceService
 from app.models import CodingSession
 from app.models.enums import ApprovalStatus, SessionLocation, SessionStatus
@@ -150,10 +151,14 @@ async def get_session(session_id: uuid.UUID, user: CurrentUser, sessions: Sessio
     return _out(await sessions.get_owned(session_id, user.id), agent)
 
 
-@router.patch("/{session_id}", response_model=SessionOut, summary="Rename a session or change its permission mode")
+@router.patch("/{session_id}", response_model=SessionOut, summary="Rename a session, move it, or change its permission mode")
 async def update_session(session_id: uuid.UUID, body: SessionUpdate, user: CurrentUser, sessions: SessionServiceDep,
-                         agent: AgentServiceDep, db: DbDep) -> SessionOut:
+                         projects: ProjectServiceDep, agent: AgentServiceDep, db: DbDep) -> SessionOut:
     session = await sessions.get_owned(session_id, user.id)
+    if body.project_id is not None:
+        if session.location == SessionLocation.LOCAL.value:
+            raise AppError("On this computer sessions stay on this computer")
+        await projects.get_owned(body.project_id, user.id)
     session = await sessions.update(session, body)
     await db.commit()
     if body.permission_mode:

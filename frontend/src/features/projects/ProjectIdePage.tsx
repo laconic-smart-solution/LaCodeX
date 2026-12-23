@@ -484,6 +484,7 @@ export function ProjectIdePage() {
             onOpenFile={(p) => void openFile(p)}
             onOpenLink={openLink}
             onFileChanged={handleAgentFileChanged}
+            fillWidth={dock.open}
           />
         </div>
       </section>
@@ -507,7 +508,7 @@ export function ProjectIdePage() {
         aria-label="Workspace panel"
         style={{ width: maximized ? '100%' : dock.width }}
         className={cn(
-          'flex min-h-0 min-w-0 flex-col bg-background max-lg:absolute max-lg:inset-0 max-lg:z-20 max-lg:!w-full',
+          'flex min-h-0 min-w-0 shrink-0 flex-col bg-background max-lg:absolute max-lg:inset-0 max-lg:z-20 max-lg:!w-full',
           !dock.open && 'hidden',
         )}
       >

@@ -203,6 +203,8 @@ export interface DesktopBridge {
   clearToken: () => void;
   onOpenLink: (callback: (link: DesktopLink) => void) => () => void;
   focusWindow: () => void;
+  /** Missing in desktop builds before session windows. */
+  openWindow?: (route: string) => Promise<{ ok: boolean }>;
 }
 
 declare global {

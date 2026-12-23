@@ -1,6 +1,6 @@
 // Right-side browser preview for links clicked in the desktop app.
 import { BrowserWindow, WebContentsView, session, type WebContents } from 'electron';
-import { cleanPreviewBounds, cleanPreviewUrl } from './previewUrl';
+import { cleanPreviewBounds, cleanPreviewUrl, scalePreviewBounds } from './previewUrl';
 
 const PARTITION = 'laconic-preview';
 
@@ -62,9 +62,10 @@ export function openPreview(win: BrowserWindow, value: unknown): { ok: true } | 
   return { ok: true };
 }
 
-export function setPreviewBounds(value: unknown): void {
+export function setPreviewBounds(value: unknown, zoom = 1): void {
   if (!view || view.webContents.isDestroyed()) return;
-  const bounds = cleanPreviewBounds(value);
+  const cleaned = cleanPreviewBounds(value);
+  const bounds = cleaned ? cleanPreviewBounds(scalePreviewBounds(cleaned, zoom)) : null;
   if (!bounds || bounds.width < 2 || bounds.height < 2) {
     view.setVisible(false);
     return;

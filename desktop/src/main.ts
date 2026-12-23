@@ -129,6 +129,28 @@ function createWindow(): void {
   void window.loadURL(startUrl());
 }
 
+function openAppWindow(route: string): void {
+  const child = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 760,
+    minHeight: 560,
+    backgroundColor: '#0b0c10',
+    icon: iconPath,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webviewTag: false,
+      spellcheck: true,
+    },
+  });
+  child.once('ready-to-show', () => child.show());
+  void child.loadURL(`${APP_ORIGIN}${route}`);
+}
+
 /** The window only ever shows the app itself; web links open in the user's browser. */
 function lockDownContents(): void {
   const openOutside = (url: string) => {
@@ -206,12 +228,21 @@ function registerIpc(): void {
     if (fromApp(event)) showWindow();
   });
   ipcMain.handle('desktop:preview-open', (event, url: unknown) => {
-    if (!fromApp(event) || !window) return { ok: false, error: 'Not allowed' };
-    return openPreview(window, url);
+    const target = fromApp(event) ? BrowserWindow.fromWebContents(event.sender) : null;
+    if (!target) return { ok: false, error: 'Not allowed' };
+    return openPreview(target, url);
   });
   ipcMain.handle('desktop:preview-bounds', (event, bounds: unknown) => {
     if (!fromApp(event)) return;
-    setPreviewBounds(bounds);
+    setPreviewBounds(bounds, event.sender.getZoomFactor());
+  });
+  ipcMain.handle('desktop:open-window', (event, route: unknown) => {
+    if (!fromApp(event) || typeof route !== 'string') return { ok: false };
+    if (!route.startsWith('/') || route.startsWith('//') || route.includes('\\') || route.length > 500) {
+      return { ok: false };
+    }
+    openAppWindow(route);
+    return { ok: true };
   });
   ipcMain.handle('desktop:preview-back', (event) => {
     if (fromApp(event)) previewBack();

@@ -2112,6 +2112,8 @@ export interface components {
             title?: string | null;
             /** Permission Mode */
             permission_mode?: ("default" | "acceptEdits" | "plan") | null;
+            /** Project Id */
+            project_id?: string | null;
         };
         /** TokenOut */
         TokenOut: {
