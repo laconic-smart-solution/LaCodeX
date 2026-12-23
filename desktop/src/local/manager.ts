@@ -18,6 +18,7 @@ import {
   saveDeviceIdForServer,
   saveSessionDeviceToken,
 } from '../store';
+import { productVersion } from '../productVersion';
 import { saveAttachments } from './attachments';
 import { safeAuthUrl } from './mcpAuth';
 import { closeMcpAuthWindow, openMcpAuthWindow } from './mcpAuthWindow';
@@ -223,7 +224,7 @@ export async function ensureRegisteredDevice(): Promise<
       name: identity.name,
       platform: identity.platform,
       fingerprint: identity.fingerprint,
-      app_version: app.getVersion(),
+      app_version: productVersion(app.getAppPath()),
     },
   });
   if (!res.ok) {

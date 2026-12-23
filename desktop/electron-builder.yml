@@ -8,6 +8,7 @@ files:
   - dist/**
   - static/**
   - package.json
+  - product-version.json
 asarUnpack:
   - node_modules/@anthropic-ai/claude-agent-sdk/**
   - node_modules/@anthropic-ai/claude-agent-sdk-*/**
@@ -26,7 +27,7 @@ electronFuses:
   # Flipping fuses rewrites Electron Framework. On Apple silicon that page must be
   # signed again, or macOS kills the app with "Code Signature Invalid".
   resetAdHocDarwinSignature: true
-artifactName: Laconic-AI-Workspace-${version}-${os}-${arch}.${ext}
+artifactName: Laconic-AI-Workspace-${env.LACONIC_PRODUCT_VERSION}-${os}-${arch}.${ext}
 win:
   target: [nsis]
 nsis:

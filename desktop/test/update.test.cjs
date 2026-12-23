@@ -4,7 +4,7 @@ const { installerBuild, newestInstaller } = require('../dist/updatePick.js');
 const { windowsUpdateLaunch, windowsUpdateScript } = require('../dist/updateInstall.js');
 
 test('installer build comes from the published folder', () => {
-  assert.equal(installerBuild('lacodex/desktop/42/Laconic-AI-Workspace-0.3.0-mac-universal.dmg'), 42);
+  assert.equal(installerBuild('lacodex/desktop/42/Laconic-AI-Workspace-01.00.00-mac-universal.dmg'), 42);
   assert.equal(installerBuild('other/file.dmg'), 0);
 });
 
