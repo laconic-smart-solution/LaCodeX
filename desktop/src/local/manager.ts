@@ -33,7 +33,7 @@ import type {
   LocalSessionEvent,
   MainToHostMessage,
 } from './types';
-import { getLocalGitChanges, getLocalGitDiff, listLocalTree, readLocalFile } from './workspace';
+import { getLocalGitChanges, getLocalGitDiff, listLocalTree, readLocalFile, readLocalImage } from './workspace';
 
 interface ActiveLocalSession {
   sessionId: string;
@@ -726,6 +726,10 @@ export async function getLocalFiles(folder: string, relPath = '') {
 
 export async function getLocalFileContent(folder: string, relPath: string) {
   return readLocalFile(folder, relPath, blocked());
+}
+
+export async function getLocalImageContent(folder: string, relPath: string) {
+  return readLocalImage(folder, relPath, blocked());
 }
 
 export async function getLocalChanges(folder: string) {

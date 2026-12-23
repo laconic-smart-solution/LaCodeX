@@ -7,7 +7,7 @@ import type { SessionEventOut } from '@/api/types';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { LoadingState } from '@/components/shared/LoadingState';
 import { StatusBadge } from '@/components/shared/StatusBadge';
-import { ChatEventItem } from '@/features/chat/ChatEventItem';
+import { ChatTimeline } from '@/features/chat/ChatTimeline';
 import { formatEstimatedUsd } from '@/lib/utils';
 import type { SessionEventEnvelope } from '@/realtime/types';
 import { buildTimeline } from '@/stores/sessionEvents';
@@ -101,9 +101,7 @@ export function AdminSessionChatPage() {
         {timeline.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">No chat history is stored for this session.</p>
         ) : (
-          timeline.map((item) => (
-            <ChatEventItem key={item.key} item={item} projectId={session.project_id ?? undefined} />
-          ))
+          <ChatTimeline items={timeline} projectId={session.project_id ?? undefined} />
         )}
       </div>
     </div>

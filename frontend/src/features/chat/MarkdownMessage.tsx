@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm';
 import { CodeBlock } from '@/components/shared/CodeBlock';
 import { useChatPreview } from '@/features/preview/ChatPreviewContext';
 import { filePathFromHref, isHttpUrl } from '@/features/preview/previewUrl';
+import { linkifyChatFiles } from './linkifyChatFiles';
 
 function ChatLink({ href, children, ...props }: { href?: string; children?: ReactNode }) {
   const { onOpenFile, onOpenLink } = useChatPreview();
@@ -67,7 +68,7 @@ export function MarkdownMessage({ content }: { content: string }) {
         rehypePlugins={[rehypeSanitize]}
         components={components}
       >
-        {content}
+        {linkifyChatFiles(content)}
       </ReactMarkdown>
     </div>
   );

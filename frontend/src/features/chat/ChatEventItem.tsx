@@ -174,6 +174,25 @@ export function ChatEventItem({
           </div>
         );
       }
+      if (d.subtype === 'api_error' || d.subtype === 'api_retry') {
+        const retry =
+          typeof d.retryAttempt === 'number' && typeof d.maxRetries === 'number'
+            ? `Retry ${d.retryAttempt} of ${d.maxRetries}`
+            : null;
+        return (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+          >
+            <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0" />
+            <div className="min-w-0 space-y-0.5">
+              <div className="font-semibold">Could not reach the model</div>
+              <div className="break-words">{d.message || 'The model request failed and will be retried.'}</div>
+              {retry && <div>{retry}</div>}
+            </div>
+          </div>
+        );
+      }
       return null;
     }
 
@@ -238,6 +257,21 @@ export function ChatEventItem({
 
     case 'session_completed': {
       const d = event.data as unknown as SessionCompletedData;
+      if (d.is_error) {
+        const detail = Array.isArray(d.errors) ? d.errors.filter(Boolean).join(' ') : '';
+        return (
+          <div
+            role="alert"
+            className="my-2 flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive"
+          >
+            <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0" />
+            <div className="min-w-0 space-y-0.5">
+              <div className="font-semibold">Turn failed</div>
+              {detail && <div className="break-words">{detail}</div>}
+            </div>
+          </div>
+        );
+      }
       return (
         <div className="my-2 flex items-center gap-2 text-[11px] text-muted-foreground">
           <div className="h-px flex-1 bg-border" />

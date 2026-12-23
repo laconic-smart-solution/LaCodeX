@@ -22,6 +22,22 @@ const SKIP_DIRS = new Set([
 ]);
 const MAX_TREE_ENTRIES = 1500;
 const MAX_READ_BYTES = 1024 * 1024;
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const IMAGE_MIME: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  bmp: 'image/bmp',
+  ico: 'image/x-icon',
+  avif: 'image/avif',
+};
+
+function imageMimeType(filePath: string): string | null {
+  const ext = path.extname(filePath).slice(1).toLowerCase();
+  return IMAGE_MIME[ext] ?? null;
+}
 
 export interface LocalTreeNode {
   path: string;
@@ -122,6 +138,32 @@ export async function readLocalFile(
     content: buf.toString('utf8'),
     size: buf.length,
     sensitive: isSensitive(full),
+  };
+}
+
+export async function readLocalImage(
+  projectFolder: string,
+  relPath: string,
+  blocked: string[],
+): Promise<{ path: string; mimeType: string; dataUrl: string; size: number }> {
+  const rootReal = resolvePath(projectFolder, blocked);
+  const full = resolvePath(path.resolve(rootReal, relPath), blocked);
+  if (!isInside(full, rootReal)) {
+    throw new AccessError('Path escapes the selected project folder');
+  }
+  const mimeType = imageMimeType(full);
+  if (!mimeType) throw new AccessError('This file is not a previewable image');
+  const stat = await fs.stat(full);
+  if (!stat.isFile()) throw new AccessError('Path is not a file');
+  if (stat.size > MAX_IMAGE_BYTES) {
+    throw new AccessError('Image is too large to preview');
+  }
+  const buf = await fs.readFile(full);
+  return {
+    path: path.relative(rootReal, full).replace(/\\/g, '/'),
+    mimeType,
+    dataUrl: `data:${mimeType};base64,${buf.toString('base64')}`,
+    size: buf.length,
   };
 }
 

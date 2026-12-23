@@ -149,6 +149,11 @@ export interface DesktopLocalAgent {
     folder: string,
     relPath: string,
   ) => Promise<{ path: string; content: string; size: number; sensitive: boolean }>;
+  /** Missing in desktop builds before local image preview. */
+  readImage?: (
+    folder: string,
+    relPath: string,
+  ) => Promise<{ path: string; mimeType: string; dataUrl: string; size: number }>;
   gitChanges: (
     folder: string,
   ) => Promise<{ isRepo: boolean; branch: string; files: LocalGitChange[] }>;

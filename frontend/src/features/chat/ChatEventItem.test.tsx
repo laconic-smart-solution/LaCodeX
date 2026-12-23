@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ChatEventItem } from '@/features/chat/ChatEventItem';
+import { ChatTimeline } from '@/features/chat/ChatTimeline';
 import { ChatPreviewProvider } from '@/features/preview/ChatPreviewContext';
 import type { SessionEventEnvelope } from '@/realtime/types';
 import { buildTimeline } from '@/stores/sessionEvents';
@@ -62,15 +63,11 @@ describe('ChatEventItem rendering across event types and fixtures', () => {
     const onOpenFile = vi.fn();
     const items = buildTimeline(writeApproved as unknown as SessionEventEnvelope[], {});
     render(
-      <div>
-        {items.map((item) => (
-          <ChatEventItem key={item.key} item={item} onOpenFile={onOpenFile} />
-        ))}
-      </div>,
+      <ChatTimeline items={items} onOpenFile={onOpenFile} />,
     );
 
-    expect(screen.getByText(/Create hello.py/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /open/i }));
+    expect(screen.getByText(/Edited 1 file/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /hello.py/i }));
     expect(onOpenFile).toHaveBeenCalledWith('hello.py');
     expect(screen.getByText(/Turn finished/i)).toBeInTheDocument();
   });
@@ -146,5 +143,26 @@ describe('ChatEventItem rendering across event types and fixtures', () => {
     expect(screen.queryByText(/System: thinking_tokens/)).not.toBeInTheDocument();
     expect(screen.getByText('Thinking')).toBeInTheDocument();
     expect(screen.getByText(/The user wants a Telegram message/)).toBeInTheDocument();
+  });
+
+  it('shows the model connection error instead of a bare api_retry line', () => {
+    const ev: SessionEventEnvelope = {
+      event_id: 'sys-api',
+      session_id: 's1',
+      sequence: 1,
+      type: 'system',
+      data: {
+        subtype: 'api_error',
+        message: 'Could not connect through the proxy',
+        retryAttempt: 2,
+        maxRetries: 10,
+      },
+      created_at: '2026-12-23T05:11:00Z',
+    };
+    render(<ChatEventItem item={{ kind: 'event', key: ev.event_id, event: ev }} />);
+    expect(screen.getByText('Could not reach the model')).toBeInTheDocument();
+    expect(screen.getByText('Could not connect through the proxy')).toBeInTheDocument();
+    expect(screen.getByText('Retry 2 of 10')).toBeInTheDocument();
+    expect(screen.queryByText(/System: api_retry/)).not.toBeInTheDocument();
   });
 });

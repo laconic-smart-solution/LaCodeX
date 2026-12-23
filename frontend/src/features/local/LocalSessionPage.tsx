@@ -45,9 +45,10 @@ import {
   AttachButton,
   PendingAttachments,
 } from '@/features/chat/attachments';
-import { ChatEventItem } from '@/features/chat/ChatEventItem';
+import { ChatTimeline } from '@/features/chat/ChatTimeline';
 import { safeFileName, useAttachments } from '@/features/chat/useAttachments';
 import type { EditorTab } from '@/features/editor/EditorTabsPane';
+import { imageMimeType } from '@/features/editor/fileTypes';
 import { ChatPreviewProvider } from '@/features/preview/ChatPreviewContext';
 import { LinkPreviewPane } from '@/features/preview/LinkPreviewPane';
 import { DockTabStrip } from '@/features/projects/DockTabStrip';
@@ -164,6 +165,7 @@ const VIEWER_TAB = 'viewer';
 type InspectorState =
   | { kind: 'empty' }
   | { kind: 'file'; path: string; content: string; size: number; sensitive: boolean }
+  | { kind: 'image'; path: string; dataUrl: string; size: number }
   | { kind: 'diff'; path: string; original: string; modified: string; rawDiff: string }
   | { kind: 'error'; path: string; message: string };
 
@@ -307,6 +309,24 @@ export function LocalSessionPage() {
       setActiveTabId(VIEWER_TAB);
       setDockOpen(true);
       try {
+        if (imageMimeType(normalized)) {
+          if (!localAgent.readImage) {
+            setInspector({
+              kind: 'error',
+              path: normalized,
+              message: 'This desktop build cannot preview images. Install the latest desktop app.',
+            });
+            return;
+          }
+          const image = await localAgent.readImage(projectFolder, normalized);
+          setInspector({
+            kind: 'image',
+            path: image.path,
+            dataUrl: image.dataUrl,
+            size: image.size,
+          });
+          return;
+        }
         const res = await localAgent.readFile(projectFolder, normalized);
         setInspector({
           kind: 'file',
@@ -948,16 +968,13 @@ export function LocalSessionPage() {
                   <span className="font-mono">{projectFolder || 'your folder'}</span>.
                 </div>
               ) : (
-                timeline.map((item) => (
-                  <ChatEventItem
-                    key={item.key}
-                    item={item}
-                    onOpenFile={localAgent ? (p) => void openLocalFile(p) : undefined}
-                    pendingApprovals={stream?.pendingApprovals}
-                    submittingApproval={submittingApproval}
-                    onDecideApproval={(id, decision, msg) => void handleDecideApproval(id, decision, msg)}
-                  />
-                ))
+                <ChatTimeline
+                  items={timeline}
+                  onOpenFile={localAgent ? (p) => void openLocalFile(p) : undefined}
+                  pendingApprovals={stream?.pendingApprovals}
+                  submittingApproval={submittingApproval}
+                  onDecideApproval={(id, decision, msg) => void handleDecideApproval(id, decision, msg)}
+                />
               )}
               {signingIn ? (
                 <div className="rounded-xl border border-primary/40 bg-card p-3 text-sm">
@@ -1289,6 +1306,22 @@ export function LocalSessionPage() {
                       <div className="font-mono font-medium">{inspector.path}</div>
                       <p className="mt-1">{inspector.message}</p>
                     </div>
+                  )}
+
+                  {!inspectorLoading && inspector.kind === 'image' && (
+                    <>
+                      <div className="flex items-center justify-between border-b border-border bg-card/50 px-3 py-1.5 text-xs">
+                        <span className="truncate font-mono text-foreground">{inspector.path}</span>
+                        <span className="text-muted-foreground">{formatBytes(inspector.size)}</span>
+                      </div>
+                      <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
+                        <img
+                          src={inspector.dataUrl}
+                          alt={inspector.path}
+                          className="max-h-full min-h-0 max-w-full rounded-lg border border-border object-contain"
+                        />
+                      </div>
+                    </>
                   )}
 
                   {!inspectorLoading && inspector.kind === 'file' && (

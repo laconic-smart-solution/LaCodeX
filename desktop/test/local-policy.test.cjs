@@ -10,7 +10,7 @@ const {
   evaluateLocalTool,
   sanitizePermissionMode,
 } = require('../dist/local/policy.js');
-const { listLocalTree, readLocalFile } = require('../dist/local/workspace.js');
+const { listLocalTree, readLocalFile, readLocalImage } = require('../dist/local/workspace.js');
 
 function makeSandbox() {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-local-test-'));
@@ -185,6 +185,28 @@ test('listLocalTree and readLocalFile stay confined to the selected folder', asy
     assert.equal(content.sensitive, false);
 
     await assert.rejects(() => readLocalFile(proj, '../outside/notes.txt', blocked));
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('local image preview returns a data URL and stays inside the project folder', async () => {
+  const { proj, outside, blocked, base } = makeSandbox();
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  fs.writeFileSync(path.join(proj, 'dot.png'), png);
+  fs.writeFileSync(path.join(outside, 'secret.png'), png);
+  try {
+    const image = await readLocalImage(proj, 'dot.png', blocked);
+    assert.equal(image.path, 'dot.png');
+    assert.equal(image.mimeType, 'image/png');
+    assert.equal(image.size, png.length);
+    assert.match(image.dataUrl, /^data:image\/png;base64,/);
+    await assert.rejects(() => readLocalFile(proj, 'dot.png', blocked), /Binary file cannot be displayed as text/);
+    await assert.rejects(() => readLocalImage(proj, '../outside/secret.png', blocked));
+    await assert.rejects(() => readLocalImage(proj, 'index.ts', blocked), /not a previewable image/);
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }

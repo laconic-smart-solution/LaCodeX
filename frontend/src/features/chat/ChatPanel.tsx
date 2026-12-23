@@ -47,7 +47,7 @@ import {
   PendingAttachments,
 } from './attachments';
 import { ChatPreviewProvider } from '@/features/preview/ChatPreviewContext';
-import { ChatEventItem } from './ChatEventItem';
+import { ChatTimeline } from './ChatTimeline';
 import { rememberPreview, safeFileName, useAttachments } from './useAttachments';
 
 const DEFAULT_MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'];
@@ -709,17 +709,14 @@ export function ChatPanel({
                   Session connected. Send a prompt below to start a turn.
                 </div>
               ) : (
-                timeline.map((item) => (
-                  <ChatEventItem
-                    key={item.key}
-                    item={item}
-                    onOpenFile={onOpenFile}
-                    projectId={projectId}
-                    pendingApprovals={stream?.pendingApprovals}
-                    submittingApproval={submittingApproval}
-                    onDecideApproval={(id, decision, msg) => void handleApprovalDecide(id, decision, msg)}
-                  />
-                ))
+                <ChatTimeline
+                  items={timeline}
+                  onOpenFile={onOpenFile}
+                  projectId={projectId}
+                  pendingApprovals={stream?.pendingApprovals}
+                  submittingApproval={submittingApproval}
+                  onDecideApproval={(id, decision, msg) => void handleApprovalDecide(id, decision, msg)}
+                />
               )}
               </div>
             </div>

@@ -66,6 +66,16 @@ function emitEvent(type: string, data: Record<string, unknown>, persist = true):
   send({ type: 'event', event: makeEvent(type, data, !persist), persist });
 }
 
+function systemErrorMessage(msg: Record<string, unknown>): string | undefined {
+  if (typeof msg.message === 'string' && msg.message.trim()) return msg.message;
+  const err = msg.error;
+  if (!err || typeof err !== 'object') return undefined;
+  const detail = err as { formatted?: unknown; message?: unknown };
+  if (typeof detail.formatted === 'string' && detail.formatted.trim()) return detail.formatted;
+  if (typeof detail.message === 'string' && detail.message.trim()) return detail.message;
+  return undefined;
+}
+
 function readUntrustedClaudeMd(projectFolder: string): string | null {
   try {
     const file = path.join(projectFolder, 'CLAUDE.md');
@@ -116,9 +126,10 @@ function buildScrubbedEnv(cfg: LocalStartConfig): Record<string, string> {
   // Keep essential OS/toolchain vars; strip any personal Anthropic/Claude/LiteLLM credentials.
   const out: Record<string, string> = {};
   const stripPattern = /^(ANTHROPIC_|CLAUDE_|LITELLM_|OPENAI_|LACONIC_)/i;
+  const proxyPattern = /^(https?|all|no)_proxy$/i;
   for (const [k, v] of Object.entries(process.env)) {
     if (v === undefined) continue;
-    if (stripPattern.test(k)) continue;
+    if (stripPattern.test(k) || proxyPattern.test(k)) continue;
     out[k] = v;
   }
   out.ANTHROPIC_BASE_URL = cfg.llmBaseUrl;
@@ -438,6 +449,9 @@ async function handlePrompt(
             model: msg.model,
             tools: msg.tools,
             permission_mode: permissionMode,
+            message: systemErrorMessage(msg as Record<string, unknown>),
+            retryAttempt: msg.retryAttempt,
+            maxRetries: msg.maxRetries,
           },
           true,
         );

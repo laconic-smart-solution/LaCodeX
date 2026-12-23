@@ -21,6 +21,7 @@ import {
   getLocalChanges,
   getLocalDiff,
   getLocalFileContent,
+  getLocalImageContent,
   getLocalFiles,
   interruptLocalSession,
   pickProjectFolder,
@@ -326,6 +327,10 @@ function registerIpc(): void {
   ipcMain.handle('desktop:local-read', (event, folder: unknown, relPath: unknown) => {
     if (!asker(event) || typeof folder !== 'string' || typeof relPath !== 'string') throw new Error('Not allowed');
     return getLocalFileContent(folder, relPath);
+  });
+  ipcMain.handle('desktop:local-read-image', (event, folder: unknown, relPath: unknown) => {
+    if (!asker(event) || typeof folder !== 'string' || typeof relPath !== 'string') throw new Error('Not allowed');
+    return getLocalImageContent(folder, relPath);
   });
   ipcMain.handle('desktop:local-git-changes', (event, folder: unknown) => {
     if (!asker(event) || typeof folder !== 'string') throw new Error('Not allowed');
