@@ -23,6 +23,12 @@ contextBridge.exposeInMainWorld('laconicDesktop', {
   },
   focusWindow: () => ipcRenderer.send('desktop:focus'),
   openWindow: (route: string) => ipcRenderer.invoke('desktop:open-window', route),
+  settings: {
+    get: () => ipcRenderer.invoke('desktop:settings-get'),
+    set: (patch: { runOnStartup?: boolean; keepInTray?: boolean }) => ipcRenderer.invoke('desktop:settings-set', patch),
+    setZoom: (percent: number) => ipcRenderer.invoke('desktop:settings-zoom', percent),
+    checkUpdates: () => ipcRenderer.invoke('desktop:settings-check-updates'),
+  },
   updates: {
     status: () => ipcRenderer.invoke('desktop:update-status'),
     apply: () => ipcRenderer.invoke('desktop:update-apply'),

@@ -1,5 +1,6 @@
 import { DiffEditor, Editor, type OnMount, type BeforeMount } from '@monaco-editor/react';
 import { useEffect, useRef } from 'react';
+import { useSettingsStore } from '@/stores/settings';
 import { useUiStore } from '@/stores/ui';
 import { ensureMonacoConfigured, languageFromPath } from './monacoSetup';
 
@@ -65,6 +66,7 @@ export function MonacoCodeEditor({
   onSave,
 }: MonacoCodeEditorProps) {
   const theme = useUiStore((s) => s.theme);
+  const codeFontSize = useSettingsStore((s) => s.codeFontSize);
   const onSaveRef = useRef(onSave);
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
 
@@ -109,7 +111,7 @@ export function MonacoCodeEditor({
       options={{
         readOnly,
         minimap: { enabled: false },
-        fontSize: 13,
+        fontSize: codeFontSize,
         lineNumbers: 'on',
         scrollBeyondLastLine: false,
         automaticLayout: true,
@@ -128,6 +130,7 @@ export interface MonacoDiffViewProps {
 
 export function MonacoDiffView({ original, modified, path }: MonacoDiffViewProps) {
   const theme = useUiStore((s) => s.theme);
+  const codeFontSize = useSettingsStore((s) => s.codeFontSize);
   const monacoTheme = theme === 'light' ? 'vs' : AURORA_THEME;
   const language = languageFromPath(path);
 
@@ -143,7 +146,7 @@ export function MonacoDiffView({ original, modified, path }: MonacoDiffViewProps
         readOnly: true,
         renderSideBySide: true,
         minimap: { enabled: false },
-        fontSize: 13,
+        fontSize: codeFontSize,
         automaticLayout: true,
         scrollBeyondLastLine: false,
       }}

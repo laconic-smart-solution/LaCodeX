@@ -47,6 +47,7 @@ import {
 } from './preview';
 import { addGrant, handlePcRequest, listGrants, removeGrant } from './pc/access';
 import { handleScheme, registerScheme } from './protocol';
+import { loadDesktopSettings, saveDesktopSettings } from './desktopSettings';
 import { applyUpdate, checkForUpdate, startUpdateChecks, updateStatus } from './update';
 import { clearToken, getServerUrl, loadToken, saveToken, setServerUrl } from './store';
 import {
@@ -70,6 +71,7 @@ const iconPath = path.join(root, 'static', 'icon.png');
 if (process.env.LACONIC_USER_DATA) app.setPath('userData', process.env.LACONIC_USER_DATA);
 
 let window: BrowserWindow | null = null;
+let quitting = false;
 let tray: Tray | null = null;
 let pendingLink: DeepLink | null = null;
 let linksReady = false;
@@ -119,6 +121,12 @@ function createWindow(): void {
     },
   });
   window.once('ready-to-show', () => window?.show());
+  window.on('close', (event) => {
+    if (!quitting && loadDesktopSettings().keepInTray) {
+      event.preventDefault();
+      window?.hide();
+    }
+  });
   window.on('closed', () => {
     closePreview();
     window = null;
@@ -235,6 +243,23 @@ function registerIpc(): void {
   ipcMain.handle('desktop:preview-bounds', (event, bounds: unknown) => {
     if (!fromApp(event)) return;
     setPreviewBounds(bounds, event.sender.getZoomFactor());
+  });
+  ipcMain.handle('desktop:settings-get', (event) => (fromApp(event) ? loadDesktopSettings() : { runOnStartup: false, keepInTray: true }));
+  ipcMain.handle('desktop:settings-set', (event, patch: unknown) => {
+    if (!fromApp(event) || !patch || typeof patch !== 'object') return loadDesktopSettings();
+    const raw = patch as { runOnStartup?: unknown; keepInTray?: unknown };
+    return saveDesktopSettings({
+      ...(typeof raw.runOnStartup === 'boolean' ? { runOnStartup: raw.runOnStartup } : {}),
+      ...(typeof raw.keepInTray === 'boolean' ? { keepInTray: raw.keepInTray } : {}),
+    });
+  });
+  ipcMain.handle('desktop:settings-zoom', (event, percent: unknown) => {
+    if (!fromApp(event) || typeof percent !== 'number' || !Number.isFinite(percent)) return;
+    const factor = Math.min(1.5, Math.max(0.8, percent / 100));
+    event.sender.setZoomFactor(factor);
+  });
+  ipcMain.handle('desktop:settings-check-updates', (event) => {
+    if (fromApp(event)) void checkForUpdate(true);
   });
   ipcMain.handle('desktop:update-status', (event) => (fromApp(event) ? updateStatus() : { state: 'idle', build: 0, current: 0 }));
   ipcMain.handle('desktop:update-apply', (event) => (fromApp(event) ? applyUpdate() : { ok: false, error: 'Not allowed' }));
@@ -483,6 +508,7 @@ if (!app.requestSingleInstanceLock()) {
     app.on('activate', showWindow);
   });
   app.on('before-quit', () => {
+    quitting = true;
     stopAllLocalSessionsSync();
   });
   app.on('window-all-closed', () => {

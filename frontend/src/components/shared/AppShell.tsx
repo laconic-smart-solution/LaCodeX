@@ -23,6 +23,7 @@ import { useUiStore } from '@/stores/ui';
 import { useI18n } from '@/i18n';
 import { CopyId } from './CopyId';
 import { ProfileDialog } from './ProfileDialog';
+import { SettingsDialog } from './SettingsDialog';
 import { type NavItem, Sidebar } from './Sidebar';
 
 function ToastViewport() {
@@ -83,6 +84,7 @@ export function AppShell() {
   const serviceBanner = useUiStore((s) => s.serviceBanner);
   const setServiceBanner = useUiStore((s) => s.setServiceBanner);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [pluginsGateOpen, setPluginsGateOpen] = useState(false);
 
@@ -156,6 +158,7 @@ export function AppShell() {
         adminNav={visibleAdmin}
         onOpenSearch={() => setPaletteOpen(true)}
         onOpenProfile={() => setProfileOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
         onToggleTheme={toggleTheme}
         onSignOut={authMode === 'trusted_header' ? undefined : () => void handleLogout()}
         onPluginsBlocked={() => setPluginsGateOpen(true)}
@@ -207,6 +210,7 @@ export function AppShell() {
       />
       <PluginsDesktopDialog open={pluginsGateOpen} onOpenChange={setPluginsGateOpen} />
       <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       <ToastViewport />
     </div>
   );

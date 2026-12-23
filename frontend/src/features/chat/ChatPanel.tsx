@@ -41,6 +41,7 @@ import { AgentSocket } from '@/realtime/agentSocket';
 import { FakeAgentWebSocket, RECORDED_FIXTURES } from '@/realtime/fakeAgentSocket';
 import type { FileChangedData } from '@/realtime/types';
 import { buildTimeline, useSessionEventsStore } from '@/stores/sessionEvents';
+import { useSettingsStore } from '@/stores/settings';
 import { useUiStore } from '@/stores/ui';
 import {
   AttachButton,
@@ -519,6 +520,7 @@ export function ChatPanel({
         await sessionsApi.sendMessage(activeSessionId, { content, attachments: paths });
         setPrompt('');
         attach.clear();
+        if (useSettingsStore.getState().scrollToBottomOnSend) jumpToLatest();
       } catch (err) {
         addToast({
           title: 'Failed to send files',
@@ -548,6 +550,7 @@ export function ChatPanel({
         });
       }
     }
+    if (useSettingsStore.getState().scrollToBottomOnSend) jumpToLatest();
   };
 
   const handleComposerKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -663,7 +666,7 @@ export function ChatPanel({
               className="h-full overflow-y-auto px-4 py-6"
               aria-label="Chat transcript"
             >
-              <div className={cn('w-full space-y-4', fillWidth ? 'max-w-none' : 'mx-auto max-w-3xl')}>
+              <div className={cn('w-full space-y-4', fillWidth ? 'max-w-none' : 'transcript-col')}>
               {fatalSocketMsg && (
                 <div
                   role="alert"
@@ -742,7 +745,7 @@ export function ChatPanel({
       {/* Composer */}
       {activeSessionId && (
         <div className="shrink-0 px-4 pb-4">
-          <div className={cn('w-full', fillWidth ? 'max-w-none' : 'mx-auto max-w-3xl')}>
+          <div className={cn('w-full', fillWidth ? 'max-w-none' : 'transcript-col')}>
             {isWaitingApproval && (
               <div className="mb-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
                 Resolve the pending tool approval before sending another message.

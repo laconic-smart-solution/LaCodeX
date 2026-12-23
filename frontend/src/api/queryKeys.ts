@@ -1,5 +1,6 @@
 export const queryKeys = {
   me: ['me'] as const,
+  release: ['releases', 'current'] as const,
   devices: ['devices'] as const,
   healthReady: ['health', 'ready'] as const,
   workspaceMe: ['workspace', 'me'] as const,

@@ -38,6 +38,7 @@
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Space Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --transcript-max: 48rem;
 
   --animate-fade-up: fade-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-fade-in: fade-in 0.4s ease-out both;
@@ -508,4 +509,24 @@ h1, h2, .font-display {
   border-radius: 0.25rem;
   font-family: var(--font-mono);
   font-size: 0.85em;
+}
+
+.transcript-col {
+  width: 100%;
+  max-width: var(--transcript-max, 48rem);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+html.more-contrast {
+  --border: color-mix(in srgb, var(--foreground) 45%, var(--border));
+  --muted-foreground: var(--foreground);
 }

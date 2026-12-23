@@ -205,6 +205,13 @@ export interface DesktopBridge {
   focusWindow: () => void;
   /** Missing in desktop builds before session windows. */
   openWindow?: (route: string) => Promise<{ ok: boolean }>;
+  /** Missing in desktop builds before settings. */
+  settings?: {
+    get: () => Promise<{ runOnStartup: boolean; keepInTray: boolean }>;
+    set: (patch: { runOnStartup?: boolean; keepInTray?: boolean }) => Promise<{ runOnStartup: boolean; keepInTray: boolean }>;
+    setZoom: (percent: number) => Promise<void>;
+    checkUpdates: () => Promise<void>;
+  };
   /** Missing in desktop builds before in-app updates. */
   updates?: {
     status: () => Promise<{ state: 'idle' | 'downloading' | 'ready' | 'installing'; build: number; current: number }>;

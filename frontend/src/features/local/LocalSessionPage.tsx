@@ -65,6 +65,7 @@ import { connectQuery } from './connectQuery';
 import { mentionedServers } from './mentionedServers';
 import type { SessionEventEnvelope } from '@/realtime/types';
 import { buildTimeline, useSessionEventsStore } from '@/stores/sessionEvents';
+import { useSettingsStore } from '@/stores/settings';
 import { useUiStore } from '@/stores/ui';
 
 const MonacoCodeEditor = lazy(() =>
@@ -608,7 +609,7 @@ export function LocalSessionPage() {
     if (!sessionId || !localAgent || hostState !== 'connected' || signingIn) return;
     setPrompt('');
     attach.clear();
-    setStickToBottom(true);
+    if (useSettingsStore.getState().scrollToBottomOnSend) setStickToBottom(true);
     const files = await Promise.all(
       pending.map(async (i) => ({
         name: safeFileName(i.file.name),
@@ -961,7 +962,7 @@ export function LocalSessionPage() {
             className="h-full overflow-y-auto px-4 py-5"
             aria-label="Chat transcript"
           >
-            <div className={cn('w-full space-y-3', showPanel ? 'max-w-none' : 'mx-auto max-w-3xl')}>
+            <div className={cn('w-full space-y-3', showPanel ? 'max-w-none' : 'transcript-col')}>
               {timeline.length === 0 ? (
                 <div className="py-10 text-center text-xs text-muted-foreground">
                   Ready on this computer. Send a prompt below to work in{' '}
@@ -1041,7 +1042,7 @@ export function LocalSessionPage() {
 
         {/* Composer */}
         <form onSubmit={(e) => void handleSend(e)} className="shrink-0 px-4 pb-4">
-          <div className={cn('w-full', showPanel ? 'max-w-none' : 'mx-auto max-w-3xl')}>
+          <div className={cn('w-full', showPanel ? 'max-w-none' : 'transcript-col')}>
             {activeApproval && (
               <div className="mb-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
                 Resolve the pending tool approval before sending another message.

@@ -5,6 +5,7 @@ export { filesApi } from './files';
 export { gitApi } from './git';
 export { pluginsApi } from './plugins';
 export { projectsApi } from './projects';
+export { releasesApi } from './releases';
 export { sessionsApi } from './sessions';
 export { usageApi } from './usage';
 export { usersApi } from './users';
