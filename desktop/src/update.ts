@@ -6,7 +6,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { getServerUrl, loadToken } from './store';
-import { windowsUpdateLaunch } from './updateInstall';
+import { windowsUpdateLaunch, windowsUpdateScript } from './updateInstall';
 import { installerBuild, newestInstaller, type InstallerFile } from './updatePick';
 
 export { installerBuild, newestInstaller };
@@ -138,14 +138,18 @@ export function applyUpdate(): { ok: true } | { ok: false; error: string } {
     return { ok: false, error: 'This computer installs updates from the downloaded file.' };
   }
   setStatus({ ...status, state: 'installing' });
-  const launch = windowsUpdateLaunch(installerPath, process.pid);
+  const dir = path.join(app.getPath('temp'), 'laconic-update');
+  fs.mkdirSync(dir, { recursive: true });
+  const scriptPath = path.join(dir, 'apply-update.cmd');
+  fs.writeFileSync(scriptPath, windowsUpdateScript(installerPath, process.pid, process.execPath));
+  const launch = windowsUpdateLaunch(scriptPath);
   const child = spawn(launch.file, launch.args, {
     detached: true,
     stdio: 'ignore',
     windowsHide: true,
   });
   child.unref();
-  app.quit();
+  setTimeout(() => app.quit(), 400);
   return { ok: true };
 }
 

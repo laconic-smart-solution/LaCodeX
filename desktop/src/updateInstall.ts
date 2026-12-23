@@ -1,13 +1,33 @@
-/** Windows silent update: wait until this app exits, then install and reopen. */
+/** Windows silent update: wait until this app exits, install, then reopen. */
 
-export function windowsUpdateLaunch(installer: string, pid: number): { file: string; args: string[] } {
-  const quoted = installer.replace(/'/g, "''");
-  const script = [
-    `try { Wait-Process -Id ${pid} -Timeout 90 -ErrorAction SilentlyContinue } catch {}`,
-    `Start-Process -FilePath '${quoted}' -ArgumentList '/S','--updated','--force-run'`,
-  ].join('; ');
+function cmdQuote(value: string): string {
+  return `"${value.replace(/"/g, '')}"`;
+}
+
+export function windowsUpdateScript(installer: string, pid: number, appExe: string): string {
+  return [
+    '@echo off',
+    'setlocal',
+    'set /a tries=0',
+    ':wait',
+    `tasklist /FI "PID eq ${pid}" | find "${pid}" >nul`,
+    'if %ERRORLEVEL%==0 (',
+    '  set /a tries+=1',
+    '  if %tries% geq 120 goto install',
+    '  timeout /t 1 /nobreak >nul',
+    '  goto wait',
+    ')',
+    ':install',
+    `start "" /wait ${cmdQuote(installer)} /S --updated --force-run`,
+    'timeout /t 2 /nobreak >nul',
+    `start "" ${cmdQuote(appExe)}`,
+    '',
+  ].join('\r\n');
+}
+
+export function windowsUpdateLaunch(scriptPath: string): { file: string; args: string[] } {
   return {
-    file: 'powershell.exe',
-    args: ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script],
+    file: 'cmd.exe',
+    args: ['/d', '/c', scriptPath],
   };
 }

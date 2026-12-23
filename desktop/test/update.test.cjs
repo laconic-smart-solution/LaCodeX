@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { installerBuild, newestInstaller } = require('../dist/updatePick.js');
-const { windowsUpdateLaunch } = require('../dist/updateInstall.js');
+const { windowsUpdateLaunch, windowsUpdateScript } = require('../dist/updateInstall.js');
 
 test('installer build comes from the published folder', () => {
   assert.equal(installerBuild('lacodex/desktop/42/Laconic-AI-Workspace-0.3.0-mac-universal.dmg'), 42);
@@ -20,10 +20,12 @@ test('newest installer prefers the platform file from the latest build', () => {
 });
 
 test('windows update waits for the app to exit, then installs silently and reopens', () => {
-  const launch = windowsUpdateLaunch("C:\\Users\\me\\Laconic's Setup.exe", 4242);
-  assert.equal(launch.file, 'powershell.exe');
-  assert.match(launch.args.join(' '), /Wait-Process -Id 4242/);
-  assert.match(launch.args.join(' '), /Laconic''s Setup\.exe/);
-  assert.match(launch.args.join(' '), /\/S/);
-  assert.match(launch.args.join(' '), /--force-run/);
+  const script = windowsUpdateScript("C:\\Users\\me\\Laconic's Setup.exe", 4242, "C:\\Users\\me\\Laconic AI Workspace.exe");
+  const launch = windowsUpdateLaunch('C:\\Users\\me\\AppData\\Local\\Temp\\laconic-update\\apply-update.cmd');
+  assert.equal(launch.file, 'cmd.exe');
+  assert.match(script, /PID eq 4242/);
+  assert.match(script, /Laconic's Setup\.exe/);
+  assert.match(script, /\/S --updated --force-run/);
+  assert.match(script, /Laconic AI Workspace\.exe/);
+  assert.deepEqual(launch.args.slice(0, 2), ['/d', '/c']);
 });
