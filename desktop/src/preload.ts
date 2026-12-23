@@ -23,6 +23,15 @@ contextBridge.exposeInMainWorld('laconicDesktop', {
   },
   focusWindow: () => ipcRenderer.send('desktop:focus'),
   openWindow: (route: string) => ipcRenderer.invoke('desktop:open-window', route),
+  updates: {
+    status: () => ipcRenderer.invoke('desktop:update-status'),
+    apply: () => ipcRenderer.invoke('desktop:update-apply'),
+    onStatus: (callback: (status: { state: string; build: number; current: number }) => void) => {
+      const listener = (_event: unknown, status: { state: string; build: number; current: number }) => callback(status);
+      ipcRenderer.on('desktop:update-status', listener);
+      return () => ipcRenderer.removeListener('desktop:update-status', listener);
+    },
+  },
   /** Claude's access to folders on this computer; the app asks the user before each use. */
   pc: {
     request: (value: { sessionId: string; op: string; args: unknown; timeoutSeconds: number }) =>

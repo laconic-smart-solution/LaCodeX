@@ -47,7 +47,7 @@ import {
 } from './preview';
 import { addGrant, handlePcRequest, listGrants, removeGrant } from './pc/access';
 import { handleScheme, registerScheme } from './protocol';
-import { checkForUpdate, startUpdateChecks } from './update';
+import { applyUpdate, checkForUpdate, startUpdateChecks, updateStatus } from './update';
 import { clearToken, getServerUrl, loadToken, saveToken, setServerUrl } from './store';
 import {
   APP_ORIGIN,
@@ -236,6 +236,8 @@ function registerIpc(): void {
     if (!fromApp(event)) return;
     setPreviewBounds(bounds, event.sender.getZoomFactor());
   });
+  ipcMain.handle('desktop:update-status', (event) => (fromApp(event) ? updateStatus() : { state: 'idle', build: 0, current: 0 }));
+  ipcMain.handle('desktop:update-apply', (event) => (fromApp(event) ? applyUpdate() : { ok: false, error: 'Not allowed' }));
   ipcMain.handle('desktop:open-window', (event, route: unknown) => {
     if (!fromApp(event) || typeof route !== 'string') return { ok: false };
     if (!route.startsWith('/') || route.startsWith('//') || route.includes('\\') || route.length > 500) {

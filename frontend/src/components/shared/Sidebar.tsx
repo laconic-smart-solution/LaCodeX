@@ -18,7 +18,7 @@ import {
   Sun,
   User as UserIcon,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { projectsApi, sessionsApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
@@ -315,6 +315,14 @@ export function Sidebar({
   const guideUrl = installationGuideUrl();
   const priceUrl = pricingUrl();
   const [localDialogOpen, setLocalDialogOpen] = useState(false);
+  const [update, setUpdate] = useState<{ state: string; build: number } | null>(null);
+
+  useEffect(() => {
+    const updates = getDesktop()?.updates;
+    if (!updates) return;
+    void updates.status().then((next) => setUpdate(next));
+    return updates.onStatus((next) => setUpdate(next));
+  }, []);
   // Open for people whose job is administration; developers-with-admin open it when needed.
   const [adminToggled, setAdminToggled] = useState<boolean | null>(null);
   const adminOpen = adminToggled ?? (!canCode || location.pathname.startsWith('/admin'));
@@ -508,6 +516,29 @@ export function Sidebar({
           collapsed && 'flex-col',
         )}
       >
+        {desktop && (update?.state === 'ready' || update?.state === 'installing') && (
+          <button
+            type="button"
+            disabled={update.state === 'installing'}
+            title={
+              update.state === 'installing'
+                ? t('update.installingHint')
+                : t('update.readyHint', { build: update.build })
+            }
+            aria-label={
+              update.state === 'installing'
+                ? t('update.installingHint')
+                : t('update.readyHint', { build: update.build })
+            }
+            onClick={() => {
+              setUpdate({ ...update, state: 'installing' });
+              void getDesktop()?.updates?.apply();
+            }}
+            className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:opacity-90 disabled:opacity-80"
+          >
+            {update.state === 'installing' ? t('update.installing') : t('update.action')}
+          </button>
+        )}
         {user && (
           <DropdownMenu>
             <DropdownMenuTrigger

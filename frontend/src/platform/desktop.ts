@@ -205,6 +205,14 @@ export interface DesktopBridge {
   focusWindow: () => void;
   /** Missing in desktop builds before session windows. */
   openWindow?: (route: string) => Promise<{ ok: boolean }>;
+  /** Missing in desktop builds before in-app updates. */
+  updates?: {
+    status: () => Promise<{ state: 'idle' | 'downloading' | 'ready' | 'installing'; build: number; current: number }>;
+    apply: () => Promise<{ ok: true } | { ok: false; error: string }>;
+    onStatus: (
+      callback: (status: { state: 'idle' | 'downloading' | 'ready' | 'installing'; build: number; current: number }) => void,
+    ) => () => void;
+  };
 }
 
 declare global {

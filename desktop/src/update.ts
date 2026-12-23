@@ -1,15 +1,29 @@
-// Looks up the newest installer on the Laconic server and opens it after download.
-import { app, dialog, net, shell } from 'electron';
+// Looks up the newest installer, downloads it in the background, and installs it on request.
+import { app, BrowserWindow, dialog, net } from 'electron';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { getServerUrl, loadToken } from './store';
+import { windowsUpdateLaunch } from './updateInstall';
 import { installerBuild, newestInstaller, type InstallerFile } from './updatePick';
 
 export { installerBuild, newestInstaller };
 
+export type UpdateState = 'idle' | 'downloading' | 'ready' | 'installing';
+
+export interface UpdateStatus {
+  state: UpdateState;
+  build: number;
+  current: number;
+}
+
 const CHECK_MS = 4 * 60 * 60 * 1000;
 let timer: NodeJS.Timeout | null = null;
 let busy = false;
+let status: UpdateStatus = { state: 'idle', build: 0, current: 0 };
+let installerPath: string | null = null;
 
 export function installedBuild(appPath: string): number {
   try {
@@ -20,16 +34,14 @@ export function installedBuild(appPath: string): number {
   }
 }
 
-function dismissedFile(): string {
-  return path.join(app.getPath('userData'), 'update-dismissed.json');
+export function updateStatus(): UpdateStatus {
+  return status;
 }
 
-function dismissedBuild(): number {
-  try {
-    const raw = JSON.parse(fs.readFileSync(dismissedFile(), 'utf8')) as { build?: unknown };
-    return typeof raw.build === 'number' ? raw.build : 0;
-  } catch {
-    return 0;
+function setStatus(next: UpdateStatus): void {
+  status = next;
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.webContents.send('desktop:update-status', status);
   }
 }
 
@@ -45,7 +57,7 @@ async function apiJson(pathname: string): Promise<unknown> {
   return response.json();
 }
 
-async function downloadInstaller(relativePath: string, fileName: string): Promise<string> {
+async function downloadInstaller(relativePath: string, fileName: string, expectedSize: number): Promise<string> {
   const server = getServerUrl();
   const token = loadToken()?.token;
   if (!server || !token) throw new Error('Sign in before downloading the update.');
@@ -54,23 +66,38 @@ async function downloadInstaller(relativePath: string, fileName: string): Promis
     headers: { Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(600_000),
   });
-  if (!response.ok) throw new Error('The update could not be downloaded.');
-  const bytes = Buffer.from(await response.arrayBuffer());
-  const target = path.join(app.getPath('temp'), fileName.replace(/[^\w.\-]+/g, '_'));
-  fs.writeFileSync(target, bytes);
+  if (!response.ok || !response.body) throw new Error('The update could not be downloaded.');
+  const dir = path.join(app.getPath('userData'), 'updates');
+  fs.mkdirSync(dir, { recursive: true });
+  const target = path.join(dir, fileName.replace(/[^\w.\-]+/g, '_'));
+  const partial = `${target}.part`;
+  await pipeline(Readable.fromWeb(response.body as import('node:stream/web').ReadableStream), fs.createWriteStream(partial));
+  const size = fs.statSync(partial).size;
+  if (expectedSize > 0 && size !== expectedSize) {
+    fs.rmSync(partial, { force: true });
+    throw new Error('The update download stopped before the file was complete.');
+  }
+  fs.rmSync(target, { force: true });
+  fs.renameSync(partial, target);
   return target;
 }
 
 export async function checkForUpdate(manual: boolean): Promise<void> {
   if (busy || !app.isPackaged) return;
+  if (status.state === 'ready' || status.state === 'installing') {
+    if (manual && status.state === 'ready') return;
+    if (status.state === 'installing') return;
+  }
   busy = true;
+  const current = installedBuild(app.getAppPath());
   try {
     const payload = (await apiJson('/api/v1/desktop/installers')) as { files?: InstallerFile[] } | null;
     const files = Array.isArray(payload?.files) ? payload.files : [];
     const latest = newestInstaller(files, process.platform);
     const remote = latest ? installerBuild(latest.relativePath) : 0;
-    const current = installedBuild(app.getAppPath());
     if (!latest || remote <= current) {
+      installerPath = null;
+      setStatus({ state: 'idle', build: 0, current });
       if (manual) {
         await dialog.showMessageBox({
           type: 'info',
@@ -80,30 +107,16 @@ export async function checkForUpdate(manual: boolean): Promise<void> {
       }
       return;
     }
-    if (!manual && dismissedBuild() === remote) return;
-    const choice = await dialog.showMessageBox({
-      type: 'info',
-      message: 'A new Laconic AI Workspace is available.',
-      detail: `This computer has build ${current || 'unknown'}. Build ${remote} is ready to download.`,
-      buttons: ['Download', 'Later'],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (choice.response !== 0) {
-      fs.writeFileSync(dismissedFile(), JSON.stringify({ build: remote }));
+    if (installerPath && status.build === remote && fs.existsSync(installerPath)) {
+      setStatus({ state: 'ready', build: remote, current });
       return;
     }
-    const file = await downloadInstaller(latest.relativePath, latest.originalFileName);
-    const openError = await shell.openPath(file);
-    if (openError) {
-      await dialog.showMessageBox({
-        type: 'error',
-        message: 'The update was downloaded, but it could not be opened.',
-        detail: file,
-        buttons: ['OK'],
-      });
-    }
+    setStatus({ state: 'downloading', build: remote, current });
+    installerPath = await downloadInstaller(latest.relativePath, latest.originalFileName, latest.size);
+    setStatus({ state: 'ready', build: remote, current });
   } catch (err) {
+    installerPath = null;
+    setStatus({ state: 'idle', build: 0, current });
     if (manual) {
       await dialog.showMessageBox({
         type: 'error',
@@ -115,6 +128,25 @@ export async function checkForUpdate(manual: boolean): Promise<void> {
   } finally {
     busy = false;
   }
+}
+
+export function applyUpdate(): { ok: true } | { ok: false; error: string } {
+  if (status.state !== 'ready' || !installerPath || !fs.existsSync(installerPath)) {
+    return { ok: false, error: 'The update is not ready yet.' };
+  }
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'This computer installs updates from the downloaded file.' };
+  }
+  setStatus({ ...status, state: 'installing' });
+  const launch = windowsUpdateLaunch(installerPath, process.pid);
+  const child = spawn(launch.file, launch.args, {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+  });
+  child.unref();
+  app.quit();
+  return { ok: true };
 }
 
 export function startUpdateChecks(): void {
