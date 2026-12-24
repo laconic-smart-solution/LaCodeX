@@ -4,6 +4,7 @@ export type QuoteState = {
   mode: QuoteMode
   plan: string
   planPrice: number
+  planDays: number
   enterprisePrice: number
   enterpriseLine: string
   creditLabel: string
@@ -45,7 +46,7 @@ export function quotationSummary(state: QuoteState): QuoteSummary {
     total = state.planPrice
     title = `${state.plan} workspace`
     planText = state.plan
-    duration = '30 days'
+    duration = `${state.planDays} days`
   }
 
   return { title, planText, duration, extra, total, totalText: money(total) }

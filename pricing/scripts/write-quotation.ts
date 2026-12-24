@@ -2,7 +2,13 @@ import { writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ENTERPRISE, PLANS, usd } from '../src/plans.ts'
+import { usd, type PricingContent } from '../src/plans.ts'
+
+const api = (process.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
+if (!api) throw new Error('Set VITE_API_BASE_URL to the workspace API.')
+const response = await fetch(`${api}/api/v1/pricing`)
+if (!response.ok) throw new Error(`Prices could not be loaded. HTTP ${response.status}`)
+const { plans, enterprise, credit } = (await response.json()) as PricingContent
 
 const require = createRequire(import.meta.url)
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib') as typeof import('pdf-lib')
@@ -45,15 +51,15 @@ y -= 26
 
 for (const sentence of [
   'This quotation lists the plans for Laconic AI Workspace.',
-  'Each plan is for 30 days. Credit can be bought on its own.',
-  'This is not a tax invoice.',
+  `Each plan is for ${plans.duration_days} days. Credit can be bought on its own.`,
+  credit.disclaimer,
 ]) {
   draw(sentence, left, 12)
   y -= 18
 }
 
 y -= 8
-for (const plan of PLANS) {
+for (const plan of plans.plans) {
   room(120)
   draw(plan.level, left, 10, roman, muted)
   const price = `${usd(plan.price)} USD`
@@ -63,7 +69,7 @@ for (const plan of PLANS) {
   y -= 16
   draw(plan.detail, left, 11, roman, muted)
   y -= 16
-  draw(plan.includesLabel, left, 11)
+  draw(plan.includes_label, left, 11)
   y -= 15
   for (const feature of plan.features) {
     draw(feature, left + 12, 11)
@@ -75,16 +81,14 @@ for (const plan of PLANS) {
 }
 
 room(160)
-draw(ENTERPRISE.level, left, 10, roman, muted)
+draw('Custom', left, 10, roman, muted)
 draw('Agreed price', right - romanBold.widthOfTextAtSize('Agreed price', 14), 14, romanBold)
 y -= 18
-draw(ENTERPRISE.name, left, 16, italic)
+draw(enterprise.name, left, 16, italic)
 y -= 16
-draw(ENTERPRISE.detail, left, 11, roman, muted)
+draw(enterprise.detail, left, 11, roman, muted)
 y -= 16
-draw(ENTERPRISE.includesLabel, left, 11)
-y -= 15
-for (const feature of ENTERPRISE.features) {
+for (const feature of enterprise.features) {
   draw(feature, left + 12, 11)
   y -= 14
 }
@@ -93,11 +97,9 @@ page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 0.6, col
 y -= 22
 
 room(80)
-draw('Top up Credit', left, 16, italic)
+draw(credit.title, left, 16, italic)
 y -= 18
-draw('Top up credit for Laconic AI Workspace. A plan is not included.', left, 11, roman, muted)
-y -= 18
-draw('Type the credit amount you want. That amount is written on the quotation.', left, 11, roman, muted)
+draw(credit.description, left, 11, roman, muted)
 
 const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'Laconic-AI-Workspace-quotation.pdf')
 await writeFile(out, await doc.save())

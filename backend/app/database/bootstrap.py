@@ -5,10 +5,11 @@ from __future__ import annotations
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.billing.pricing import seed_pricing
 from app.core.config import Settings
 from app.models import Base
 
-ALEMBIC_HEAD = "f4ab7058c196"
+ALEMBIC_HEAD = "a7c3e19d5b42"
 
 _VERSION_TABLE = text("select count(*) from user_tables where table_name = 'ALEMBIC_VERSION'")
 _VERSION = text("select max(version_num) from alembic_version")
@@ -43,6 +44,7 @@ def apply_oracle_schema(connection) -> bool:
         "select count(*) from user_tab_columns where table_name = 'BILLING_PAYMENTS' and column_name = 'TIMEZONE'"
     )).scalar_one() == 0:
         connection.execute(text("alter table billing_payments add (timezone varchar2(64 char))"))
+    seed_pricing(connection)
     connection.execute(_CREATE_VERSION)
     connection.execute(_CLEAR_VERSION)
     connection.execute(_STAMP_VERSION, {"version": ALEMBIC_HEAD})

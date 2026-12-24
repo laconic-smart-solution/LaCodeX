@@ -4,6 +4,7 @@ export { devicesApi } from './devices';
 export { filesApi } from './files';
 export { gitApi } from './git';
 export { pluginsApi } from './plugins';
+export { pricingApi } from './pricing';
 export { projectsApi } from './projects';
 export { releasesApi } from './releases';
 export { sessionsApi } from './sessions';

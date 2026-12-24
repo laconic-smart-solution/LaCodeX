@@ -149,6 +149,8 @@ GitHub endpoints return `GITHUB_NOT_CONFIGURED` until `GITHUB_APP_ID` and
 
 | Method | Path | Perm | Description |
 |---|---|---|---|
+| GET | `/pricing` | public | Text, plans and prices of the pricing page |
+| PUT | `/admin/pricing/{page\|plans\|enterprise\|credit}` | `users:write` | Replace one section of the pricing page. Plan prices and credit limits are also what checkout uses |
 | GET | `/usage/credit` | auth | Credit balance (top-ups minus usage since the first top-up) and whether it has run out |
 | GET | `/usage/me` | auth | Today / month-to-date tokens and estimated cost, budget status |
 | GET | `/usage/history?since&until&session_id&limit&offset` | auth | Own usage records |

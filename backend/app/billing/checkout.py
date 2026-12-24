@@ -10,8 +10,9 @@ from urllib.parse import urlsplit, urlunsplit
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.billing.catalog import credit_charge, plan_charge, token_charge
+from app.billing.catalog import credit_charge, token_charge
 from app.billing.payni import PayniClient
+from app.billing.pricing import check_credit_limits, load_pricing, plan_charge
 from app.core.errors import NotFoundError, ServiceUnavailableError, ValidationFailedError
 from app.core.redis import Broker
 from app.models import BillingPayment
@@ -42,13 +43,15 @@ class CheckoutService:
     ) -> dict:
         if not self.payni.configured:
             raise ServiceUnavailableError("Payni is not configured.")
+        pricing = await load_pricing(db)
         try:
             if kind == "plan":
-                label, amount = plan_charge(plan_id or "")
+                label, amount = plan_charge(pricing.plans, plan_id or "")
             elif kind == "tokens":
                 label, amount = token_charge(model_id or "", tokens or 0)
             elif kind == "credit":
                 label, amount = credit_charge(amount if amount is not None else 0)
+                check_credit_limits(pricing.credit, amount)
             else:
                 raise ValueError("Choose a plan or a credit amount.")
         except ValueError as exc:

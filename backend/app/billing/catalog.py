@@ -1,14 +1,8 @@
-"""Prices the pricing site is allowed to charge. The browser does not set the amount."""
+"""Credit and token charges. Plan prices live in the database (see ``pricing.py``)."""
 
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-
-PLANS: dict[str, tuple[str, Decimal]] = {
-    "personal": ("Personal workspace, 30 days", Decimal("40")),
-    "studio": ("Studio workspace, 30 days", Decimal("70")),
-    "office": ("Office workspace, 30 days", Decimal("100")),
-}
 
 # USD per million tokens. Same published rates as pricing/src/rates.ts.
 _RATES: dict[str, tuple[str, Decimal, Decimal]] = {
@@ -22,14 +16,6 @@ _CENT = Decimal("0.01")
 
 def _money(amount: Decimal) -> Decimal:
     return amount.quantize(_CENT, rounding=ROUND_HALF_UP)
-
-
-def plan_charge(plan_id: str) -> tuple[str, Decimal]:
-    try:
-        label, price = PLANS[plan_id]
-    except KeyError as exc:
-        raise ValueError("Choose Personal, Studio, or Office.") from exc
-    return label, price
 
 
 CREDIT_MIN = Decimal("1")

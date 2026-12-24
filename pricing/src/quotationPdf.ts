@@ -1,6 +1,6 @@
 import type { QuoteSummary } from './quote'
 
-export async function downloadQuotation(summary: QuoteSummary, note: string): Promise<void> {
+export async function downloadQuotation(summary: QuoteSummary, note: string, disclaimer: string): Promise<void> {
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib')
   const doc = await PDFDocument.create()
   doc.setTitle('Laconic AI Workspace quotation')
@@ -29,7 +29,7 @@ export async function downloadQuotation(summary: QuoteSummary, note: string): Pr
   y -= 8
   draw(`Total ${summary.totalText}`, 16, romanBold)
   y -= 6
-  draw('This is not a tax invoice.', 11, roman, muted)
+  draw(disclaimer, 11, roman, muted)
 
   const bytes = await doc.save()
   const blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' })

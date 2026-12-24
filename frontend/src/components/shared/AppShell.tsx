@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Puzzle,
   Shield,
+  Tag,
   Users,
   X,
 } from 'lucide-react';
@@ -110,6 +111,7 @@ export function AppShell() {
       { to: '/admin/users', label: t('nav.users'), icon: Users, permission: 'users:read' },
       { to: '/admin/workspaces', label: t('nav.workspaces'), icon: HardDrive, permission: 'workspaces:read_all' },
       { to: '/admin/usage', label: t('nav.orgUsage'), icon: Activity, permission: 'usage:read_all' },
+      { to: '/admin/plans', label: t('nav.plans'), icon: Tag, permission: 'users:write' },
       { to: '/admin/audit', label: t('nav.audit'), icon: FileSearch, permission: 'audit:read' },
     ] as NavItem[]
   ).filter((item) => !item.permission || can(item.permission));

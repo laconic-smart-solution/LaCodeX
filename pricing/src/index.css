@@ -1112,3 +1112,16 @@ textarea {
     transform: none;
   }
 }
+
+/* Admins type line breaks in the headline. */
+.headline {
+  white-space: pre-line;
+}
+
+.page-status {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  min-height: 60vh;
+}

@@ -3,15 +3,18 @@ from decimal import Decimal
 import httpx
 import pytest
 
-from app.billing.catalog import credit_charge, plan_charge, token_charge
+from app.billing.catalog import credit_charge, token_charge
 from app.billing.checkout import CheckoutService
 from app.billing.payni import PayniClient
+from app.billing.pricing import DEFAULTS, plan_charge
 from app.core.errors import ValidationFailedError
 from app.core.redis import InMemoryBroker
+from app.schemas.pricing import PlansContent
 
 
 def test_plan_and_token_prices_match_the_pricing_page():
-    assert plan_charge("studio") == ("Studio workspace, 30 days", Decimal("70"))
+    plans = PlansContent.model_validate(DEFAULTS["plans"])
+    assert plan_charge(plans, "studio") == ("Studio workspace, 30 days", Decimal("70"))
     label, amount = token_charge("sonnet-5-5", 1_000_000)
     assert amount == Decimal("3.33")
     assert "Sonnet" in label

@@ -22,6 +22,7 @@ from app.api.v1 import (
     ping,
     plugins,
     projects,
+    pricing,
     releases,
     sessions,
     usage,
@@ -98,7 +99,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         return response
 
     api = APIRouter(prefix=settings.api_prefix)
-    for module in (health, auth, users, devices, workspaces, projects, sessions, files, usage, admin, github, llm, billing, desktop, ping, plugins, releases, ws):
+    for module in (health, auth, users, devices, workspaces, projects, sessions, files, usage, admin, github, llm, billing, desktop, ping, plugins, pricing, releases, ws):
         api.include_router(module.router)
     app.include_router(api)
     return app

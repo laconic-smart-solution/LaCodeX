@@ -86,6 +86,9 @@ async def copy() -> None:
                         if row.get("claude_eligibility_updated_by"):
                             deferred.append((row["id"], row["claude_eligibility_updated_by"]))
                             row["claude_eligibility_updated_by"] = None
+                if table.name == "pricing_sections":
+                    # The new schema starts with default text. Keep the source text instead.
+                    await dst.execute(table.delete())
                 await dst.execute(table.insert(), payload)
                 for user_id, updated_by in deferred:
                     await dst.execute(

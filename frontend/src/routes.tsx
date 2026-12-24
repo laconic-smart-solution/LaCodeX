@@ -50,6 +50,9 @@ const AdminWorkspacesPage = lazy(() =>
 const AdminUsagePage = lazy(() =>
   import('@/features/admin/AdminUsagePage').then((m) => ({ default: m.AdminUsagePage })),
 );
+const AdminPlansPage = lazy(() =>
+  import('@/features/admin/AdminPlansPage').then((m) => ({ default: m.AdminPlansPage })),
+);
 const AdminAuditPage = lazy(() =>
   import('@/features/admin/AdminAuditPage').then((m) => ({ default: m.AdminAuditPage })),
 );
@@ -206,6 +209,16 @@ export const router = createBrowserRouter([
           <RequirePermission permission="usage:read_all">
             <LazyRoute>
               <AdminUsagePage />
+            </LazyRoute>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'admin/plans',
+        element: (
+          <RequirePermission permission="users:write">
+            <LazyRoute>
+              <AdminPlansPage />
             </LazyRoute>
           </RequirePermission>
         ),

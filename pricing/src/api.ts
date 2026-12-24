@@ -1,3 +1,5 @@
+import type { PricingContent } from './plans'
+
 const API = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 const TOKEN_KEY = 'laconic_pricing_token'
 
@@ -45,6 +47,10 @@ async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new Error(body.error?.message || body.message || 'The request failed.')
   }
   return body as T
+}
+
+export function pricingContent() {
+  return send<PricingContent>('/pricing')
 }
 
 export function signIn(username: string, password: string) {

@@ -2,14 +2,16 @@
 
 Plans for Laconic AI Workspace, an enterprise quotation with one custom line, and credit bought on its own.
 
-Change the amounts in `src/plans.ts`.
+The text, plans and prices come from the workspace API (`GET /api/v1/pricing`). Admins edit them in the
+workspace under **Admin > Plans**. Set `VITE_API_BASE_URL` in `.env` (see `.env.example`), and deploy the API
+before this page, because an older API has no prices to serve.
 
 ```bash
 yarn
 yarn dev
 ```
 
-The quotation file is separate from this page:
+The quotation file is separate from this page. It is written with the current prices from the same API:
 
 ```bash
 yarn quotation
