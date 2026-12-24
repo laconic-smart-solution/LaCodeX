@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n';
+import { installerVersion, listInstallers } from '@/features/download/installers';
 import { cn } from '@/lib/utils';
 import { getDesktop } from '@/platform/desktop';
 import { useSettingsStore } from '@/stores/settings';
@@ -83,6 +84,15 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
     queryFn: () => releasesApi.current(),
     enabled: open,
   });
+  const installers = useQuery({
+    queryKey: ['desktop-installers'],
+    queryFn: listInstallers,
+    enabled: open && page === 'desktop' && !desktop?.productVersion,
+  });
+  const version = desktop?.productVersion
+    ?? installers.data?.map(installerVersion).filter(Boolean).sort().at(-1)
+    ?? release.data?.version;
+  const details = version === release.data?.version ? release.data : undefined;
 
   const pages = useMemo(
     () =>
@@ -242,18 +252,18 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
             <>
               <h2 className="mb-2 text-base font-medium">{t('settings.desktop')}</h2>
               <Row title={t('settings.version')}>
-                <span className="font-mono text-sm">{release.data?.version ?? '01.00.00'}</span>
+                <span className="font-mono text-sm">{version ?? '—'}</span>
               </Row>
               <Row title={t('settings.releasedAt')}>
                 <span className="text-xs text-muted-foreground">
-                  {release.data ? formatReleasedAt(release.data.released_at, release.data.timezone) : '—'}
+                  {details ? formatReleasedAt(details.released_at, details.timezone) : '—'}
                 </span>
               </Row>
               <Row title={t('settings.timezone')}>
-                <span className="text-sm">{release.data?.timezone ?? '—'}</span>
+                <span className="text-sm">{details?.timezone ?? '—'}</span>
               </Row>
               <Row title={t('settings.developer')}>
-                <span className="text-sm">{release.data?.developer_name ?? '—'}</span>
+                <span className="text-sm">{details?.developer_name ?? '—'}</span>
               </Row>
               {desktop?.settings && (
                 <>

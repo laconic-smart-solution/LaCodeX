@@ -86,16 +86,24 @@ function extension(name: string): string {
   return dot < 0 ? '' : name.slice(dot).toLowerCase();
 }
 
-/** Newest file whose extension is the first match in the preferred order. */
+export function installerVersion(file: InstallerFile): string | undefined {
+  return /^Laconic-AI-Workspace-((?!00)\d{2}\.\d{2}\.\d{2})-(?:win|mac|linux)-[\w-]+\.(?:exe|dmg|zip|AppImage|deb)$/i
+    .exec(file.originalFileName)?.[1];
+}
+
+function buildNumber(file: InstallerFile): number {
+  const build = Number(/^lacodex\/desktop\/(\d+)\/[^/]+$/.exec(file.relativePath.replaceAll('\\', '/'))?.[1]);
+  return Number.isSafeInteger(build) ? build : 0;
+}
+
+/** Match the updater's build order, then prefer the platform's usual file format. */
 export function latestInstaller(files: InstallerFile[], extensions: string[]): InstallerFile | undefined {
   const wanted = new Set(extensions);
   const matches = files.filter((file) => wanted.has(extension(file.originalFileName)));
-  matches.sort((a, b) => (b.modifiedAt ?? '').localeCompare(a.modifiedAt ?? ''));
-  for (const ext of extensions) {
-    const found = matches.find((file) => extension(file.originalFileName) === ext);
-    if (found) return found;
-  }
-  return undefined;
+  matches.sort((a, b) => buildNumber(b) - buildNumber(a)
+    || extensions.indexOf(extension(a.originalFileName)) - extensions.indexOf(extension(b.originalFileName))
+    || (b.modifiedAt ?? '').localeCompare(a.modifiedAt ?? ''));
+  return matches[0];
 }
 
 export function formatInstallerSize(bytes: number): string {

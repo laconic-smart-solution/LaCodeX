@@ -3,12 +3,14 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 const initial = ipcRenderer.sendSync('desktop:init') as {
+  productVersion?: string;
   serverUrl: string | null;
   token: { token: string; expiresAt: number; refreshToken?: string | null } | null;
 };
 
 contextBridge.exposeInMainWorld('laconicDesktop', {
   platform: process.platform,
+  productVersion: initial.productVersion,
   serverUrl: initial.serverUrl,
   savedToken: initial.token,
   saveToken: (token: string, expiresAt: number, refreshToken?: string | null) =>

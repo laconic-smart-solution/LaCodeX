@@ -88,6 +88,22 @@ The result is in `desktop/release/<build>/`. Packaging writes the same build num
 The **Desktop app** workflow shares one `BUILD_ID` across platforms. If you override it,
 use a unique positive integer greater than the last published build.
 
+### Product versions
+
+Each successful local installer build advances the version from the starting value in
+`product-version.json`. The first is `01.00.01`. After `01.00.99` comes `01.01.00`,
+and after `01.99.99` comes `02.00.00`. Tests and development builds do not advance it.
+The app and installer filenames use the padded version. Native package metadata uses
+the equivalent semantic version, for example `1.0.1`.
+
+Local builds remember their version in the ignored `static/build.json`. With
+`FILE_SERVICE_URL` set, packaging also checks the published installers and advances
+from the higher version. GitHub Actions serializes publishing workflows and selects
+the version once for Windows, macOS and Linux. Pull requests only build previews.
+An offline checkout has its own counter. Avoid publishing from a separate machine
+while another release is in progress, since the installer list only includes uploads
+that have finished.
+
 Windows builds compile the updater with the .NET Framework 4 C# compiler included with
 Windows. Use `build.bat` on Windows or `build.sh` on macOS and Linux to build and
 optionally upload the current build when file-service credentials are configured.

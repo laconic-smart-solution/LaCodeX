@@ -170,6 +170,7 @@ export interface DesktopBridge {
   pc?: DesktopPc;
   /** Present in desktop builds with local Claude Code support. */
   localAgent?: DesktopLocalAgent;
+  productVersion?: string;
   platform: string;
   serverUrl: string | null;
   /** Present in desktop builds that open chat links in a right-side browser pane. */

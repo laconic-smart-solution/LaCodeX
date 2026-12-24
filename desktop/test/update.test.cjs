@@ -23,6 +23,7 @@ test('newest installer prefers the platform file from the latest build', () => {
     { originalFileName: 'Laconic.exe', relativePath: 'lacodex/desktop/8/Laconic.exe', size: 1 },
   ];
   assert.equal(newestInstaller(files, 'darwin')?.originalFileName, 'Laconic-new.dmg');
+  assert.equal(newestInstaller(files.slice(0, 2), 'darwin')?.originalFileName, 'Laconic-new.zip');
   assert.equal(newestInstaller(files, 'win32')?.originalFileName, 'Laconic.exe');
 });
 

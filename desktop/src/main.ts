@@ -48,6 +48,7 @@ import {
 } from './preview';
 import { addGrant, handlePcRequest, listGrants, removeGrant } from './pc/access';
 import { handleScheme, registerScheme } from './protocol';
+import { productVersion } from './productVersion';
 import { loadDesktopSettings, saveDesktopSettings } from './desktopSettings';
 import { applyUpdate, cancelUpdateQuit, checkAfterSignIn, checkForUpdate, resetUpdates, startUpdateChecks, updateStatus } from './update';
 import { clearToken, getServerUrl, loadToken, saveToken, setServerUrl } from './store';
@@ -215,7 +216,7 @@ function fromSetup(event: IpcMainInvokeEvent): boolean {
 function registerIpc(): void {
   ipcMain.on('desktop:init', (event) => {
     event.returnValue = fromApp(event)
-      ? { serverUrl: getServerUrl(), token: loadToken() }
+      ? { serverUrl: getServerUrl(), token: loadToken(), productVersion: productVersion(root) }
       : { serverUrl: null, token: null };
   });
   ipcMain.on('desktop:save-token', (event, value: unknown) => {

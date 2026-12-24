@@ -3,8 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Download, Loader2 } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { isApiError } from '@/api/client';
-import { releasesApi } from '@/api/endpoints';
-import { queryKeys } from '@/api/queryKeys';
 import { ErrorState } from '@/components/shared/ErrorState';
 import { LoadingState } from '@/components/shared/LoadingState';
 import { Button } from '@/components/ui/button';
@@ -12,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import {
   downloadInstaller,
   formatInstallerSize,
+  installerVersion,
   latestInstaller,
   listInstallers,
   type InstallerFile,
@@ -35,11 +34,6 @@ export function DownloadDesktopPage() {
     queryKey: ['desktop-installers'],
     queryFn: listInstallers,
   });
-  const release = useQuery({
-    queryKey: queryKeys.release,
-    queryFn: () => releasesApi.current(),
-  });
-  const version = release.data?.version ?? '01.00.00';
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
@@ -62,7 +56,6 @@ export function DownloadDesktopPage() {
                 name={t(platform.name)}
                 hint={t(platform.hint)}
                 file={file}
-                version={version}
                 action={t('download.action')}
                 progressLabel={(percent) => t('download.progress', { percent })}
                 empty={t('download.empty')}
@@ -79,7 +72,6 @@ function PlatformCard({
   name,
   hint,
   file,
-  version,
   action,
   progressLabel,
   empty,
@@ -87,7 +79,6 @@ function PlatformCard({
   name: string;
   hint: string;
   file?: InstallerFile;
-  version: string;
   action: string;
   progressLabel: (percent: number) => string;
   empty: string;
@@ -96,6 +87,7 @@ function PlatformCard({
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState('');
   const busy = progress !== null;
+  const version = file && installerVersion(file);
 
   async function onDownload() {
     if (!file || busy) return;
@@ -126,7 +118,7 @@ function PlatformCard({
         {file ? (
           <>
             <p className="truncate text-sm text-foreground" title={file.originalFileName}>
-              {t('download.version', { version })}
+              {version ? t('download.version', { version }) : file.originalFileName}
             </p>
             <p className="text-xs text-muted-foreground">{formatInstallerSize(file.size)}</p>
             <Button type="button" disabled={busy} onClick={() => void onDownload()}>

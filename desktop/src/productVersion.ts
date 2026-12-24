@@ -6,7 +6,7 @@ const FALLBACK = '01.00.00';
 
 export function productVersion(appPath: string): string {
   try {
-    const raw = JSON.parse(fs.readFileSync(path.join(appPath, 'product-version.json'), 'utf8')) as {
+    const raw = JSON.parse(fs.readFileSync(path.join(appPath, 'static', 'build.json'), 'utf8')) as {
       version?: unknown;
     };
     const version = typeof raw.version === 'string' ? raw.version.trim() : '';

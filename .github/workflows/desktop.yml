@@ -9,10 +9,10 @@ on:
   pull_request:
     paths: ['desktop/**', 'frontend/**', '.github/workflows/desktop.yml']
 
-# A newer push replaces a build that is still running for the same branch.
+# Keep the published version check and uploads in one serialized release.
 concurrency:
-  group: desktop-${{ github.ref }}
-  cancel-in-progress: true
+  group: desktop-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -22,15 +22,32 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.stamp.outputs.build }}
+      version: ${{ steps.stamp.outputs.version }}
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - id: stamp
-        run: echo "build=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+        env:
+          FILE_SERVICE_URL: ${{ github.event_name != 'pull_request' && secrets.FILE_SERVICE_URL || '' }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" != pull_request && -z "$FILE_SERVICE_URL" ]]; then
+            echo "::error::Set FILE_SERVICE_URL to check the last published version."
+            exit 1
+          fi
+          version=$(node desktop/scripts/product-version.cjs)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+          echo "Desktop version $version"
 
   macos:
     needs: release_number
     runs-on: macos-latest
     env:
       BUILD_ID: ${{ needs.release_number.outputs.build }}
+      LACONIC_PRODUCT_VERSION: ${{ needs.release_number.outputs.version }}
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
@@ -108,6 +125,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BUILD_ID: ${{ needs.release_number.outputs.build }}
+      LACONIC_PRODUCT_VERSION: ${{ needs.release_number.outputs.version }}
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
@@ -184,6 +202,7 @@ jobs:
     runs-on: windows-latest
     env:
       BUILD_ID: ${{ needs.release_number.outputs.build }}
+      LACONIC_PRODUCT_VERSION: ${{ needs.release_number.outputs.version }}
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4

@@ -25,11 +25,10 @@ export function newestInstaller(files: InstallerFile[], platform: NodeJS.Platfor
       file.originalFileName.toLowerCase().endsWith(ext) && file.relativePath.toLowerCase().endsWith(ext)),
   );
   matches.sort(
-    (a, b) => installerBuild(b.relativePath) - installerBuild(a.relativePath) || (b.modifiedAt ?? '').localeCompare(a.modifiedAt ?? ''),
+    (a, b) => installerBuild(b.relativePath) - installerBuild(a.relativePath)
+      || wanted.findIndex((ext) => a.originalFileName.toLowerCase().endsWith(ext))
+        - wanted.findIndex((ext) => b.originalFileName.toLowerCase().endsWith(ext))
+      || (b.modifiedAt ?? '').localeCompare(a.modifiedAt ?? ''),
   );
-  for (const ext of wanted) {
-    const found = matches.find((file) => file.originalFileName.toLowerCase().endsWith(ext));
-    if (found) return found;
-  }
-  return null;
+  return matches[0] ?? null;
 }
