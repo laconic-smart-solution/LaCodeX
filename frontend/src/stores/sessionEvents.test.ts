@@ -74,6 +74,70 @@ describe('sessionEvents store', () => {
     expect(state.status).toBe('COMPLETED');
   });
 
+  it('merges overlapping desktop events with saved history without losing the end of the turn', () => {
+    const store = useSessionEventsStore.getState();
+    const sid = 'local';
+    const base = { session_id: sid, created_at: '2026-12-24T01:00:00Z' };
+    const usage = { ...base, event_id: 'live-usage', sequence: 1, type: 'usage', data: { output_tokens: 901 } };
+    store.ingestEvent(usage);
+    store.ingestEvent({
+      ...base, event_id: 'done', sequence: 2, type: 'session_status', data: { status: 'COMPLETED' },
+    });
+    store.hydrateLocalHistory(sid, [
+      { ...base, event_id: 'running', sequence: 97, type: 'session_status', data: { status: 'RUNNING' } },
+      { ...base, event_id: 'answer', sequence: 98, type: 'assistant_message', data: { content: 'Here it is.' } },
+      { ...usage, event_id: 'stored-usage', sequence: 99, data: { ...usage.data, client_event_id: usage.event_id } },
+    ]);
+    const stream = useSessionEventsStore.getState().sessions[sid]!;
+    expect(stream.events.map((event) => event.sequence)).toEqual([97, 98, 99, 100]);
+    expect(stream.totalOutputTokens).toBe(901);
+    expect(stream.status).toBe('COMPLETED');
+    expect(stream.localHistorySequence).toBe(99);
+    store.hydrateLocalHistory(sid, [
+      { ...base, event_id: 'stored-done', sequence: 100, type: 'session_status',
+        data: { status: 'COMPLETED', client_event_id: 'done' } },
+    ]);
+    const reopened = useSessionEventsStore.getState().sessions[sid]!;
+    expect(reopened.events).toHaveLength(4);
+    expect(reopened.totalOutputTokens).toBe(901);
+    expect(reopened.localHistorySequence).toBe(100);
+  });
+
+  it('keeps only the first Initialized line when a chat is reopened', () => {
+    const events: SessionEventEnvelope[] = [
+      {
+        event_id: 'init-1',
+        session_id: 's-init',
+        sequence: 1,
+        type: 'system',
+        data: { subtype: 'init', model: 'claude-sonnet-5-5', permission_mode: 'acceptEdits', tools: ['WebSearch'] },
+        created_at: '2026-12-23T10:00:00Z',
+      },
+      {
+        event_id: 'hello',
+        session_id: 's-init',
+        sequence: 2,
+        type: 'user_message',
+        data: { content: 'Hello' },
+        created_at: '2026-12-23T10:00:01Z',
+      },
+      {
+        event_id: 'init-2',
+        session_id: 's-init',
+        sequence: 3,
+        type: 'system',
+        data: { subtype: 'init', model: 'claude-sonnet-5-5', permission_mode: 'acceptEdits', tools: ['WebSearch'] },
+        created_at: '2026-12-23T10:00:02Z',
+      },
+    ];
+    const timeline = buildTimeline(events, {});
+    const inits = timeline.filter(
+      (item) => item.kind === 'event' && item.event.type === 'system' && (item.event.data as { subtype?: string }).subtype === 'init',
+    );
+    expect(inits).toHaveLength(1);
+    expect(inits[0]?.kind === 'event' && inits[0].event.event_id).toBe('init-1');
+  });
+
   it('hides recovered model retries and keeps only the latest unresolved retry', () => {
     const recovered: SessionEventEnvelope[] = [
       {

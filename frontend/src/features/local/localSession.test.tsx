@@ -1,16 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/auth/AuthProvider';
 import { clearAccessToken, setAccessToken } from '@/auth/tokenStorage';
 import { DevicesSection } from '@/components/shared/DevicesSection';
 import { ProfileDialog } from '@/components/shared/ProfileDialog';
 import { AdminUsersPage } from '@/features/admin/AdminUsersPage';
+import { LocalSessionPage } from '@/features/local/LocalSessionPage';
 import { NewLocalSessionDialog } from '@/features/local/NewLocalSessionDialog';
-import type { DesktopBridge, DesktopLocalAgent } from '@/platform/desktop';
+import { useLocalSessionEvents } from '@/features/local/useLocalSessionEvents';
+import type { DesktopBridge, DesktopLocalAgent, LocalSessionEventPayload } from '@/platform/desktop';
+import { useSessionEventsStore } from '@/stores/sessionEvents';
 import { server } from '@/test/msw/server';
 
 function makeMe(eligibility: 'PENDING' | 'APPROVED' | 'DENIED') {
@@ -90,7 +93,21 @@ function makeMockDesktop(overrides?: Partial<DesktopLocalAgent>): DesktopBridge 
   };
 }
 
-describe('Local Claude Code UI (NewLocalSessionDialog & DevicesSection)', () => {
+function LocalRoutes() {
+  useLocalSessionEvents();
+  return (
+    <>
+      <Link to="/other">Leave chat</Link>
+      <Link to="/local/demo">Open chat</Link>
+      <Routes>
+        <Route path="/other" element={<div>Other page</div>} />
+        <Route path="/local/:sessionId" element={<LocalSessionPage />} />
+      </Routes>
+    </>
+  );
+}
+
+describe('Local Claude Code UI', () => {
   beforeEach(() => {
     clearAccessToken();
     setAccessToken('test-jwt', Math.floor(Date.now() / 1000) + 3600);
@@ -100,6 +117,58 @@ describe('Local Claude Code UI (NewLocalSessionDialog & DevicesSection)', () => 
   afterEach(() => {
     delete window.laconicDesktop;
     clearAccessToken();
+  });
+
+  it('keeps the final reply when the local turn finishes away from the chat before upload', async () => {
+    const user = userEvent.setup();
+    const listeners = new Set<(event: LocalSessionEventPayload) => void>();
+    window.laconicDesktop = makeMockDesktop({
+      onEvent: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    });
+    const emit = (id: string, type: string, data: Record<string, unknown>) => {
+      for (const listener of listeners) {
+        listener({ session_id: 'demo', event_id: id, type, data, sequence: null, created_at: new Date().toISOString() });
+      }
+    };
+    server.use(
+      http.get('/api/v1/sessions/demo', () => HttpResponse.json({
+        id: 'demo', status: 'RUNNING', location: 'local', local_folder: 'D:/demo', model: 'claude',
+      })),
+      http.get('/api/v1/sessions/demo/events', () => HttpResponse.json([
+        { session_id: 'demo', event_id: 's1', type: 'session_status', data: { status: 'RUNNING' }, sequence: 1 },
+        { session_id: 'demo', event_id: 's2', type: 'tool_call', data: { tool_use_id: 't', name: 'WebSearch' }, sequence: 2 },
+      ])),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/local/demo']}>
+          <LocalRoutes />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('WebSearch')).toBeInTheDocument();
+    act(() => {
+      emit('result', 'tool_result', { tool_use_id: 't', content: 'search results' });
+      emit('text', 'text_delta', { text: 'Partial answer' });
+    });
+    expect(await screen.findByText('Partial answer')).toBeInTheDocument();
+    await user.click(screen.getByText('Leave chat'));
+    act(() => {
+      emit('answer', 'assistant_message', { content: 'Here is the website.' });
+      emit('usage', 'usage', { input_tokens: 10, output_tokens: 901, estimated_cost_usd: '0.116' });
+      emit('done', 'session_completed', { is_error: false });
+      emit('end', 'session_status', { status: 'COMPLETED' });
+    });
+    await user.click(screen.getByText('Open chat'));
+    expect(await screen.findByText('Here is the website.')).toBeInTheDocument();
+    expect(screen.queryByText('Partial answer')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Interrupt' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('COMPLETED')).toHaveLength(2);
+    expect(useSessionEventsStore.getState().sessions.demo?.totalOutputTokens).toBe(901);
   });
 
   it('asks a browser user to install the desktop app before On this computer', async () => {

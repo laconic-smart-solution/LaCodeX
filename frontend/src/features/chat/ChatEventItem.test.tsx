@@ -103,7 +103,8 @@ describe('ChatEventItem rendering across event types and fixtures', () => {
     expect(screen.getAllByText(/estimated/i).length).toBeGreaterThan(0);
   });
 
-  it('renders nested sub-agent Task tool with child Edit diff', () => {
+  it('renders nested sub-agent Task tool with child Edit diff', async () => {
+    const user = userEvent.setup();
     const items = buildTimeline(subagentTask as unknown as SessionEventEnvelope[], {});
     render(
       <div>
@@ -114,8 +115,76 @@ describe('ChatEventItem rendering across event types and fixtures', () => {
     );
     expect(screen.getByText('Task')).toBeInTheDocument();
     expect(screen.getByText('2 steps')).toBeInTheDocument();
+    expect(screen.queryByText(/Resorce not found/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Task/i }));
+    await user.click(screen.getByRole('button', { name: /src\/errors.py/i }));
     expect(screen.getByText(/Resorce not found/)).toBeInTheDocument();
     expect(screen.getByText(/Resource not found/)).toBeInTheDocument();
+  });
+
+  it('keeps completed WebSearch and ToolSearch output collapsed', () => {
+    const events: SessionEventEnvelope[] = [
+      {
+        event_id: 'search-call',
+        session_id: 's1',
+        sequence: 1,
+        type: 'tool_call',
+        data: {
+          tool_use_id: 'tool-search',
+          name: 'ToolSearch',
+          input: { query: 'select:WebSearch' },
+        },
+        created_at: '2026-12-23T10:00:00Z',
+      },
+      {
+        event_id: 'search-result',
+        session_id: 's1',
+        sequence: 2,
+        type: 'tool_result',
+        data: {
+          tool_use_id: 'tool-search',
+          name: 'ToolSearch',
+          content: '{"type":"tool_reference","tool_name":"WebSearch"}',
+        },
+        created_at: '2026-12-23T10:00:01Z',
+      },
+      {
+        event_id: 'web-call',
+        session_id: 's1',
+        sequence: 3,
+        type: 'tool_call',
+        data: {
+          tool_use_id: 'web-search',
+          name: 'WebSearch',
+          input: { query: 'Zenichub coworking space website' },
+        },
+        created_at: '2026-12-23T10:00:02Z',
+      },
+      {
+        event_id: 'web-result',
+        session_id: 's1',
+        sequence: 4,
+        type: 'tool_result',
+        data: {
+          tool_use_id: 'web-search',
+          name: 'WebSearch',
+          content: 'Web search results for query Zenichub coworking space website',
+        },
+        created_at: '2026-12-23T10:00:03Z',
+      },
+    ];
+    const items = buildTimeline(events, {});
+    render(
+      <div>
+        {items.map((item) => (
+          <ChatEventItem key={item.key} item={item} />
+        ))}
+      </div>,
+    );
+    expect(screen.getByText('ToolSearch')).toBeInTheDocument();
+    expect(screen.getByText('WebSearch')).toBeInTheDocument();
+    expect(screen.queryByText(/tool_reference/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Web search results for query/)).not.toBeInTheDocument();
   });
 
   it('hides thinking token system lines and shows live Thinking text', () => {

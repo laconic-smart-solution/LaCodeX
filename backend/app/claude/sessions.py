@@ -186,7 +186,29 @@ class ClaudeSessionService:
             if raw_size > self.settings.local_event_max_payload_bytes:
                 raise ValidationFailedError("Event payload exceeds size limit")
 
-            clean_data = redact(ev.data)
+            # Keep the full answer within the validated payload limit. The default
+            # redaction length is meant for diagnostics and cuts off long replies.
+            if ev.type == EventType.ASSISTANT_MESSAGE:
+                clean_data = redact(ev.data, max_str=self.settings.local_event_max_payload_bytes)
+            else:
+                clean_data = redact(ev.data)
+            if ev.type == EventType.USAGE:
+                # The secret filter masks any key containing "token". Restore only
+                # integer counters, never credentials or arbitrary token fields.
+                for key in ("input_tokens", "output_tokens", "cache_read_tokens", "cache_creation_tokens"):
+                    count = ev.data.get(key)
+                    if count is None:
+                        clean_data.pop(key, None)
+                    elif type(count) is int and 0 <= count < 2**63:
+                        clean_data[key] = count
+                    else:
+                        raise ValidationFailedError(f"Invalid usage counter: {key}")
+
+            # REST assigns a new event_id. Retain the desktop ID so a live event
+            # that overlaps a history request is rendered and counted only once.
+            clean_data.pop("client_event_id", None)
+            if ev.client_event_id:
+                clean_data["client_event_id"] = redact(ev.client_event_id)
             # Policy: do not persist shell command output by default unless explicitly permitted.
             if (
                 ev.type == EventType.TOOL_RESULT

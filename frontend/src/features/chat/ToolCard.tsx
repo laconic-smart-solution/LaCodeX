@@ -37,8 +37,11 @@ export function ToolCard({ tool, onOpenFile, renderChildItem }: ToolCardProps) {
   const isShell = SHELL_TOOLS.has(tool.name);
   const isEdit = EDIT_TOOLS.has(tool.name);
   const isTask = tool.name === 'Task';
+  const failed = tool.status === 'failed' || Boolean(tool.isError);
 
-  const [expanded, setExpanded] = useState(!isCompact);
+  // Completed and running tools stay one line, including after the chat is reopened.
+  const [userExpanded, setUserExpanded] = useState<boolean | null>(null);
+  const expanded = userExpanded ?? failed;
 
   const filePath = extractFilePath(tool.input);
   const command = typeof tool.input.command === 'string' ? tool.input.command : null;
@@ -88,7 +91,7 @@ export function ToolCard({ tool, onOpenFile, renderChildItem }: ToolCardProps) {
       <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
         <button
           type="button"
-          onClick={() => setExpanded((e) => !e)}
+          onClick={() => setUserExpanded((open) => !(open ?? failed))}
           className="flex min-w-0 flex-1 items-center gap-1.5 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer"
         >
           {expanded ? (

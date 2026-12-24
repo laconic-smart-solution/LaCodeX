@@ -57,14 +57,14 @@ import { cn, formatBytes, formatEstimatedUsd } from '@/lib/utils';
 import {
   getDesktop,
   type ConnectorMatch,
+  type DesktopLocalAgent,
   type LocalGitChange,
   type LocalPermissionMode,
-  type LocalSessionEventPayload,
   type LocalTreeNode,
 } from '@/platform/desktop';
 import { connectQuery } from './connectQuery';
 import { mentionedServers } from './mentionedServers';
-import type { SessionEventEnvelope } from '@/realtime/types';
+import { useLocalHistory } from './useLocalSessionEvents';
 import { buildTimeline, useSessionEventsStore } from '@/stores/sessionEvents';
 import { useSettingsStore } from '@/stores/settings';
 import { useUiStore } from '@/stores/ui';
@@ -171,46 +171,6 @@ type InspectorState =
   | { kind: 'diff'; path: string; original: string; modified: string; rawDiff: string }
   | { kind: 'error'; path: string; message: string };
 
-const historyLoads = new Map<string, Promise<void>>();
-const HISTORY_PAGE = 100;
-
-function loadLocalHistory(
-  sessionId: string,
-  seen: Set<string>,
-  seq: { current: number },
-  ingestEvent: (event: SessionEventEnvelope) => boolean,
-): Promise<void> {
-  const pending = historyLoads.get(sessionId);
-  if (pending) return pending;
-  const task = (async () => {
-    const rows = await sessionsApi.events(sessionId, 0, HISTORY_PAGE, { latest: true });
-    for (const row of rows) {
-      seen.add(row.event_id);
-      const clientEventId =
-        typeof (row.data as { client_event_id?: unknown })?.client_event_id === 'string'
-          ? String((row.data as { client_event_id: string }).client_event_id)
-          : null;
-      if (clientEventId) seen.add(clientEventId);
-      if (typeof row.sequence === 'number') {
-        seq.current = Math.max(seq.current, row.sequence);
-      }
-      ingestEvent({
-        event_id: row.event_id,
-        session_id: row.session_id,
-        sequence: row.sequence,
-        type: row.type,
-        data: row.data,
-        created_at: row.created_at,
-        ephemeral: row.ephemeral,
-      });
-    }
-  })().finally(() => {
-    historyLoads.delete(sessionId);
-  });
-  historyLoads.set(sessionId, task);
-  return task;
-}
-
 export function LocalSessionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const queryClient = useQueryClient();
@@ -219,8 +179,7 @@ export function LocalSessionPage() {
   const localAgent = getDesktop()?.localAgent;
 
   const ensureSession = useSessionEventsStore((s) => s.ensureSession);
-  const ingestEvent = useSessionEventsStore((s) => s.ingestEvent);
-  const resetSession = useSessionEventsStore((s) => s.resetSession);
+  useLocalHistory(sessionId);
   const resolveApprovalLocally = useSessionEventsStore((s) => s.resolveApprovalLocally);
   const stream = useSessionEventsStore((s) => (sessionId ? s.sessions[sessionId] : undefined));
 
@@ -263,14 +222,10 @@ export function LocalSessionPage() {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [stickToBottom, setStickToBottom] = useState(true);
 
-  // Sequence & de-duplication for local events
-  const seenEventIdsRef = useRef<Set<string>>(new Set());
-  const localSeqRef = useRef(0);
-  const hydratedSessionRef = useRef<string | null>(null);
-  const startedHostRef = useRef<string | null>(null);
-  const historyReadyRef = useRef(false);
-  const pendingLiveRef = useRef<LocalSessionEventPayload[]>([]);
-  const onLocalEventRef = useRef<(raw: LocalSessionEventPayload) => void>(() => {});
+  const startedHostRef = useRef<{
+    id: string;
+    result: ReturnType<DesktopLocalAgent['startSession']>;
+  } | null>(null);
 
   const sessionQuery = useQuery({
     queryKey: queryKeys.session(sessionId ?? ''),
@@ -387,30 +342,6 @@ export function LocalSessionPage() {
     ensureSession(sessionId, session.status as SessionStatus);
   }, [sessionId, session, ensureSession]);
 
-  // Load only the latest history page. One in-flight load per session, so a remount does not ask again.
-  useEffect(() => {
-    if (!sessionId) return;
-    if (hydratedSessionRef.current === sessionId) return;
-    hydratedSessionRef.current = sessionId;
-    seenEventIdsRef.current = new Set();
-    localSeqRef.current = 0;
-    historyReadyRef.current = false;
-    pendingLiveRef.current = [];
-    resetSession(sessionId);
-    ensureSession(sessionId);
-
-    void loadLocalHistory(sessionId, seenEventIdsRef.current, localSeqRef, ingestEvent)
-      .catch(() => {
-        // Non-fatal: live events still stream from local host
-      })
-      .finally(() => {
-        historyReadyRef.current = true;
-        const queued = pendingLiveRef.current;
-        pendingLiveRef.current = [];
-        for (const raw of queued) onLocalEventRef.current(raw);
-      });
-  }, [sessionId, ensureSession, ingestEvent, resetSession]);
-
   // Connect / start local Electron utilityProcess host
   const connectLocalHost = useCallback(async () => {
     if (!localAgent || !session || !session.local_folder) return;
@@ -435,8 +366,6 @@ export function LocalSessionPage() {
 
   useEffect(() => {
     if (!localAgent || !session || session.location !== 'local' || !session.local_folder) return;
-    if (startedHostRef.current === session.id) return;
-    startedHostRef.current = session.id;
     let cancelled = false;
 
     const folder = session.local_folder;
@@ -453,15 +382,22 @@ export function LocalSessionPage() {
       });
 
     if (session.status !== 'STOPPED') {
-      localAgent
-        .startSession({
-          sessionId: session.id,
-          projectFolder: folder,
-          model: session.model,
-          permissionMode: sanitizeMode(session.permission_mode),
-          allowAcceptEdits: true,
-          deviceId: session.device_id ?? undefined,
-        })
+      // Cached session data may be refreshed before startup resolves. Reattach
+      // the effect to that same promise so the connected state is not lost.
+      if (startedHostRef.current?.id !== session.id) {
+        startedHostRef.current = {
+          id: session.id,
+          result: localAgent.startSession({
+            sessionId: session.id,
+            projectFolder: folder,
+            model: session.model,
+            permissionMode: sanitizeMode(session.permission_mode),
+            allowAcceptEdits: true,
+            deviceId: session.device_id ?? undefined,
+          }),
+        };
+      }
+      startedHostRef.current.result
         .then((res) => {
           if (cancelled) return;
           if (!res.ok) {
@@ -488,52 +424,12 @@ export function LocalSessionPage() {
   useEffect(() => {
     if (!localAgent || !sessionId) return;
 
-    const onLocalEvent = (raw: LocalSessionEventPayload) => {
-      if (!raw || raw.session_id !== sessionId) return;
-      if (!historyReadyRef.current) {
-        pendingLiveRef.current.push(raw);
-        return;
-      }
-
-      if (raw.type === 'text_delta' || raw.ephemeral) {
-        ingestEvent({
-          event_id: raw.event_id,
-          session_id: raw.session_id,
-          sequence: null,
-          type: raw.type,
-          data: raw.data,
-          created_at: raw.created_at,
-          ephemeral: true,
-        });
-        return;
-      }
-
-      if (seenEventIdsRef.current.has(raw.event_id)) return;
-      seenEventIdsRef.current.add(raw.event_id);
-
-      const storeSeq = useSessionEventsStore.getState().sessions[sessionId]?.lastSequence ?? 0;
-      const nextSeq = Math.max(storeSeq, localSeqRef.current) + 1;
-      localSeqRef.current = nextSeq;
-
-      ingestEvent({
-        event_id: raw.event_id,
-        session_id: raw.session_id,
-        sequence: nextSeq,
-        type: raw.type,
-        data: raw.data,
-        created_at: raw.created_at,
-      });
-
-      if (
-        raw.type === 'file_changed' ||
-        raw.type === 'session_completed' ||
-        raw.type === 'tool_result'
-      ) {
+    const unsubEvent = localAgent.onEvent((raw) => {
+      if (raw?.session_id !== sessionId) return;
+      if (raw.type === 'file_changed' || raw.type === 'session_completed' || raw.type === 'tool_result') {
         void refreshWorkspace();
       }
-    };
-    onLocalEventRef.current = onLocalEvent;
-    const unsubEvent = localAgent.onEvent(onLocalEvent);
+    });
 
     const unsubState = localAgent.onState((st) => {
       if (st.sessionId !== sessionId) return;
@@ -552,7 +448,7 @@ export function LocalSessionPage() {
       unsubEvent();
       unsubState();
     };
-  }, [localAgent, sessionId, ingestEvent, refreshWorkspace]);
+  }, [localAgent, sessionId, refreshWorkspace]);
 
   const timeline = useMemo(
     () => buildTimeline(stream?.events ?? [], stream?.streamingBuffers ?? {}, stream?.thinkingBuffers ?? {}),
@@ -564,7 +460,7 @@ export function LocalSessionPage() {
     if (!stickToBottom) return;
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [timeline, stickToBottom]);
+  }, [timeline, stickToBottom, sessionQuery.isPending]);
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -820,7 +716,8 @@ export function LocalSessionPage() {
     );
   }
 
-  const effectiveStatus: SessionStatus = stream?.status ?? (session.status as SessionStatus);
+  const effectiveStatus: SessionStatus =
+    session.status === 'STOPPED' ? 'STOPPED' : stream?.status ?? (session.status as SessionStatus);
   const isRunning = effectiveStatus === 'RUNNING' || effectiveStatus === 'INITIALIZING';
   const isStopped = effectiveStatus === 'STOPPED';
   const folderName = projectFolder.split(/[\\/]/).filter(Boolean).pop() || 'This computer';

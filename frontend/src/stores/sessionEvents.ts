@@ -36,6 +36,8 @@ export interface SessionStreamState {
   sessionId: string;
   events: SessionEventEnvelope[];
   lastSequence: number;
+  /** Last acknowledged REST sequence, excluding provisional desktop events. */
+  localHistorySequence?: number;
   streamingBuffers: Record<string, string>;
   thinkingBuffers: Record<string, string>;
   status: SessionStatus | null;
@@ -123,6 +125,7 @@ interface SessionEventsStore {
   onSocketConnected: (sessionId: string, status: SessionStatus) => void;
   onReplayComplete: (sessionId: string, lastSequence: number) => void;
   ingestEvent: (event: SessionEventEnvelope) => boolean;
+  hydrateLocalHistory: (sessionId: string, rows: SessionEventEnvelope[]) => void;
   prependEvents: (sessionId: string, events: SessionEventEnvelope[]) => void;
   hydratePendingApprovals: (sessionId: string, approvals: ApprovalOut[]) => void;
   resolveApprovalLocally: (sessionId: string, approvalId: string) => void;
@@ -297,6 +300,45 @@ export const useSessionEventsStore = create<SessionEventsStore>((set) => ({
     return accepted;
   },
 
+  hydrateLocalHistory(sessionId, rows) {
+    set((state) => {
+      const live = state.sessions[sessionId] ?? createEmptySession(sessionId);
+      const cursor = live.localHistorySequence ?? 0;
+      const saved = rows.filter((row) => row.session_id === sessionId && (row.sequence ?? 0) > cursor);
+      if (live.localHistorySequence !== undefined && !saved.length) return state;
+
+      // IPC may have delivered part of this turn while the history request was
+      // in flight. Its temporary sequence numbers are unrelated to REST's.
+      const merged = createEmptySession(sessionId);
+      const acknowledged = new Set<string>();
+      for (const event of live.events) {
+        if ((event.sequence ?? 0) <= cursor) applyPersistedEvent(merged, event);
+      }
+      for (const row of saved) {
+        acknowledged.add(row.event_id);
+        const clientId = row.data.client_event_id;
+        if (typeof clientId === 'string') acknowledged.add(clientId);
+        applyPersistedEvent(merged, row);
+      }
+      merged.localHistorySequence = merged.lastSequence;
+      // Uploads are ordered. Only the tail after the last acknowledged event is
+      // still pending, including desktop-only approval prompts and status changes.
+      const lastSaved = live.events.findLastIndex(
+        (event) => (event.sequence ?? 0) <= cursor || acknowledged.has(event.event_id),
+      );
+      for (const event of live.events.slice(lastSaved + 1)) {
+        applyPersistedEvent(merged, { ...event, sequence: merged.lastSequence + 1 });
+      }
+      merged.status ??= live.status;
+      if (merged.status !== 'COMPLETED' && merged.status !== 'FAILED' && merged.status !== 'STOPPED') {
+        merged.streamingBuffers = live.streamingBuffers;
+        merged.thinkingBuffers = live.thinkingBuffers;
+      }
+      merged.replayComplete = true;
+      return { sessions: { ...state.sessions, [sessionId]: merged } };
+    });
+  },
+
   prependEvents(sessionId, events) {
     set((state) => {
       const existing = state.sessions[sessionId] ?? createEmptySession(sessionId);
@@ -461,6 +503,7 @@ export function buildTimeline(
   const rootItems: TimelineItem[] = [];
   const toolMap = new Map<string, MergedToolItem>();
   const retryIds = visibleRetryIds(events);
+  let sawInit = false;
 
   const appendToTarget = (item: TimelineItem, parentId?: string | null) => {
     if (parentId && toolMap.has(parentId)) {
@@ -538,6 +581,10 @@ export function buildTimeline(
       const subtype = systemSubtype(ev);
       if (HIDDEN_SYSTEM_SUBTYPES.has(subtype)) continue;
       if (RETRY_SYSTEM_SUBTYPES.has(subtype) && !retryIds.has(ev.event_id)) continue;
+      if (subtype === 'init') {
+        if (sawInit) continue;
+        sawInit = true;
+      }
     }
 
     const parentId = (ev.data as { parent_tool_use_id?: string | null }).parent_tool_use_id;

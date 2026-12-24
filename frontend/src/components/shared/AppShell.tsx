@@ -18,6 +18,7 @@ import { CommandPalette } from '@/components/immersive/CommandPalette';
 import { cn } from '@/lib/utils';
 import { getDesktop } from '@/platform/desktop';
 import { useDesktopLinks } from '@/platform/useDesktopLinks';
+import { useLocalSessionEvents } from '@/features/local/useLocalSessionEvents';
 import { PluginsDesktopDialog } from '@/features/plugins/PluginsDesktopDialog';
 import { useUiStore } from '@/stores/ui';
 import { useI18n } from '@/i18n';
@@ -74,6 +75,7 @@ function ToastViewport() {
 
 export function AppShell() {
   useDesktopLinks();
+  useLocalSessionEvents();
   const { t, locale } = useI18n();
   const { can, logout, authMode } = useAuth();
   const navigate = useNavigate();

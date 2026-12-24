@@ -47,6 +47,7 @@ interface ActiveLocalSession {
   pendingApprovals: Map<string, { requestId: string; approval: LocalApprovalRequest }>;
   pendingMcpAuth: Map<string, (result: { ok: true } | { ok: false; error: string }) => void>;
   uploadQueue: Array<{ client_event_id: string; type: string; data: Record<string, unknown>; created_at: string }>;
+  flushing?: Promise<void>;
   flushTimer: ReturnType<typeof setInterval> | null;
   sdkSessionId: string | null;
 }
@@ -247,20 +248,29 @@ function sendToRenderer(win: BrowserWindow, channel: string, payload: unknown): 
   }
 }
 
-async function flushEventQueue(session: ActiveLocalSession): Promise<void> {
-  if (session.uploadQueue.length === 0) return;
-  const batch = session.uploadQueue.splice(0, 50);
-  try {
-    const res = await serverApiFetch(`/sessions/${session.sessionId}/events`, {
-      method: 'POST',
-      body: { events: batch },
-    });
-    if (!res.ok && res.status >= 500) {
-      // Put back on transient server error, bounded to prevent unbounded growth
-      session.uploadQueue = [...batch, ...session.uploadQueue].slice(-300);
+function flushEventQueue(session: ActiveLocalSession): Promise<void> {
+  // The interval and turn_done can fire together. Keep just one writer so the
+  // server assigns sequence numbers in the same order as the live transcript.
+  session.flushing ??= drainEventQueue(session).finally(() => {
+    session.flushing = undefined;
+  });
+  return session.flushing;
+}
+
+async function drainEventQueue(session: ActiveLocalSession): Promise<void> {
+  while (session.uploadQueue.length) {
+    const batch = session.uploadQueue.splice(0, 50);
+    try {
+      const res = await serverApiFetch(`/sessions/${session.sessionId}/events`, {
+        method: 'POST',
+        body: { events: batch },
+      });
+      if (res.ok || (res.status < 500 && res.status !== 429)) continue;
+    } catch {
+      // Retry transport errors on the next timer tick.
     }
-  } catch {
     session.uploadQueue = [...batch, ...session.uploadQueue].slice(-300);
+    return;
   }
 }
 
@@ -303,9 +313,16 @@ export async function startLocalSession(
     return { ok: false, code: 'RUNTIME_MISSING', error: runtimeCheck.issues.join(' ') };
   }
 
-  // Stop existing host for this session if re-starting
-  if (sessions.has(params.sessionId)) {
-    await stopLocalSession(params.sessionId, false);
+  // Reopening the chat must keep the live host. Restarting it emits another init
+  // and dumps tool output back into the transcript.
+  const existing = sessions.get(params.sessionId);
+  if (existing) {
+    existing.window = window;
+    sendToRenderer(window, 'desktop:local-state', {
+      sessionId: params.sessionId,
+      state: 'connected',
+    });
+    return { ok: true };
   }
 
   // Obtain short-lived opaque device token directly in Main Process (never sent to renderer!)
@@ -372,7 +389,7 @@ export async function startLocalSession(
     if (!msg || typeof msg !== 'object') return;
 
     if (msg.type === 'ready') {
-      sendToRenderer(window, 'desktop:local-state', {
+      sendToRenderer(active.window, 'desktop:local-state', {
         sessionId: params.sessionId,
         state: msg.sdkAvailable ? 'connected' : 'error',
         error: msg.error,
@@ -387,7 +404,7 @@ export async function startLocalSession(
     }
 
     if (msg.type === 'event') {
-      sendToRenderer(window, 'desktop:local-event', msg.event);
+      sendToRenderer(active.window, 'desktop:local-event', msg.event);
       if (msg.persist) {
         active.uploadQueue.push({
           client_event_id: msg.event.event_id,
@@ -468,7 +485,7 @@ export async function startLocalSession(
           },
           created_at: new Date().toISOString(),
         };
-        sendToRenderer(window, 'desktop:local-event', deniedEv);
+        sendToRenderer(active.window, 'desktop:local-event', deniedEv);
         active.uploadQueue.push({
           client_event_id: deniedEv.event_id,
           type: deniedEv.type,
@@ -502,8 +519,8 @@ export async function startLocalSession(
         data: approval as unknown as Record<string, unknown>,
         created_at: new Date().toISOString(),
       };
-      sendToRenderer(window, 'desktop:local-event', reqEv);
-      sendToRenderer(window, 'desktop:local-event', {
+      sendToRenderer(active.window, 'desktop:local-event', reqEv);
+      sendToRenderer(active.window, 'desktop:local-event', {
         event_id: crypto.randomUUID(),
         session_id: active.sessionId,
         sequence: null,
@@ -511,7 +528,7 @@ export async function startLocalSession(
         data: { status: 'WAITING_FOR_APPROVAL', previous: 'RUNNING' },
         created_at: new Date().toISOString(),
       });
-      notifyAttention(window, msg.toolName);
+      notifyAttention(active.window, msg.toolName);
     }
   });
 
@@ -520,7 +537,7 @@ export async function startLocalSession(
     void flushEventQueue(active);
     if (sessions.get(params.sessionId) === active) {
       sessions.delete(params.sessionId);
-      sendToRenderer(window, 'desktop:local-state', {
+      sendToRenderer(active.window, 'desktop:local-state', {
         sessionId: params.sessionId,
         state: 'disconnected',
         exitCode: code,
