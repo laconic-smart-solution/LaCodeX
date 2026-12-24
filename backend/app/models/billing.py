@@ -1,4 +1,4 @@
-"""Payni checkouts that an admin confirms before credit is treated as received."""
+"""Payni checkouts and immediately received manual credit transactions."""
 
 from __future__ import annotations
 
@@ -23,6 +23,8 @@ class BillingPayment(UUIDPk, Timestamps, Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     currency: Mapped[str] = mapped_column(String(8))
     status: Mapped[str] = mapped_column(String(20), index=True)
+    # Oracle DATE columns do not retain the UTC offset of the submitted time.
+    timezone: Mapped[str | None] = mapped_column(String(64))
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     received_by: Mapped[uuid.UUID | None] = mapped_column(UUID, ForeignKey("users.id"), nullable=True)

@@ -139,7 +139,18 @@ export function UsagePage() {
         <ErrorState error={summaryQuery.error} onRetry={() => void summaryQuery.refetch()} />
       ) : data ? (
         <>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription>Credit balance</CardDescription>
+                <CardTitle className="text-2xl">
+                  {data.credit_balance_usd != null ? `$${data.credit_balance_usd}` : '—'}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                USD · Confirmed account top-ups
+              </CardContent>
+            </Card>
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>Today (Estimated)</CardDescription>

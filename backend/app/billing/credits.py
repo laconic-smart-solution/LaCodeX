@@ -1,0 +1,62 @@
+"""USD credits are backed by received transactions, independent of monthly limits."""
+
+import uuid
+from datetime import UTC, datetime
+from decimal import Decimal
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.audit.service import RequestContext, record_audit
+from app.billing.catalog import credit_charge
+from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
+from app.models import BillingPayment, User
+
+
+async def credit_balance(db: AsyncSession, user_id: uuid.UUID) -> Decimal:
+    total = await db.scalar(select(func.sum(BillingPayment.amount)).where(
+        BillingPayment.user_id == user_id,
+        BillingPayment.kind.in_(("manual_topup", "credit")),
+        BillingPayment.status == "RECEIVED",
+        BillingPayment.currency == "USD",
+    ))
+    return Decimal(total or 0).quantize(Decimal("0.01"))
+
+
+async def manual_topup(
+    db: AsyncSession, *, user_id: uuid.UUID, amount: Decimal, request_id: uuid.UUID,
+    admin_id: uuid.UUID | None, context: RequestContext | None = None,
+) -> BillingPayment:
+    try:
+        _, value = credit_charge(amount)
+    except ValueError as exc:
+        raise ValidationFailedError(str(exc)) from exc
+    if value != amount:
+        raise ValidationFailedError("Enter a USD amount with no more than two decimal places.")
+
+    # Serialize submissions for the recipient. A retry of the same request must
+    # return its original receipt without increasing the balance again.
+    if await db.scalar(select(User.id).where(User.id == user_id).with_for_update()) is None:
+        raise NotFoundError("User not found.")
+    reference = ("manual-" if admin_id else "batch-") + request_id.hex
+    previous = await db.scalar(select(BillingPayment).where(BillingPayment.reference == reference))
+    if previous is not None:
+        if (previous.user_id, previous.received_by, previous.amount) != (user_id, admin_id, value):
+            raise ConflictError("This top-up reference has already been used.")
+        return previous
+
+    now = datetime.now(UTC)
+    payment = BillingPayment(
+        user_id=user_id, reference=reference, kind="manual_topup", label="Manual top-up",
+        amount=value, currency="USD", status="RECEIVED", received_by=admin_id,
+        created_at=now, updated_at=now, received_at=now, timezone="UTC",
+    )
+    db.add(payment)
+    await record_audit(
+        db, "billing.manual_topup", actor_id=admin_id, actor_type="user" if admin_id else "system",
+        resource_type="user", resource_id=user_id, context=context,
+        details={"reference": reference, "amount": f"{value:.2f}", "currency": "USD",
+                 "created_at": now.isoformat(), "timezone": "UTC"},
+    )
+    await db.flush()
+    return payment

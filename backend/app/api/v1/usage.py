@@ -8,6 +8,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from app.api.deps import CurrentUser, UsageServiceDep
+from app.billing.credits import credit_balance
 from app.schemas.common import ERROR_RESPONSES, ORMModel, Page
 from app.usage.service import day_start, month_start
 
@@ -33,6 +34,7 @@ class UsageRecordOut(ORMModel):
 
 
 class UsageSummary(BaseModel):
+    credit_balance_usd: str
     today: dict
     month_to_date: dict
     budget: dict
@@ -44,6 +46,7 @@ class UsageSummary(BaseModel):
 @router.get("/me", response_model=UsageSummary, summary="My usage today / this month, and budget status")
 async def my_usage(user: CurrentUser, usage: UsageServiceDep, days: int = Query(30, ge=1, le=366)) -> UsageSummary:
     return UsageSummary(
+        credit_balance_usd=str(await credit_balance(usage.db, user.id)),
         today=(await usage.totals(user_id=user.id, since=day_start())).as_dict(),
         month_to_date=(await usage.totals(user_id=user.id, since=month_start())).as_dict(),
         budget=await usage.budget_status(user),

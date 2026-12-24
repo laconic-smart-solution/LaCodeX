@@ -172,6 +172,7 @@ export interface UsageDailyPoint extends UsageTotals {
 }
 
 export interface UsageSummaryTyped {
+  credit_balance_usd: string;
   today: UsageTotals;
   month_to_date: UsageTotals;
   budget: UsageBudget;

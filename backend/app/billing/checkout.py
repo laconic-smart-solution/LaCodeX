@@ -128,7 +128,7 @@ class CheckoutService:
                 select(BillingPayment)
                 .where(
                     BillingPayment.user_id == user_id,
-                    BillingPayment.kind == "credit",
+                    BillingPayment.kind.in_(("credit", "manual_topup")),
                     BillingPayment.status.in_(("PAID", "RECEIVED")),
                 )
                 .order_by(BillingPayment.created_at.desc())

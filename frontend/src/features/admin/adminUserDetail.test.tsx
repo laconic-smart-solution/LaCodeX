@@ -3,10 +3,13 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminSessionChatPage } from '@/features/admin/AdminSessionChatPage';
 import { AdminUserDetailPage } from '@/features/admin/AdminUserDetailPage';
 import { server } from '@/test/msw/server';
+
+const canWrite = vi.hoisted(() => vi.fn(() => true));
+vi.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ can: canWrite }) }));
 
 const user = {
   id: 'user-1',
@@ -80,7 +83,46 @@ function renderAdmin(path: string) {
 }
 
 describe('admin user detail', () => {
+  beforeEach(() => { canWrite.mockReturnValue(true); });
+
+  it('posts a manual credit and refreshes the receipt and balance', async () => {
+    const actor = userEvent.setup();
+    const payment = {
+      reference: 'manual-abc', kind: 'manual_topup', label: 'Manual top-up',
+      amount: '2.50', currency: 'USD', status: 'RECEIVED', timezone: 'UTC',
+      created_at: '2026-12-24T03:18:52Z', received_by: 'admin-1',
+    };
+    const bodies: unknown[] = [];
+    const empty = { items: [], total: 0, limit: 25, offset: 0 };
+    server.use(
+      http.get('/api/v1/admin/users/user-1', () => HttpResponse.json(user)),
+      http.get('/api/v1/admin/users/user-1/projects', () => HttpResponse.json(empty)),
+      http.get('/api/v1/admin/users/user-1/sessions', () => HttpResponse.json(empty)),
+      http.get('/api/v1/admin/users/user-1/activity', () => HttpResponse.json({
+        project_count: 0, session_count: 0, estimated_cost_usd: '0',
+        credit_balance_usd: bodies.length ? '12.50' : '10.00',
+      })),
+      http.get('/api/v1/admin/users/user-1/payments', () => HttpResponse.json(bodies.length ? [payment] : [])),
+      http.post('/api/v1/admin/users/user-1/manual-topups', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(payment);
+      }),
+    );
+    renderAdmin('/admin/users/user-1');
+    expect(await screen.findByText('$10.00')).toBeInTheDocument();
+    await actor.click(screen.getByRole('button', { name: 'Manual top-up' }));
+    const input = screen.getByLabelText('Amount (USD)');
+    await actor.type(input, '2.501');
+    expect(screen.getByRole('button', { name: 'Add credit' })).toBeDisabled();
+    await actor.type(input, '{Backspace}');
+    await actor.click(screen.getByRole('button', { name: 'Add $2.50' }));
+    expect(await screen.findByText('$12.50')).toBeInTheDocument();
+    expect(await screen.findByText('2026-12-24 03:18:52 UTC')).toBeInTheDocument();
+    expect(bodies).toEqual([{ amount: '2.50', request_id: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
+  });
+
   it('lists a user projects, sessions, and estimated session cost', async () => {
+    canWrite.mockReturnValue(false);
     server.use(
       http.get('/api/v1/admin/users/user-1', () => HttpResponse.json(user)),
       http.get('/api/v1/admin/users/user-1/activity', () =>
@@ -108,6 +150,7 @@ describe('admin user detail', () => {
     expect(screen.getAllByText(/\$0\.1234 est\./).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'View chat' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Billing & payments' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Manual top-up' })).not.toBeInTheDocument();
   });
 
   it('asks the admin to confirm a paid credit top-up', async () => {

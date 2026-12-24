@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.core.config import Settings
 from app.models import Base
 
-ALEMBIC_HEAD = "e5b02d1f8c33"
+ALEMBIC_HEAD = "f4ab7058c196"
 
 _VERSION_TABLE = text("select count(*) from user_tables where table_name = 'ALEMBIC_VERSION'")
 _VERSION = text("select max(version_num) from alembic_version")
@@ -38,6 +38,11 @@ def apply_oracle_schema(connection) -> bool:
     if oracle_revision(connection) == ALEMBIC_HEAD:
         return True
     Base.metadata.create_all(connection)
+    # create_all only handles missing tables, not new columns on existing ones.
+    if connection.execute(text(
+        "select count(*) from user_tab_columns where table_name = 'BILLING_PAYMENTS' and column_name = 'TIMEZONE'"
+    )).scalar_one() == 0:
+        connection.execute(text("alter table billing_payments add (timezone varchar2(64 char))"))
     connection.execute(_CREATE_VERSION)
     connection.execute(_CLEAR_VERSION)
     connection.execute(_STAMP_VERSION, {"version": ALEMBIC_HEAD})

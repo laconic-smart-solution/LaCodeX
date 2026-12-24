@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
 from app.api.deps import (
@@ -18,7 +20,9 @@ from app.api.deps import (
     require,
 )
 from app.audit.service import record_audit
+from app.billing.catalog import CREDIT_MAX, CREDIT_MIN
 from app.billing.checkout import CheckoutService
+from app.billing.credits import credit_balance, manual_topup
 from app.billing.payni import PayniClient
 from app.core.errors import NotFoundError
 from app.models import (
@@ -46,6 +50,12 @@ UsersReader = Annotated[User, Depends(require(Permission.USERS_READ))]
 UsersWriter = Annotated[User, Depends(require(Permission.USERS_WRITE))]
 
 
+class ManualTopUpIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    amount: Decimal = Field(ge=CREDIT_MIN, le=CREDIT_MAX, decimal_places=2, allow_inf_nan=False)
+    request_id: uuid.UUID
+
+
 class BillingPaymentOut(ORMModel):
     reference: str
     kind: str
@@ -55,10 +65,17 @@ class BillingPaymentOut(ORMModel):
     status: str
     paid_at: datetime | None
     received_at: datetime | None
+    received_by: uuid.UUID | None
     created_at: datetime
+    timezone: str | None
 
 
 def _payment_out(payment: BillingPayment) -> BillingPaymentOut:
+    def timestamp(value: datetime) -> datetime:
+        if value.tzinfo is None and payment.timezone == "UTC":
+            return value.replace(tzinfo=UTC)
+        return value
+
     return BillingPaymentOut(
         reference=payment.reference,
         kind=payment.kind,
@@ -67,8 +84,10 @@ def _payment_out(payment: BillingPayment) -> BillingPaymentOut:
         currency=payment.currency,
         status=payment.status,
         paid_at=payment.paid_at,
-        received_at=payment.received_at,
-        created_at=payment.created_at,
+        received_at=timestamp(payment.received_at) if payment.received_at else None,
+        received_by=payment.received_by,
+        created_at=timestamp(payment.created_at),
+        timezone=payment.timezone,
     )
 
 
@@ -158,6 +177,7 @@ async def admin_user_activity(user_id: uuid.UUID, db: DbDep, users: UserServiceD
     )
     return {
         "project_count": int(project_count or 0),
+        "credit_balance_usd": str(await credit_balance(db, user_id)),
         "session_count": int(session_count or 0),
         "estimated_cost_usd": str(cost or 0),
         "cost_note": "Estimated cost from each session. This is not an invoice.",
@@ -167,7 +187,7 @@ async def admin_user_activity(user_id: uuid.UUID, db: DbDep, users: UserServiceD
 @router.get(
     "/users/{user_id}/payments",
     response_model=list[BillingPaymentOut],
-    summary="A user's paid credit top-ups",
+    summary="A user's Payni and manual credit transactions",
 )
 async def admin_user_payments(
     user_id: uuid.UUID, db: DbDep, users: UserServiceDep, container: ContainerDep, _: UsersReader
@@ -175,6 +195,17 @@ async def admin_user_payments(
     await users.get(user_id)
     payments = await _checkout(container).list_credit_payments(db, user_id)
     return [_payment_out(payment) for payment in payments]
+
+
+@router.post("/users/{user_id}/manual-topups", response_model=BillingPaymentOut,
+             summary="Add USD credit to a user's account")
+async def admin_manual_topup(
+    user_id: uuid.UUID, body: ManualTopUpIn, db: DbDep, actor: UsersWriter, ctx: CtxDep,
+) -> BillingPaymentOut:
+    payment = await manual_topup(
+        db, user_id=user_id, amount=body.amount, request_id=body.request_id, admin_id=actor.id, context=ctx,
+    )
+    return _payment_out(payment)
 
 
 @router.post(

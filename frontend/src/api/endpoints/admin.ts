@@ -14,6 +14,7 @@ import type {
 } from '../types';
 
 export type AdminUserActivity = {
+  credit_balance_usd: string;
   project_count: number;
   session_count: number;
   estimated_cost_usd: string;
@@ -29,6 +30,8 @@ export type AdminBillingPayment = {
   status: string;
   paid_at: string | null;
   received_at: string | null;
+  received_by: string | null;
+  timezone: string | null;
   created_at: string;
 };
 
@@ -49,6 +52,12 @@ export const adminApi = {
   },
   userPayments(userId: string) {
     return apiFetch<AdminBillingPayment[]>(`/admin/users/${userId}/payments`);
+  },
+  manualTopUp(userId: string, amount: string, requestId: string) {
+    return apiFetch<AdminBillingPayment>(`/admin/users/${userId}/manual-topups`, {
+      method: 'POST',
+      body: { amount, request_id: requestId },
+    });
   },
   receivePayment(userId: string, reference: string) {
     return apiFetch<AdminBillingPayment>(`/admin/users/${userId}/payments/${reference}/receive`, {
