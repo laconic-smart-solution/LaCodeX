@@ -5,7 +5,7 @@ rem Linux and macOS installers cannot be made here. Use build.sh on those machin
 rem Unsigned, same as the GitHub workflow (CSC_IDENTITY_AUTO_DISCOVERY=false).
 rem
 rem Optional upload. Copy .env.example to .env in this folder.
-rem BUILD_ID is the folder name. When unset, the script uses the time (MMddHHmm).
+rem The packaged build number is also the publication folder.
 setlocal
 cd /d "%~dp0"
 if exist .env (
@@ -48,17 +48,19 @@ call npm run test:smoke || exit /b 1
 
 echo Building the Windows installer
 call npm run dist || exit /b 1
+set "BUILD_ID="
+for /f %%I in ('node -p "require('./static/build.json').build"') do set "BUILD_ID=%%I"
+if not defined BUILD_ID exit /b 1
 
 if "%FILE_SERVICE_URL%"=="" goto done
 if "%FILE_SERVICE_TOKEN%"=="" (
   echo FILE_SERVICE_URL is set but FILE_SERVICE_TOKEN is not. The installer was not uploaded.
   exit /b 1
 )
-if "%BUILD_ID%"=="" for /f %%I in ('powershell -NoProfile -Command "Get-Date -Format MMddHHmm"') do set "BUILD_ID=%%I"
 
 echo Uploading installers to %FILE_SERVICE_URL% as build %BUILD_ID%
 set "FOUND=0"
-for %%F in (release\*.exe) do (
+for %%F in (release\%BUILD_ID%\*.exe) do (
   echo Uploading %%~nxF
   curl --fail --silent --show-error --retry 3 -H "Authorization: Bearer %FILE_SERVICE_TOKEN%" -F "folderPath=lacodex/desktop/%BUILD_ID%" -F "file=@%%F;filename=%%~nxF" "%FILE_SERVICE_URL%/api/file/v1/installer" || exit /b 1
   echo.
@@ -71,5 +73,5 @@ if "%FOUND%"=="0" (
 
 :done
 echo.
-echo Windows installer is in desktop\release
+echo Windows installer is in desktop\release\%BUILD_ID%
 endlocal

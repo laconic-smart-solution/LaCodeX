@@ -22,6 +22,7 @@ import {
   getLocalDiff,
   getLocalFileContent,
   getLocalImageContent,
+  hasPendingLocalWork,
   getLocalFiles,
   interruptLocalSession,
   pickProjectFolder,
@@ -48,7 +49,7 @@ import {
 import { addGrant, handlePcRequest, listGrants, removeGrant } from './pc/access';
 import { handleScheme, registerScheme } from './protocol';
 import { loadDesktopSettings, saveDesktopSettings } from './desktopSettings';
-import { applyUpdate, checkForUpdate, startUpdateChecks, updateStatus } from './update';
+import { applyUpdate, cancelUpdateQuit, checkAfterSignIn, checkForUpdate, resetUpdates, startUpdateChecks, updateStatus } from './update';
 import { clearToken, getServerUrl, loadToken, saveToken, setServerUrl } from './store';
 import {
   APP_ORIGIN,
@@ -165,6 +166,12 @@ function lockDownContents(): void {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
   };
   app.on('web-contents-created', (_event, contents) => {
+    contents.on('will-prevent-unload', () => {
+      if (quitting && isAppUrl(contents.getURL())) {
+        quitting = false;
+        cancelUpdateQuit();
+      }
+    });
     contents.setWindowOpenHandler(({ url }) => {
       if (isPreviewContents(contents)) return { action: 'deny' };
       openOutside(url);
@@ -220,9 +227,11 @@ function registerIpc(): void {
         ? data.refreshToken
         : null;
     saveToken({ token: data.token, expiresAt: data.expiresAt, refreshToken });
+    checkAfterSignIn();
   });
   ipcMain.on('desktop:clear-token', (event) => {
     if (fromApp(event)) {
+      resetUpdates();
       stopAllLocalSessionsSync();
       clearToken();
     }
@@ -262,7 +271,8 @@ function registerIpc(): void {
     if (fromApp(event)) void checkForUpdate(true);
   });
   ipcMain.handle('desktop:update-status', (event) => (fromApp(event) ? updateStatus() : { state: 'idle', build: 0, current: 0 }));
-  ipcMain.handle('desktop:update-apply', (event) => (fromApp(event) ? applyUpdate() : { ok: false, error: 'Not allowed' }));
+  ipcMain.handle('desktop:update-apply', (event) =>
+    fromApp(event) ? applyUpdate(hasPendingLocalWork) : { ok: false, error: 'Not allowed' });
   ipcMain.handle('desktop:open-window', (event, route: unknown) => {
     if (!fromApp(event) || typeof route !== 'string') return { ok: false };
     if (!route.startsWith('/') || route.startsWith('//') || route.includes('\\') || route.length > 500) {
@@ -330,6 +340,7 @@ function registerIpc(): void {
     if (!asker(event) || typeof sessionId !== 'string' || typeof content !== 'string') {
       return { ok: false, error: 'Bad request' };
     }
+    if (updateStatus().state === 'installing') return { ok: false, error: 'Restarting to install an update.' };
     return sendLocalPrompt(sessionId, content, files);
   });
   ipcMain.handle('desktop:mcp-list', (event) => (asker(event) ? listMcpSummaries() : []));
@@ -417,6 +428,7 @@ function registerIpc(): void {
     } catch {
       return { ok: false, error: `Cannot reach ${server}. Check the address and your network.` };
     }
+    if (server !== getServerUrl()) resetUpdates();
     setServerUrl(server);
     void window?.loadURL(`${APP_ORIGIN}/`);
     return { ok: true };
@@ -509,8 +521,8 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('before-quit', () => {
     quitting = true;
-    stopAllLocalSessionsSync();
   });
+  app.on('will-quit', stopAllLocalSessionsSync);
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });

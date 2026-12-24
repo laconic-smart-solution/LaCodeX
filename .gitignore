@@ -28,6 +28,7 @@ Thumbs.db
 # desktop
 desktop/node_modules/
 desktop/dist/
+desktop/static/build.json
 desktop/release/
 desktop/.smoke-share-*/
 

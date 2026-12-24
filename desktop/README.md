@@ -33,14 +33,26 @@ Running Claude Code on this computer, a local terminal, browser tabs and compute
 
 The window only loads files shipped inside the app, from `app://laconic`. The desktop app sends
 `/api` requests to your server itself, and WebSockets go to it directly. The server needs no changes.
-Reload shortcuts are turned off. A packaged app checks for a newer installer on start and every
-4 hours, then offers to download and open it. **File → Check for updates…** does the same check.
+Reload shortcuts are turned off.
 Clicking a chat link opens it in the right-side Preview panel. Clicking a file path opens that file
 in the same panel.
 
 When the server has `MCP_CONNECT_PROXY_URL` and `MCP_CONNECT_PROXY_PASSWORD`, MCP sign-in opens in
 an app window and Claude's MCP requests leave through that company tunnel. Closing the app stops
 that tunnel use. The user's normal browser stays on their own IP.
+
+## Desktop updates
+
+The installed app checks for a new build at startup, after sign-in when due, and every four
+hours. Updates require a signed-in user and HTTPS, except on loopback. Background checks
+download quietly. **File → Check for updates…** reports the result or an error.
+
+On Windows, finish active local chats and let them sync, then click **Restart** in the sidebar.
+The helper checks the download against the SHA-256 digest recorded during transfer, waits for
+the app to exit, runs the installer silently, and reopens the app. The digest detects changes
+after download. It does not authenticate the publisher. If a check or restart fails, use
+**File → Check for updates…** to retry. On macOS and Linux, **Show installer** reveals the
+download for manual installation.
 
 Gmail, Drive, Sheets, and Calendar need `GOOGLE_MCP_CLIENT_ID` and `GOOGLE_MCP_CLIENT_SECRET` on the
 server. Create a Google Web OAuth client, select **Use this client for an AI-powered agent**, and add
@@ -71,9 +83,14 @@ npm start
 npm run dist
 ```
 
-The result is in `desktop/release/`. The **Desktop app** GitHub workflow builds the
-macOS, Linux, and Windows installers. `build.bat` still builds the Windows installer
-on a local Windows machine.
+The result is in `desktop/release/<build>/`. Packaging writes the same build number to
+`static/build.json` and the output folder. The default is Unix time in milliseconds.
+The **Desktop app** workflow shares one `BUILD_ID` across platforms. If you override it,
+use a unique positive integer greater than the last published build.
+
+Windows builds compile the updater with the .NET Framework 4 C# compiler included with
+Windows. Use `build.bat` on Windows or `build.sh` on macOS and Linux to build and
+optionally upload the current build when file-service credentials are configured.
 
 Installers are not signed with an Apple Developer ID or a Windows Authenticode certificate.
 macOS still asks the user to allow the app in Privacy & Security, and Windows SmartScreen

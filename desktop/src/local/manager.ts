@@ -43,6 +43,7 @@ interface ActiveLocalSession {
   permissionMode: LocalPermissionMode;
   allowAcceptEdits: boolean;
   child: UtilityProcess;
+  activeTurns: number;
   window: BrowserWindow;
   pendingApprovals: Map<string, { requestId: string; approval: LocalApprovalRequest }>;
   pendingMcpAuth: Map<string, (result: { ok: true } | { ok: false; error: string }) => void>;
@@ -53,6 +54,12 @@ interface ActiveLocalSession {
 }
 
 const sessions = new Map<string, ActiveLocalSession>();
+
+export function hasPendingLocalWork(): boolean {
+  return [...sessions.values()].some((s) =>
+    s.activeTurns > 0 || s.pendingApprovals.size > 0 || s.pendingMcpAuth.size > 0 ||
+    s.uploadQueue.length > 0 || Boolean(s.flushing));
+}
 const blocked = () => blockedFolders(app.getPath('home'), process.env, [app.getPath('userData')]);
 
 function killProcessTree(pid: number | undefined): void {
@@ -370,6 +377,7 @@ export async function startLocalSession(
     permissionMode: permMode,
     allowAcceptEdits: params.allowAcceptEdits,
     child,
+    activeTurns: 0,
     window,
     pendingApprovals: new Map(),
     pendingMcpAuth: new Map(),
@@ -417,6 +425,7 @@ export async function startLocalSession(
     }
 
     if (msg.type === 'turn_done') {
+      active.activeTurns = Math.max(0, active.activeTurns - 1);
       rememberSessionMcpOAuth(active.sessionId);
       void flushEventQueue(active);
       return;
@@ -612,14 +621,20 @@ export async function sendLocalPrompt(
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Could not save the files.' };
   }
-  await loadGoogleMcpAuth();
-  active.child.postMessage({
-    type: 'prompt',
-    content,
-    commandId: crypto.randomUUID(),
-    attachments,
-    mcpServers: mcpServersForPrompt(),
-  } satisfies MainToHostMessage);
+  active.activeTurns++;
+  try {
+    await loadGoogleMcpAuth();
+    active.child.postMessage({
+      type: 'prompt',
+      content,
+      commandId: crypto.randomUUID(),
+      attachments,
+      mcpServers: mcpServersForPrompt(),
+    } satisfies MainToHostMessage);
+  } catch (err) {
+    active.activeTurns--;
+    throw err;
+  }
   return { ok: true };
 }
 

@@ -18,9 +18,19 @@ permissions:
   contents: read
 
 jobs:
+  release_number:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.stamp.outputs.build }}
+    steps:
+      - id: stamp
+        run: echo "build=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+
   macos:
+    needs: release_number
     runs-on: macos-latest
     env:
+      BUILD_ID: ${{ needs.release_number.outputs.build }}
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
@@ -43,11 +53,6 @@ jobs:
       - name: Smoke test
         run: npm run test:smoke
         working-directory: desktop
-      - name: Record the desktop build number
-        shell: bash
-        working-directory: desktop
-        run: |
-          node -e "require('fs').writeFileSync('static/build.json', JSON.stringify({ build: Number(process.env.GITHUB_RUN_NUMBER) || 0 }))"
       - run: npm run dist
         working-directory: desktop
       # Installers go to file-service. Pull requests build and test but never publish.
@@ -64,7 +69,7 @@ jobs:
             exit 1
           fi
           count=0
-          for f in desktop/release/*.dmg desktop/release/*.zip; do
+          for f in desktop/release/"$BUILD_ID"/*.dmg desktop/release/"$BUILD_ID"/*.zip; do
             [ -f "$f" ] || continue
             name=$(basename "$f")
             echo "Uploading $name"
@@ -73,7 +78,7 @@ jobs:
             for attempt in 1 2 3; do
               code=$(curl -sS --show-error --http1.1 -H "Expect:" \
                 -H "Authorization: Bearer $FILE_SERVICE_TOKEN" \
-                -F "folderPath=lacodex/desktop/$GITHUB_RUN_NUMBER" \
+                -F "folderPath=lacodex/desktop/$BUILD_ID" \
                 -F "file=@${f};filename=${name}" \
                 -o "$body" -w "%{http_code}" \
                 "${FILE_SERVICE_URL%/}/api/file/v1/installer" || true)
@@ -99,8 +104,10 @@ jobs:
           fi
 
   linux:
+    needs: release_number
     runs-on: ubuntu-latest
     env:
+      BUILD_ID: ${{ needs.release_number.outputs.build }}
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
@@ -122,11 +129,6 @@ jobs:
       - name: Smoke test
         run: xvfb-run -a npm run test:smoke
         working-directory: desktop
-      - name: Record the desktop build number
-        shell: bash
-        working-directory: desktop
-        run: |
-          node -e "require('fs').writeFileSync('static/build.json', JSON.stringify({ build: Number(process.env.GITHUB_RUN_NUMBER) || 0 }))"
       - run: npm run dist
         working-directory: desktop
       # Installers go to file-service. Pull requests build and test but never publish.
@@ -143,7 +145,7 @@ jobs:
             exit 1
           fi
           count=0
-          for f in desktop/release/*.AppImage desktop/release/*.deb; do
+          for f in desktop/release/"$BUILD_ID"/*.AppImage desktop/release/"$BUILD_ID"/*.deb; do
             [ -f "$f" ] || continue
             name=$(basename "$f")
             echo "Uploading $name"
@@ -152,7 +154,7 @@ jobs:
             for attempt in 1 2 3; do
               code=$(curl -sS --show-error --http1.1 -H "Expect:" \
                 -H "Authorization: Bearer $FILE_SERVICE_TOKEN" \
-                -F "folderPath=lacodex/desktop/$GITHUB_RUN_NUMBER" \
+                -F "folderPath=lacodex/desktop/$BUILD_ID" \
                 -F "file=@${f};filename=${name}" \
                 -o "$body" -w "%{http_code}" \
                 "${FILE_SERVICE_URL%/}/api/file/v1/installer" || true)
@@ -178,8 +180,10 @@ jobs:
           fi
 
   windows:
+    needs: release_number
     runs-on: windows-latest
     env:
+      BUILD_ID: ${{ needs.release_number.outputs.build }}
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
@@ -199,11 +203,6 @@ jobs:
       - name: Smoke test
         run: npm run test:smoke
         working-directory: desktop
-      - name: Record the desktop build number
-        shell: bash
-        working-directory: desktop
-        run: |
-          node -e "require('fs').writeFileSync('static/build.json', JSON.stringify({ build: Number(process.env.GITHUB_RUN_NUMBER) || 0 }))"
       - run: npm run dist
         working-directory: desktop
       # Installers go to file-service. Pull requests build and test but never publish.
@@ -220,7 +219,7 @@ jobs:
             exit 1
           fi
           count=0
-          for f in desktop/release/*.exe; do
+          for f in desktop/release/"$BUILD_ID"/*.exe; do
             [ -f "$f" ] || continue
             name=$(basename "$f")
             echo "Uploading $name"
@@ -229,7 +228,7 @@ jobs:
             for attempt in 1 2 3; do
               code=$(curl -sS --show-error --http1.1 -H "Expect:" \
                 -H "Authorization: Bearer $FILE_SERVICE_TOKEN" \
-                -F "folderPath=lacodex/desktop/$GITHUB_RUN_NUMBER" \
+                -F "folderPath=lacodex/desktop/$BUILD_ID" \
                 -F "file=@${f};filename=${name}" \
                 -o "$body" -w "%{http_code}" \
                 "${FILE_SERVICE_URL%/}/api/file/v1/installer" || true)

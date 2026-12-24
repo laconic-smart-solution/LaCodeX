@@ -6,7 +6,7 @@
 # Unsigned, same as the GitHub workflow.
 #
 # Optional upload. Copy .env.example to .env, or export FILE_SERVICE_URL and FILE_SERVICE_TOKEN.
-# BUILD_ID is the folder name. When unset, the script uses the time (MMddHHmm).
+# The packaged build number is also the publication folder.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -69,10 +69,11 @@ fi
 
 echo "Building the installer"
 npm run dist
+build_id="$(node -p "require('./static/build.json').build")"
 
 if [[ -z "${FILE_SERVICE_URL:-}" ]]; then
   echo
-  echo "Installers are in desktop/release"
+  echo "Installers are in desktop/release/${build_id}"
   exit 0
 fi
 if [[ -z "${FILE_SERVICE_TOKEN:-}" ]]; then
@@ -80,12 +81,11 @@ if [[ -z "${FILE_SERVICE_TOKEN:-}" ]]; then
   exit 1
 fi
 
-build_id="${BUILD_ID:-$(date +%m%d%H%M)}"
 base="${FILE_SERVICE_URL%/}"
 count=0
 
 echo "Uploading installers to ${base} as build ${build_id}"
-for f in release/*.dmg release/*.zip release/*.AppImage release/*.deb; do
+for f in "release/${build_id}"/*.{dmg,zip,AppImage,deb}; do
   [[ -f "$f" ]] || continue
   name="$(basename "$f")"
   echo "Uploading ${name}"

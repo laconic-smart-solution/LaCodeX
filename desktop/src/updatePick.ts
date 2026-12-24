@@ -6,8 +6,9 @@ export interface InstallerFile {
 }
 
 export function installerBuild(relativePath: string): number {
-  const match = /^lacodex\/desktop\/(\d+)\//.exec(relativePath.replace(/\\/g, '/'));
-  return match ? Number(match[1]) : 0;
+  const match = /^lacodex\/desktop\/(\d+)\/[^/]+$/.exec(relativePath.replace(/\\/g, '/'));
+  const build = match ? Number(match[1]) : 0;
+  return Number.isSafeInteger(build) ? build : 0;
 }
 
 export function preferredExtensions(platform: NodeJS.Platform): string[] {
@@ -18,7 +19,11 @@ export function preferredExtensions(platform: NodeJS.Platform): string[] {
 
 export function newestInstaller(files: InstallerFile[], platform: NodeJS.Platform): InstallerFile | null {
   const wanted = preferredExtensions(platform);
-  const matches = files.filter((file) => wanted.some((ext) => file.originalFileName.toLowerCase().endsWith(ext)));
+  const matches = files.filter((file) =>
+    typeof file?.relativePath === 'string' && installerBuild(file.relativePath) > 0 &&
+    typeof file.originalFileName === 'string' && wanted.some((ext) =>
+      file.originalFileName.toLowerCase().endsWith(ext) && file.relativePath.toLowerCase().endsWith(ext)),
+  );
   matches.sort(
     (a, b) => installerBuild(b.relativePath) - installerBuild(a.relativePath) || (b.modifiedAt ?? '').localeCompare(a.modifiedAt ?? ''),
   );

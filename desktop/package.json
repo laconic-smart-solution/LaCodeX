@@ -8,7 +8,7 @@
   "homepage": "https://github.com/laconic-smart-solution/LaCodeX",
   "main": "dist/main.js",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/build-helper.cjs",
     "build:web": "cd ../frontend && yarn build",
     "start": "npm run build && electron .",
     "test": "npm run build && node scripts/run-tests.cjs",

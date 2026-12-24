@@ -10,6 +10,7 @@ files:
   - package.json
   - product-version.json
 asarUnpack:
+  - dist/UpdateHelper.exe
   - node_modules/@anthropic-ai/claude-agent-sdk/**
   - node_modules/@anthropic-ai/claude-agent-sdk-*/**
 extraResources:
