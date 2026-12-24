@@ -23,7 +23,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { formatEstimatedUsd, formatShortDate } from '@/lib/utils';
+import { formatCreditUsd, formatEstimatedUsd, formatShortDate } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui';
 
 const PAGE_SIZE = 25;
@@ -298,7 +298,7 @@ export function AdminUserDetailPage() {
             <div className="text-right">
               <div className="text-xs text-muted-foreground">Credit balance</div>
               <div className="text-xl font-semibold tabular-nums">
-                {activityQuery.data?.credit_balance_usd != null ? `$${activityQuery.data.credit_balance_usd}` : '—'}
+                {formatCreditUsd(activityQuery.data?.credit_balance_usd)}
               </div>
             </div>
             {canWrite && (

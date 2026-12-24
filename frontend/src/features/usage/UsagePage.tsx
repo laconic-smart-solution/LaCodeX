@@ -25,7 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { SelectNative } from '@/components/ui/select-native';
-import { formatDateTime, formatEstimatedUsd, formatNumber } from '@/lib/utils';
+import { formatCreditUsd, formatDateTime, formatEstimatedUsd, formatNumber } from '@/lib/utils';
 
 const HISTORY_LIMIT = 25;
 
@@ -144,11 +144,11 @@ export function UsagePage() {
               <CardHeader className="pb-2">
                 <CardDescription>Credit balance</CardDescription>
                 <CardTitle className="text-2xl">
-                  {data.credit_balance_usd != null ? `$${data.credit_balance_usd}` : '—'}
+                  {formatCreditUsd(data.credit_balance_usd)}
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                USD · Confirmed account top-ups
+                USD · Top-ups minus usage since your first top-up
               </CardContent>
             </Card>
             <Card>

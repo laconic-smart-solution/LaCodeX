@@ -1,26 +1,59 @@
-"""USD credits are backed by received transactions, independent of monthly limits."""
+"""USD credits: received top-ups minus usage since the first one, independent of monthly limits."""
 
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.service import RequestContext, record_audit
 from app.billing.catalog import credit_charge
-from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
-from app.models import BillingPayment, User
+from app.core.errors import ConflictError, InsufficientCreditError, NotFoundError, ValidationFailedError
+from app.models import BillingPayment, UsageRecord, User
+
+
+@dataclass(frozen=True)
+class CreditStatus:
+    balance: Decimal
+    # Only accounts that have topped up are limited by credit. Everyone else
+    # stays on the monthly budget alone.
+    exhausted: bool
+
+
+async def credit_status(db: AsyncSession, user_id: uuid.UUID) -> CreditStatus:
+    total, first = (await db.execute(
+        select(func.sum(BillingPayment.amount), func.min(BillingPayment.received_at)).where(
+            BillingPayment.user_id == user_id,
+            BillingPayment.kind.in_(("manual_topup", "credit")),
+            BillingPayment.status == "RECEIVED",
+            BillingPayment.currency == "USD",
+        )
+    )).one()
+    if first is None:
+        return CreditStatus(Decimal(total or 0).quantize(Decimal("0.01")), exhausted=False)
+    if first.tzinfo is None:
+        first = first.replace(tzinfo=UTC)
+    used = await db.scalar(select(func.sum(UsageRecord.estimated_cost_usd)).where(
+        UsageRecord.user_id == user_id, UsageRecord.occurred_at >= first,
+    ))
+    # Round down so an account shown as $0.00 is also treated as empty.
+    balance = (Decimal(total or 0) - Decimal(used or 0)).quantize(Decimal("0.01"), rounding=ROUND_FLOOR)
+    return CreditStatus(balance, exhausted=balance <= 0)
 
 
 async def credit_balance(db: AsyncSession, user_id: uuid.UUID) -> Decimal:
-    total = await db.scalar(select(func.sum(BillingPayment.amount)).where(
-        BillingPayment.user_id == user_id,
-        BillingPayment.kind.in_(("manual_topup", "credit")),
-        BillingPayment.status == "RECEIVED",
-        BillingPayment.currency == "USD",
-    ))
-    return Decimal(total or 0).quantize(Decimal("0.01"))
+    return (await credit_status(db, user_id)).balance
+
+
+async def ensure_credit(db: AsyncSession, user_id: uuid.UUID) -> None:
+    credit = await credit_status(db, user_id)
+    if credit.exhausted:
+        raise InsufficientCreditError(
+            "Your credit has run out. Please top up to continue.",
+            details={"credit_balance_usd": str(credit.balance)},
+        )
 
 
 async def manual_topup(

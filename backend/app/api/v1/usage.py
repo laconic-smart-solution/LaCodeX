@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from app.api.deps import CurrentUser, UsageServiceDep
-from app.billing.credits import credit_balance
+from app.billing.credits import credit_balance, credit_status
 from app.schemas.common import ERROR_RESPONSES, ORMModel, Page
 from app.usage.service import day_start, month_start
 
@@ -41,6 +41,17 @@ class UsageSummary(BaseModel):
     daily: list[dict]
     cost_note: str = ("Token counts are reported by the provider. Costs are estimates computed from list prices "
                       "(cost_source) and may differ from invoiced amounts.")
+
+
+class CreditOut(BaseModel):
+    credit_balance_usd: str
+    exhausted: bool
+
+
+@router.get("/credit", response_model=CreditOut, summary="My credit balance and whether it has run out")
+async def my_credit(user: CurrentUser, usage: UsageServiceDep) -> CreditOut:
+    credit = await credit_status(usage.db, user.id)
+    return CreditOut(credit_balance_usd=str(credit.balance), exhausted=credit.exhausted)
 
 
 @router.get("/me", response_model=UsageSummary, summary="My usage today / this month, and budget status")

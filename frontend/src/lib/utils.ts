@@ -32,6 +32,14 @@ export function formatEstimatedUsd(value: string | number | null | undefined): s
   }).format(num);
 }
 
+/** Credit balances can dip just below zero, because a running reply is allowed to finish. */
+export function formatCreditUsd(value: string | null | undefined): string {
+  if (value == null) return '—';
+  const num = Number.parseFloat(value);
+  if (!Number.isFinite(num)) return '—';
+  return `${num < 0 ? '-' : ''}$${Math.abs(num).toFixed(2)}`;
+}
+
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   try {

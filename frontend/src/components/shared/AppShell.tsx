@@ -20,6 +20,7 @@ import { getDesktop } from '@/platform/desktop';
 import { useDesktopLinks } from '@/platform/useDesktopLinks';
 import { useLocalSessionEvents } from '@/features/local/useLocalSessionEvents';
 import { PluginsDesktopDialog } from '@/features/plugins/PluginsDesktopDialog';
+import { TopUpDialog } from '@/features/usage/TopUpDialog';
 import { useUiStore } from '@/stores/ui';
 import { useI18n } from '@/i18n';
 import { CopyId } from './CopyId';
@@ -213,6 +214,7 @@ export function AppShell() {
       <PluginsDesktopDialog open={pluginsGateOpen} onOpenChange={setPluginsGateOpen} />
       <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <TopUpDialog />
       <ToastViewport />
     </div>
   );

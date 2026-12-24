@@ -67,6 +67,12 @@ class QuotaExceededError(AppError):
     code = "QUOTA_EXCEEDED"
 
 
+class InsufficientCreditError(AppError):
+    # 402, not 429: Claude Code retries 429 responses, and waiting does not add credit.
+    status_code = 402
+    code = "CREDIT_EXHAUSTED"
+
+
 class RateLimitedError(AppError):
     status_code = 429
     code = "RATE_LIMITED"

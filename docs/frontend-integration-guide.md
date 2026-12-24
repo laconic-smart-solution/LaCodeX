@@ -57,7 +57,7 @@ frame with `code` and `message`.
 | `{"type":"ping"}` | `{"type":"ws.pong","data":{}}` |
 
 Errors in handling a frame produce `{"type":"ws.error","data":{"code","message","details"}}` and
-the connection stays open (`BUDGET_EXCEEDED`, `APPROVAL_PENDING`, `SESSION_STOPPED`, `BAD_FRAME`,
+the connection stays open (`CREDIT_EXHAUSTED`, `BUDGET_EXCEEDED`, `APPROVAL_PENDING`, `SESSION_STOPPED`, `BAD_FRAME`,
 `RATE_LIMITED`, …). Everything is also available over REST, so a UI may use REST for commands and
 the WebSocket only for events.
 

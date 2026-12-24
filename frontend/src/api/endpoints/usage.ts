@@ -1,9 +1,12 @@
 import { apiFetch } from '../client';
-import type { Page, UsageRecordOut, UsageSummaryTyped } from '../types';
+import type { CreditOut, Page, UsageRecordOut, UsageSummaryTyped } from '../types';
 
 export const usageApi = {
   me(days = 30) {
     return apiFetch<UsageSummaryTyped>('/usage/me', { query: { days } });
+  },
+  credit() {
+    return apiFetch<CreditOut>('/usage/credit', { timeoutMs: 5_000, suppressGlobalError: true });
   },
   history(params?: {
     since?: string;

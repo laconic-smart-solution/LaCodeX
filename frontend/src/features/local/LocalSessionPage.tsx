@@ -62,6 +62,7 @@ import {
   type LocalPermissionMode,
   type LocalTreeNode,
 } from '@/platform/desktop';
+import { checkCredit } from '@/features/usage/credit';
 import { connectQuery } from './connectQuery';
 import { mentionedServers } from './mentionedServers';
 import { useLocalHistory } from './useLocalSessionEvents';
@@ -525,6 +526,12 @@ export function LocalSessionPage() {
     setPrompt('');
     attach.clear();
     if (useSettingsStore.getState().scrollToBottomOnSend) setStickToBottom(true);
+    // The agent runs on this computer, so ask the server about credit before starting a turn.
+    if (content !== '/mcp' && !(await checkCredit())) {
+      setPrompt(content);
+      attach.setItems(pending);
+      return;
+    }
     const files = await Promise.all(
       pending.map(async (i) => ({
         name: safeFileName(i.file.name),

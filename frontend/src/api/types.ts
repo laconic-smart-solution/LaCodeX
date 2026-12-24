@@ -171,6 +171,11 @@ export interface UsageDailyPoint extends UsageTotals {
   day: string;
 }
 
+export interface CreditOut {
+  credit_balance_usd: string;
+  exhausted: boolean;
+}
+
 export interface UsageSummaryTyped {
   credit_balance_usd: string;
   today: UsageTotals;

@@ -99,6 +99,7 @@ interface UiState {
   toasts: ToastItem[];
   sockets: Record<string, SocketConnectionState>;
   serviceBanner: ServiceBannerState | null;
+  topUpOpen: boolean;
 
   setTheme: (mode: ThemeMode) => void;
   setLocale: (locale: Locale) => void;
@@ -111,6 +112,7 @@ interface UiState {
   setSocketState: (key: string, state: SocketConnectionState) => void;
   removeSocketState: (key: string) => void;
   setServiceBanner: (banner: ServiceBannerState | null) => void;
+  setTopUpOpen: (open: boolean) => void;
 }
 
 let toastSeq = 0;
@@ -124,6 +126,7 @@ export const useUiStore = create<UiState>((set) => ({
   toasts: [],
   sockets: {},
   serviceBanner: null,
+  topUpOpen: false,
 
   setTheme(mode) {
     if (typeof window !== 'undefined') {
@@ -209,5 +212,9 @@ export const useUiStore = create<UiState>((set) => ({
 
   setServiceBanner(banner) {
     set({ serviceBanner: banner });
+  },
+
+  setTopUpOpen(open) {
+    set({ topUpOpen: open });
   },
 }));

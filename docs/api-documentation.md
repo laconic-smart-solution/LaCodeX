@@ -41,6 +41,7 @@ Every error has the same shape and an `X-Request-ID` response header:
 | 404 | `NOT_FOUND` (also returned for resources owned by someone else) |
 | 409 | `CONFLICT`, `ETAG_MISMATCH`, `NOT_RESUMABLE`, `SESSION_STOPPED`, `APPROVAL_PENDING`, `GIT_ERROR`, `NOT_A_REPOSITORY` |
 | 422 | `VALIDATION_FAILED` (`details` lists field errors), `BINARY_FILE` |
+| 402 | `CREDIT_EXHAUSTED` |
 | 429 | `RATE_LIMITED`, `QUOTA_EXCEEDED`, `BUDGET_EXCEEDED` |
 | 503 | `SERVICE_UNAVAILABLE`, `RUNTIME_BUSY`, `RUNTIME_ISOLATION_REQUIRED`, `GATEWAY_UNAVAILABLE`, `GATEWAY_NOT_CONFIGURED`, `GATEWAY_ERROR`, `GITHUB_NOT_CONFIGURED`, `GITHUB_UNAVAILABLE`, `GITHUB_ERROR`, `GIT_TIMEOUT` |
 
@@ -148,6 +149,7 @@ GitHub endpoints return `GITHUB_NOT_CONFIGURED` until `GITHUB_APP_ID` and
 
 | Method | Path | Perm | Description |
 |---|---|---|---|
+| GET | `/usage/credit` | auth | Credit balance (top-ups minus usage since the first top-up) and whether it has run out |
 | GET | `/usage/me` | auth | Today / month-to-date tokens and estimated cost, budget status |
 | GET | `/usage/history?since&until&session_id&limit&offset` | auth | Own usage records |
 

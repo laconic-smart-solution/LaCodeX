@@ -25,6 +25,7 @@ export const queryKeys = {
   githubConnections: ['github', 'connections'] as const,
   githubRepos: (connectionId: string) => ['github', 'connections', connectionId, 'repos'] as const,
   plugins: (params: { q?: string; kind?: string; page?: string }) => ['plugins', params] as const,
+  usageCredit: ['usage', 'credit'] as const,
   usageMe: (days = 30) => ['usage', 'me', days] as const,
   usageHistory: (params: Record<string, unknown>) => ['usage', 'history', params] as const,
   adminDashboard: ['admin', 'dashboard'] as const,

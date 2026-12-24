@@ -31,6 +31,7 @@ from fastapi.responses import Response, StreamingResponse
 from sqlalchemy import select
 
 from app.audit.service import RequestContext, record_audit
+from app.billing.credits import ensure_credit
 from app.core.container import Container
 from app.core.errors import (
     AuthenticationError,
@@ -168,6 +169,7 @@ class LLMProxyService:
                 )
 
             if require_budget:
+                await ensure_credit(db, user.id)
                 budget = await UsageService(db, self.settings).budget_status(user)
                 if budget["exceeded"]:
                     raise QuotaExceededError(

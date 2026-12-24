@@ -13,6 +13,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.service import RequestContext, record_audit
+from app.billing.credits import ensure_credit
 from app.claude.attachments import prompt_with_attachments
 from app.claude.events import ClaudeEventService, EventType
 from app.claude.permissions import ClaudePermissionService
@@ -355,6 +356,7 @@ class ClaudeAgentService:
             raise ConflictError("Session is stopped; resume it first", code="SESSION_STOPPED")
         if session.status == SessionStatus.WAITING_FOR_APPROVAL:
             raise ConflictError("Session is waiting for an approval decision", code="APPROVAL_PENDING")
+        await ensure_credit(self.db, user.id)
         budget = await UsageService(self.db, self.settings).budget_status(user)
         if budget["exceeded"]:
             raise QuotaExceededError("Monthly AI budget exhausted", code="BUDGET_EXCEEDED", details=budget)

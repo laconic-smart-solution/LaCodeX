@@ -13,6 +13,7 @@ import {
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { isApiError } from '@/api/client';
+import { CREDIT_EXHAUSTED, isCreditError } from '@/features/usage/credit';
 import { filesApi, sessionsApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
 import type { SessionOut, SessionStatus } from '@/api/types';
@@ -162,6 +163,7 @@ export function ChatPanel({
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const socketRef = useRef<AgentSocket | null>(null);
+  const lastSentRef = useRef('');
   const onFileChangedRef = useRef(onFileChanged);
 
   useEffect(() => {
@@ -315,6 +317,11 @@ export function ChatPanel({
           }
         },
         onWsError: (err) => {
+          if (err.code === CREDIT_EXHAUSTED) {
+            setPrompt((current) => current || lastSentRef.current);
+            useUiStore.getState().setTopUpOpen(true);
+            return;
+          }
           addToast({
             title: err.code.replace(/_/g, ' '),
             description: err.message,
@@ -522,6 +529,7 @@ export function ChatPanel({
         attach.clear();
         if (useSettingsStore.getState().scrollToBottomOnSend) jumpToLatest();
       } catch (err) {
+        if (isCreditError(err)) return;
         addToast({
           title: 'Failed to send files',
           description: isApiError(err) ? err.message : 'Unexpected error',
@@ -536,12 +544,14 @@ export function ChatPanel({
     if (!content) return;
 
     setPrompt('');
+    lastSentRef.current = content;
     const sentViaWs = socketRef.current?.send({ type: 'user_message', content }) ?? false;
     if (!sentViaWs && !isMockMode) {
       try {
         await sessionsApi.sendMessage(activeSessionId, { content });
       } catch (err) {
         setPrompt(content);
+        if (isCreditError(err)) return;
         addToast({
           title: 'Failed to send message',
           description: isApiError(err) ? err.message : 'Unexpected error',

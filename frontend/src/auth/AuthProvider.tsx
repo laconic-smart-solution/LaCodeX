@@ -73,6 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       onUnauthorized: handleUnauthorized,
       onGlobalError: (err) => {
         const ui = useUiStore.getState();
+        if (err.code === 'CREDIT_EXHAUSTED') ui.setTopUpOpen(true);
         if (TOAST_EXPLANATORY_CODES.has(err.code)) {
           ui.addToast({
             title: err.code.replace(/_/g, ' '),

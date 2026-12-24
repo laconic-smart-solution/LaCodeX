@@ -3,6 +3,7 @@ import { ArrowUp, Laptop } from 'lucide-react';
 import { type FormEvent, type KeyboardEvent, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { isApiError } from '@/api/client';
+import { checkCredit, isCreditError } from '@/features/usage/credit';
 import { projectsApi, sessionsApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
 import { useAuth } from '@/auth/AuthProvider';
@@ -42,6 +43,8 @@ export function ClaudeHomePage() {
     mutationFn: async () => {
       const content = prompt.trim();
       if (!content || !selectedProjectId) throw new Error('missing');
+      // Check first, so running out of credit does not leave an empty session behind.
+      if (!(await checkCredit())) return null;
       const session = await sessionsApi.create({
         location: 'server',
         project_id: selectedProjectId,
@@ -53,10 +56,12 @@ export function ClaudeHomePage() {
       return session;
     },
     onSuccess: (session) => {
+      if (!session) return;
       void queryClient.invalidateQueries({ queryKey: ['sessions'] });
       navigate(`/projects/${selectedProjectId}?session=${session.id}`);
     },
     onError: (err) => {
+      if (isCreditError(err)) return;
       addToast({
         title: t('home.startFailed'),
         description: isApiError(err) ? err.message : undefined,
