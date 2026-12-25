@@ -589,7 +589,8 @@ export function buildTimeline(
 
     const parentId = (ev.data as { parent_tool_use_id?: string | null }).parent_tool_use_id;
     if (ev.type === 'thinking') {
-      const text = String((ev.data as { text?: string }).text ?? '');
+      const data = ev.data as { text?: string; thinking?: string };
+      const text = String(data.text || data.thinking || '');
       appendToTarget(
         { kind: 'thinking', key: ev.event_id, text, live: false, parentToolUseId: parentId },
         parentId,

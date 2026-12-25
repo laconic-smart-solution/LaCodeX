@@ -214,6 +214,30 @@ describe('ChatEventItem rendering across event types and fixtures', () => {
     expect(screen.getByText(/The user wants a Telegram message/)).toBeInTheDocument();
   });
 
+  it('shows a finished thinking process without opening it first', () => {
+    const items = buildTimeline(
+      [
+        {
+          event_id: 'think-done',
+          session_id: 's1',
+          sequence: 1,
+          type: 'thinking',
+          data: { text: 'Look up the role names before changing them.' },
+          created_at: '2026-12-25T03:50:00Z',
+        },
+      ],
+      {},
+    );
+    render(
+      <div>
+        {items.map((item) => (
+          <ChatEventItem key={item.key} item={item} />
+        ))}
+      </div>,
+    );
+    expect(screen.getByText(/Look up the role names/)).toBeInTheDocument();
+  });
+
   it('shows the model connection error instead of a bare api_retry line', () => {
     const ev: SessionEventEnvelope = {
       event_id: 'sys-api',

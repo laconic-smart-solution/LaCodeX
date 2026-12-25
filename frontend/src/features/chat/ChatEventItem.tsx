@@ -33,7 +33,7 @@ import { ToolCard } from './ToolCard';
 import { SentAttachments } from './attachments';
 
 function ThinkingBlock({ text, live = false }: { text: string; live?: boolean }) {
-  const [open, setOpen] = useState(live);
+  const [open, setOpen] = useState(true);
   const expanded = live || open;
   return (
     <div className="rounded-md text-xs text-muted-foreground">
