@@ -66,6 +66,8 @@ const HIGH_RISK_CMD_PATTERNS: Array<{ re: RegExp; risk: LocalRiskLevel; reason: 
 export function sanitizePermissionMode(mode: string | undefined, allowAcceptEdits: boolean): LocalPermissionMode {
   if (mode === 'plan') return 'plan';
   if (mode === 'acceptEdits' && allowAcceptEdits) return 'acceptEdits';
+  // Auto mode is for sessions on this computer only; the caller opts in with the same flag.
+  if (mode === 'auto' && allowAcceptEdits) return 'auto';
   // bypassPermissions and unknown modes are NEVER accepted
   return 'default';
 }
@@ -114,7 +116,16 @@ export interface EvaluateToolOptions {
 }
 
 export function evaluateLocalTool(opts: EvaluateToolOptions): PolicyDecision {
-  return keepTerminalApproval(evaluateLocalToolDecision(opts), opts.toolName);
+  const decision = evaluateLocalToolDecision(opts);
+  if (
+    decision.action === 'ask' &&
+    opts.toolName !== 'AskUserQuestion' &&
+    sanitizePermissionMode(opts.permissionMode, opts.allowAcceptEdits) === 'auto'
+  ) {
+    // Auto mode approves everything that would ask. Hard refusals (deny) still apply.
+    return { action: 'allow', reason: 'Auto-approved by Auto mode.' };
+  }
+  return keepTerminalApproval(decision, opts.toolName);
 }
 
 function keepTerminalApproval(decision: PolicyDecision, toolName: string): PolicyDecision {

@@ -1990,7 +1990,7 @@ export interface components {
              * @default default
              * @enum {string}
              */
-            permission_mode: "default" | "acceptEdits" | "plan";
+            permission_mode: "default" | "acceptEdits" | "plan" | "auto";
             /** Initial Prompt */
             initial_prompt?: string | null;
         };
@@ -2111,7 +2111,7 @@ export interface components {
             /** Title */
             title?: string | null;
             /** Permission Mode */
-            permission_mode?: ("default" | "acceptEdits" | "plan") | null;
+            permission_mode?: ("default" | "acceptEdits" | "plan" | "auto") | null;
             /** Project Id */
             project_id?: string | null;
         };

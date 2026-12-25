@@ -46,6 +46,11 @@ const PERMISSION_MODES: Array<{
     label: 'Plan (read-only planning)',
     help: 'Read-only exploration and planning; edits and commands are denied.',
   },
+  {
+    value: 'auto',
+    label: 'Auto (approve everything)',
+    help: 'Runs commands, edits files and uses the web without asking. Only dangerous system commands are still blocked.',
+  },
 ];
 
 function folderBasename(folderPath: string): string {

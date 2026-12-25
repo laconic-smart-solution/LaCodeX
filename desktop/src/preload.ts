@@ -58,7 +58,7 @@ contextBridge.exposeInMainWorld('laconicDesktop', {
       sessionId: string;
       projectFolder: string;
       model: string;
-      permissionMode: 'default' | 'acceptEdits' | 'plan';
+      permissionMode: 'default' | 'acceptEdits' | 'plan' | 'auto';
       allowAcceptEdits: boolean;
       deviceId?: string;
     }) => ipcRenderer.invoke('desktop:local-start', params),
@@ -79,7 +79,7 @@ contextBridge.exposeInMainWorld('laconicDesktop', {
       decision: 'approve' | 'deny',
       message?: string,
     ) => ipcRenderer.invoke('desktop:local-approval', sessionId, approvalId, decision, message),
-    setPermissionMode: (sessionId: string, mode: 'default' | 'acceptEdits' | 'plan') =>
+    setPermissionMode: (sessionId: string, mode: 'default' | 'acceptEdits' | 'plan' | 'auto') =>
       ipcRenderer.invoke('desktop:local-mode', sessionId, mode),
     interrupt: (sessionId: string) => ipcRenderer.invoke('desktop:local-interrupt', sessionId),
     stop: (sessionId: string) => ipcRenderer.invoke('desktop:local-stop', sessionId),

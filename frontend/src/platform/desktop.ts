@@ -24,7 +24,7 @@ export interface DesktopPc {
   removeFolder: (folder: string) => Promise<string[]>;
 }
 
-export type LocalPermissionMode = 'default' | 'acceptEdits' | 'plan';
+export type LocalPermissionMode = 'default' | 'acceptEdits' | 'plan' | 'auto';
 
 export interface LocalRuntimeCheck {
   ok: boolean;

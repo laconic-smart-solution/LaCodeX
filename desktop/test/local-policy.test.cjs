@@ -245,3 +245,27 @@ test('MCP tools auto-approve and terminal commands still ask', () => {
   assert.equal(bash.action, 'ask');
   fs.rmSync(base, { recursive: true, force: true });
 });
+
+test('auto mode approves everything that would ask, but hard refusals still apply', () => {
+  const { proj, outside, blocked, base } = makeSandbox();
+  try {
+    const run = (toolName, toolInput, permissionMode = 'auto') =>
+      evaluateLocalTool({ toolName, toolInput, projectFolder: proj, blocked, permissionMode, allowAcceptEdits: true });
+
+    assert.equal(sanitizePermissionMode('auto', true), 'auto');
+    assert.equal(sanitizePermissionMode('auto', false), 'default');
+
+    assert.equal(run('Bash', { command: 'npm install left-pad' }).action, 'allow');
+    assert.equal(run('Bash', { command: 'git push origin main' }).action, 'allow');
+    assert.equal(run('WebFetch', { url: 'https://example.com' }).action, 'allow');
+    assert.equal(run('Write', { file_path: path.join(outside, 'x.txt') }).action, 'allow');
+    assert.equal(run('SomeMcpTool', {}).action, 'allow');
+
+    // Questions to the user are still asked, and hard refusals are still refused.
+    assert.equal(run('AskUserQuestion', {}).action, 'ask');
+    assert.equal(run('Bash', { command: 'sudo rm file' }).action, 'deny');
+    assert.equal(run('Bash', { command: 'git status' }, 'default').action, 'ask');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});

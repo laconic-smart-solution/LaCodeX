@@ -1,4 +1,4 @@
-export type LocalPermissionMode = 'default' | 'acceptEdits' | 'plan';
+export type LocalPermissionMode = 'default' | 'acceptEdits' | 'plan' | 'auto';
 
 export type LocalRiskLevel = 'low' | 'medium' | 'high' | 'critical';
 

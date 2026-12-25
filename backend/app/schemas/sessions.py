@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.schemas.common import ORMModel
 
-PermissionModeIn = Literal["default", "acceptEdits", "plan"]
+PermissionModeIn = Literal["default", "acceptEdits", "plan", "auto"]
 SessionLocationIn = Literal["server", "local"]
 
 
@@ -24,6 +24,7 @@ class SessionCreate(BaseModel):
         default="default",
         description="default: ask before terminal commands; other tools are auto-approved; "
         "acceptEdits: auto-approve file edits inside the project; plan: read-only planning. "
+        "auto: approve everything automatically, for On this computer sessions only. "
         "bypassPermissions is never accepted.",
     )
     initial_prompt: str | None = Field(default=None, max_length=100_000)
@@ -32,6 +33,8 @@ class SessionCreate(BaseModel):
     def _validate_location_fields(self) -> SessionCreate:
         if self.location == "server" and self.project_id is None:
             raise ValueError("project_id is required for server sessions")
+        if self.location == "server" and self.permission_mode == "auto":
+            raise ValueError("Auto mode is only available for On this computer sessions")
         if self.location == "local":
             if not self.local_folder or not self.local_folder.strip():
                 raise ValueError("local_folder is required for local sessions")

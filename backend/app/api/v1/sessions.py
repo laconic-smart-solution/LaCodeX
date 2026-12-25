@@ -155,6 +155,8 @@ async def get_session(session_id: uuid.UUID, user: CurrentUser, sessions: Sessio
 async def update_session(session_id: uuid.UUID, body: SessionUpdate, user: CurrentUser, sessions: SessionServiceDep,
                          projects: ProjectServiceDep, agent: AgentServiceDep, db: DbDep) -> SessionOut:
     session = await sessions.get_owned(session_id, user.id)
+    if body.permission_mode == "auto" and session.location != SessionLocation.LOCAL.value:
+        raise AppError("Auto mode is only available for On this computer sessions")
     if body.project_id is not None:
         if session.location == SessionLocation.LOCAL.value:
             raise AppError("On this computer sessions stay on this computer")

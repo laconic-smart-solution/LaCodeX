@@ -84,10 +84,11 @@ const PERMISSION_MODES: Array<{ value: LocalPermissionMode; label: string }> = [
   { value: 'default', label: 'Default' },
   { value: 'acceptEdits', label: 'Accept Edits' },
   { value: 'plan', label: 'Plan (read-only)' },
+  { value: 'auto', label: 'Auto (approve everything)' },
 ];
 
 function sanitizeMode(raw: string | undefined): LocalPermissionMode {
-  if (raw === 'acceptEdits' || raw === 'plan') return raw;
+  if (raw === 'acceptEdits' || raw === 'plan' || raw === 'auto') return raw;
   return 'default';
 }
 
