@@ -14,6 +14,7 @@ import { SelectNative } from '@/components/ui/select-native';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '@/i18n';
+import { CURRENCIES, normalizeCurrency, replaceCurrencyCode } from '@/lib/currency';
 import { openExternalLink, pricingUrl } from '@/lib/externalLinks';
 import { useUiStore } from '@/stores/ui';
 
@@ -119,6 +120,7 @@ const withoutBlanks = (lines: string[]) => lines.map((line) => line.trim()).filt
 function clean(content: PricingContent): PricingContent {
   return {
     ...content,
+    page: { ...content.page, currency: normalizeCurrency(content.page.currency) },
     plans: {
       ...content.plans,
       plans: content.plans.plans.map((plan) => ({ ...plan, features: withoutBlanks(plan.features) })),
@@ -227,6 +229,7 @@ function PlansEditor({ saved }: { saved: PricingContent }) {
   const [drafts, setDrafts] = useState<Partial<PricingContent>>({});
   const content: PricingContent = { ...saved, ...drafts };
   const { page, plans, enterprise, credit } = content;
+  const currency = normalizeCurrency(page.currency);
 
   const save = useMutation({
     mutationFn: (section: PricingSection) => pricingApi.update(section, clean(content)[section]),
@@ -268,6 +271,42 @@ function PlansEditor({ saved }: { saved: PricingContent }) {
   const editEnterprise = edit('enterprise');
   const editCredit = edit('credit');
 
+  const changeCurrency = (next: string) => {
+    const code = normalizeCurrency(next);
+    if (code === currency) return;
+    editPage({ currency: code });
+    editEnterprise({ price_label: replaceCurrencyCode(enterprise.price_label, currency, code) });
+    editCredit({
+      card_description: replaceCurrencyCode(credit.card_description, currency, code),
+      amount_label: replaceCurrencyCode(credit.amount_label, currency, code),
+    });
+  };
+
+  const saveCurrency = useMutation({
+    mutationFn: async () => {
+      const next = clean(content);
+      await pricingApi.update('page', next.page);
+      if (drafts.enterprise) await pricingApi.update('enterprise', next.enterprise);
+      if (drafts.credit) return pricingApi.update('credit', next.credit);
+      return pricingApi.get();
+    },
+    onSuccess: (next) => {
+      queryClient.setQueryData(queryKeys.pricing, next);
+      discard('page');
+      discard('enterprise');
+      discard('credit');
+      addToast({ title: 'Pricing page updated', variant: 'success' });
+    },
+    onError: (err) => {
+      addToast({
+        title: 'Could not save',
+        description: isApiError(err) ? err.message : 'Unexpected error',
+        requestId: isApiError(err) ? err.requestId : null,
+        variant: 'error',
+      });
+    },
+  });
+
   const setPlan = (index: number, patch: Partial<PricingPlan>) =>
     editPlans({ plans: plans.plans.map((plan, i) => (i === index ? { ...plan, ...patch } : plan)) });
   const movePlan = (index: number, by: number) => {
@@ -289,6 +328,55 @@ function PlansEditor({ saved }: { saved: PricingContent }) {
 
   return (
     <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Currency</CardTitle>
+          <CardDescription>Prices, top-ups, and checkout use this currency.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="max-w-sm space-y-1.5">
+            <label htmlFor="pricing-currency" className="text-xs font-medium">
+              Currency
+            </label>
+            <SelectNative
+              id="pricing-currency"
+              value={currency}
+              onChange={(e) => changeCurrency(e.target.value)}
+            >
+              {CURRENCIES.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.label}
+                </option>
+              ))}
+            </SelectNative>
+          </div>
+          <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
+            {(drafts.page || drafts.enterprise || drafts.credit) && (
+              <span className="mr-auto text-xs text-muted-foreground">You have unsaved changes.</span>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!(drafts.page || drafts.enterprise || drafts.credit) || saveCurrency.isPending}
+              onClick={() => {
+                discard('page');
+                discard('enterprise');
+                discard('credit');
+              }}
+            >
+              Discard
+            </Button>
+            <Button
+              type="button"
+              disabled={!drafts.page || saveCurrency.isPending}
+              onClick={() => saveCurrency.mutate()}
+            >
+              {saveCurrency.isPending ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
       <Tabs defaultValue="plans">
         <TabsList>
           <TabsTrigger value="plans">Workspace plans{dot('plans')}</TabsTrigger>
@@ -377,7 +465,7 @@ function PlansEditor({ saved }: { saved: PricingContent }) {
                   <div className="grid gap-4 md:grid-cols-3">
                     <TextField of={plan} name="name" set={set} label="Name" />
                     <Field
-                      label="Price, USD"
+                      label={`Price, ${currency}`}
                       type="number"
                       min={0}
                       max={100000}
@@ -464,7 +552,7 @@ function PlansEditor({ saved }: { saved: PricingContent }) {
             <TextField of={credit} name="description" set={editCredit} label="Description" multiline />
             <div className="grid gap-4 md:grid-cols-2">
               <Field
-                label="Smallest top-up, USD"
+                label={`Smallest top-up, ${currency}`}
                 type="number"
                 min={1}
                 max={100000}
@@ -473,7 +561,7 @@ function PlansEditor({ saved }: { saved: PricingContent }) {
                 onChange={(min_amount) => editCredit({ min_amount })}
               />
               <Field
-                label="Largest top-up, USD"
+                label={`Largest top-up, ${currency}`}
                 type="number"
                 min={1}
                 max={100000}

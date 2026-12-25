@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { adminApi } from '@/api/endpoints';
+import { adminApi, pricingApi } from '@/api/endpoints';
 import type { AdminBillingPayment } from '@/api/endpoints/admin';
 import { queryKeys } from '@/api/queryKeys';
 import type { ProjectOut, SessionOut } from '@/api/types';
@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { normalizeCurrency } from '@/lib/currency';
 import { formatCreditUsd, formatEstimatedUsd, formatShortDate } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui';
 
@@ -40,6 +41,8 @@ export function AdminUserDetailPage() {
   const [projectOffset, setProjectOffset] = useState(0);
   const [sessionOffset, setSessionOffset] = useState(0);
   const [receiving, setReceiving] = useState<AdminBillingPayment | null>(null);
+  const pricingQuery = useQuery({ queryKey: queryKeys.pricing, queryFn: () => pricingApi.get() });
+  const currency = normalizeCurrency(pricingQuery.data?.page.currency);
 
   const userQuery = useQuery({
     queryKey: queryKeys.adminUser(userId),
@@ -391,7 +394,7 @@ export function AdminUserDetailPage() {
             if (canWrite && topUp && validAmount && !manualPayment.isPending) manualPayment.mutate(topUp);
           }}>
             <label htmlFor="manual-credit-usd" className="block space-y-1.5 text-sm">
-              <span>Amount (USD)</span>
+              <span>Amount ({currency})</span>
               <Input id="manual-credit-usd" inputMode="decimal" placeholder="10.00" value={amount} required
                 disabled={manualPayment.isPending}
                 onChange={(event) => {
@@ -407,7 +410,13 @@ export function AdminUserDetailPage() {
                 Cancel
               </Button>
               <Button type="submit" disabled={!validAmount || manualPayment.isPending}>
-                {manualPayment.isPending ? 'Adding credit…' : validAmount ? `Add $${Number(amount).toFixed(2)}` : 'Add credit'}
+                {manualPayment.isPending
+                  ? 'Adding credit…'
+                  : validAmount
+                    ? currency === 'USD'
+                      ? `Add $${Number(amount).toFixed(2)}`
+                      : `Add ${Number(amount).toFixed(2)} ${currency}`
+                    : 'Add credit'}
               </Button>
             </DialogFooter>
           </form>
@@ -419,7 +428,7 @@ export function AdminUserDetailPage() {
           <DialogHeader>
             <DialogTitle>Confirm credit top-up</DialogTitle>
             <DialogDescription>
-              User will top up {receiving?.amount} USD.
+              User will top up {receiving?.amount} {receiving?.currency ?? currency}.
             </DialogDescription>
           </DialogHeader>
           {receivePayment.error ? (

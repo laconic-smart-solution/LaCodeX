@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 # USD per million tokens. Same published rates as pricing/src/rates.ts.
 _RATES: dict[str, tuple[str, Decimal, Decimal]] = {
@@ -22,16 +22,16 @@ CREDIT_MIN = Decimal("1")
 CREDIT_MAX = Decimal("100000")
 
 
-def credit_charge(amount: Decimal | int | float | str) -> tuple[str, Decimal]:
+def credit_charge(amount: Decimal | int | float | str, currency: str = "USD") -> tuple[str, Decimal]:
     try:
         value = _money(Decimal(str(amount)))
     except (InvalidOperation, ValueError) as exc:
         raise ValueError("Enter a credit amount.") from exc
     if value < CREDIT_MIN:
-        raise ValueError("Enter a credit amount of at least 1 USD.")
+        raise ValueError(f"Enter a credit amount of at least 1 {currency}.")
     if value > CREDIT_MAX:
         raise ValueError("That credit amount is above the maximum.")
-    return f"Top up credit, {value} USD", value
+    return f"Top up credit, {value} {currency}", value
 
 
 def token_charge(model_id: str, tokens: int) -> tuple[str, Decimal]:

@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.billing.catalog import credit_charge, token_charge
+from app.billing.currency import normalize_currency
 from app.billing.payni import PayniClient
 from app.billing.pricing import check_credit_limits, load_pricing, plan_charge
 from app.core.errors import NotFoundError, ServiceUnavailableError, ValidationFailedError
@@ -44,14 +45,15 @@ class CheckoutService:
         if not self.payni.configured:
             raise ServiceUnavailableError("Payni is not configured.")
         pricing = await load_pricing(db)
+        currency = self.currency if kind == "tokens" else normalize_currency(pricing.page.currency)
         try:
             if kind == "plan":
                 label, amount = plan_charge(pricing.plans, plan_id or "")
             elif kind == "tokens":
                 label, amount = token_charge(model_id or "", tokens or 0)
             elif kind == "credit":
-                label, amount = credit_charge(amount if amount is not None else 0)
-                check_credit_limits(pricing.credit, amount)
+                label, amount = credit_charge(amount if amount is not None else 0, currency)
+                check_credit_limits(pricing.credit, amount, currency)
             else:
                 raise ValueError("Choose a plan or a credit amount.")
         except ValueError as exc:
@@ -59,7 +61,7 @@ class CheckoutService:
         reference = f"lcx-{uuid.uuid4().hex[:16]}"
         callback = _callback(return_url, origin, reference)
         redirect = await self.payni.create_checkout(
-            amount=amount, currency=self.currency, reference=reference, callback=callback
+            amount=amount, currency=currency, reference=reference, callback=callback
         )
         record = {
             "reference": reference,
@@ -68,7 +70,7 @@ class CheckoutService:
             "kind": kind,
             "label": label,
             "amount": f"{amount:.2f}",
-            "currency": self.currency,
+            "currency": currency,
             "status": "PENDING",
             "redirect_url": redirect,
         }
@@ -81,7 +83,7 @@ class CheckoutService:
                     kind=kind,
                     label=label,
                     amount=amount,
-                    currency=self.currency,
+                    currency=currency,
                     status="PENDING",
                 )
             )

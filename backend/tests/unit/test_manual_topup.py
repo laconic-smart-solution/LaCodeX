@@ -14,7 +14,7 @@ from app.api.v1.admin import ManualTopUpIn, _payment_out
 from app.billing.credits import credit_balance, manual_topup
 from app.core.errors import ConflictError, NotFoundError
 from app.main import create_app
-from app.models import AuditLog, Base, BillingPayment, UsageRecord, User
+from app.models import AuditLog, Base, BillingPayment, PricingSection, UsageRecord, User
 
 
 @pytest.mark.parametrize("value", ["0", "-10", "2.005", "100001", "NaN", "Infinity"])
@@ -40,6 +40,7 @@ async def test_only_writers_can_credit_and_retries_return_one_receipt():
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all, tables=[
                 User.__table__, BillingPayment.__table__, AuditLog.__table__, UsageRecord.__table__,
+                PricingSection.__table__,
             ])
         async with sessions.begin() as db:
             for uid, name in [(admin, "admin"), (recipient, "user")]:
@@ -74,6 +75,7 @@ async def test_manual_topup_receipt_retry_and_balance():
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all, tables=[
                 User.__table__, BillingPayment.__table__, AuditLog.__table__, UsageRecord.__table__,
+                PricingSection.__table__,
             ])
         async with sessions.begin() as db:
             for uid, name in [(admin, "admin"), (recipient, "user")]:

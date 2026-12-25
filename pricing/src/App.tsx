@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { checkoutStatus, clearToken, currentUser, pricingContent, savedToken, startCheckout, type Account } from './api'
+import { currencySymbol, normalizeCurrency } from './currency'
 import { usd, type PricingContent } from './plans'
 import { money, quotationSummary, type QuoteMode } from './quote'
 import { downloadQuotation } from './quotationPdf'
@@ -40,6 +41,8 @@ export default function App() {
 
 function PricingPage({ content }: { content: PricingContent }) {
   const { page, plans, enterprise, credit } = content
+  const currency = normalizeCurrency(page.currency)
+  const symbol = currencySymbol(currency)
   const selectedPlan = plans.plans.find((plan) => plan.id === plans.selected_plan_id)
   const creditMin = Number(credit.min_amount)
   const creditMax = Number(credit.max_amount)
@@ -68,6 +71,7 @@ function PricingPage({ content }: { content: PricingContent }) {
     enterpriseLine: agreedLine,
     creditLabel,
     creditPrice,
+    currency,
   })
 
   useEffect(() => {
@@ -117,15 +121,15 @@ function PricingPage({ content }: { content: PricingContent }) {
   function useTypedCredit() {
     const amount = Number(typedCredit)
     if (!Number.isFinite(amount) || amount < creditMin || amount > creditMax) {
-      showToast(`Enter a credit amount from ${usd(creditMin)} to ${usd(creditMax)} USD.`)
+      showToast(`Enter a credit amount from ${usd(creditMin)} to ${usd(creditMax)} ${currency}.`)
       document.getElementById('typedCredit')?.focus()
       return false
     }
     const price = Math.round(amount * 100) / 100
     setMode('credit')
     setCreditPrice(price)
-    setCreditLabel(`Top up credit, ${money(price)}`)
-    showToast(`${money(price)} of credit selected.`)
+    setCreditLabel(`Top up credit, ${money(price, currency)}`)
+    showToast(`${money(price, currency)} of credit selected.`)
     return true
   }
 
@@ -239,8 +243,8 @@ function PricingPage({ content }: { content: PricingContent }) {
                   <h3>{plan.name}</h3>
                   <p className="plan-desc">{plan.detail}</p>
                   <div className="price">
-                    <strong>${usd(plan.price)}</strong>
-                    <span>USD</span>
+                    <strong>{symbol}{usd(plan.price)}</strong>
+                    <span>{currency}</span>
                   </div>
                   <div className="duration">For {plans.duration_days} days</div>
                   <button

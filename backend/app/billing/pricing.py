@@ -40,6 +40,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "note": "Transparent pricing · Flexible credits · Built for teams",
         "footer_left": "© 2026 Laconic · AI Workspace",
         "footer_right": "Simple pricing. Flexible workspaces.",
+        "currency": "USD",
     },
     "plans": {
         "kicker": "01 / Workspace plans",
@@ -184,6 +185,8 @@ def plan_charge(content: PlansContent, plan_id: str) -> tuple[str, Decimal]:
     return f"{plan.name} workspace, {content.duration_days} days", plan.price.quantize(Decimal("0.01"))
 
 
-def check_credit_limits(content: CreditContent, amount: Decimal) -> None:
+def check_credit_limits(content: CreditContent, amount: Decimal, currency: str = "USD") -> None:
     if not content.min_amount <= amount <= content.max_amount:
-        raise ValueError(f"Enter a credit amount from {content.min_amount:,} to {content.max_amount:,} USD.")
+        raise ValueError(
+            f"Enter a credit amount from {content.min_amount:,} to {content.max_amount:,} {currency}."
+        )

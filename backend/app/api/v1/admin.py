@@ -198,7 +198,7 @@ async def admin_user_payments(
 
 
 @router.post("/users/{user_id}/manual-topups", response_model=BillingPaymentOut,
-             summary="Add USD credit to a user's account")
+             summary="Add credit to a user's account")
 async def admin_manual_topup(
     user_id: uuid.UUID, body: ManualTopUpIn, db: DbDep, actor: UsersWriter, ctx: CtxDep,
 ) -> BillingPaymentOut:

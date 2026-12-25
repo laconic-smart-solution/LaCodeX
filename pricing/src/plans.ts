@@ -23,6 +23,7 @@ export type PricingContent = {
     note: string
     footer_left: string
     footer_right: string
+    currency?: string
   }
   plans: {
     kicker: string

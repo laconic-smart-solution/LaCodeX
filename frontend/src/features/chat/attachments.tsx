@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { FileText, Paperclip, X } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { filesApi } from '@/api/endpoints';
 import { Button } from '@/components/ui/button';
 import { formatBytes } from '@/lib/utils';
 import type { MessageAttachment } from '@/realtime/types';
+import { ImageLightbox } from './ImageLightbox';
 import { imageType, type PendingAttachment, sentPreviews } from './useAttachments';
 
 export function AttachButton({
@@ -49,20 +50,34 @@ function Chip({
   size,
   preview,
   onRemove,
+  onOpen,
 }: {
   name: string;
   size: number;
   preview?: string;
   onRemove?: () => void;
+  onOpen?: () => void;
 }) {
+  const thumb = preview ? (
+    <img src={preview} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
+  ) : (
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-muted">
+      <FileText className="h-4 w-4" />
+    </span>
+  );
   return (
     <div className="flex max-w-56 items-center gap-2 rounded-lg border border-border bg-secondary p-1.5 text-secondary-foreground">
-      {preview ? (
-        <img src={preview} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
+      {preview && onOpen ? (
+        <button
+          type="button"
+          aria-label={`View ${name}`}
+          onClick={onOpen}
+          className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {thumb}
+        </button>
       ) : (
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-muted">
-          <FileText className="h-4 w-4" />
-        </span>
+        thumb
       )}
       <span className="min-w-0 text-left text-[11px]">
         <span className="block truncate font-medium" title={name}>
@@ -91,23 +106,38 @@ export function PendingAttachments({
   items: PendingAttachment[];
   onRemove: (id: string) => void;
 }) {
+  const [open, setOpen] = useState<{ src: string; alt: string } | null>(null);
   if (items.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-2 p-1">
-      {items.map((i) => (
-        <Chip
-          key={i.id}
-          name={i.file.name}
-          size={i.file.size}
-          preview={i.preview}
-          onRemove={() => onRemove(i.id)}
-        />
-      ))}
-    </div>
+    <>
+      <div className="flex flex-wrap gap-2 p-1">
+        {items.map((i) => (
+          <Chip
+            key={i.id}
+            name={i.file.name}
+            size={i.file.size}
+            preview={i.preview}
+            onRemove={() => onRemove(i.id)}
+            onOpen={i.preview ? () => setOpen({ src: i.preview!, alt: i.file.name }) : undefined}
+          />
+        ))}
+      </div>
+      {open && (
+        <ImageLightbox src={open.src} alt={open.alt} open onOpenChange={(next) => !next && setOpen(null)} />
+      )}
+    </>
   );
 }
 
-function SentAttachment({ file, projectId }: { file: MessageAttachment; projectId?: string }) {
+function SentAttachment({
+  file,
+  projectId,
+  onOpen,
+}: {
+  file: MessageAttachment;
+  projectId?: string;
+  onOpen: (src: string, alt: string) => void;
+}) {
   const known = sentPreviews.get(file.path);
   const type = imageType(file.name);
   const { data } = useQuery({
@@ -117,7 +147,15 @@ function SentAttachment({ file, projectId }: { file: MessageAttachment; projectI
     staleTime: Infinity,
     retry: false,
   });
-  return <Chip name={file.name} size={file.size} preview={known ?? data} />;
+  const preview = known ?? data;
+  return (
+    <Chip
+      name={file.name}
+      size={file.size}
+      preview={preview}
+      onOpen={preview ? () => onOpen(preview, file.name) : undefined}
+    />
+  );
 }
 
 export function SentAttachments({
@@ -127,11 +165,22 @@ export function SentAttachments({
   files: MessageAttachment[];
   projectId?: string;
 }) {
+  const [open, setOpen] = useState<{ src: string; alt: string } | null>(null);
   return (
-    <div className="mb-1.5 flex flex-wrap justify-end gap-2">
-      {files.map((f) => (
-        <SentAttachment key={f.path} file={f} projectId={projectId} />
-      ))}
-    </div>
+    <>
+      <div className="mb-1.5 flex flex-wrap justify-end gap-2">
+        {files.map((f) => (
+          <SentAttachment
+            key={f.path}
+            file={f}
+            projectId={projectId}
+            onOpen={(src, alt) => setOpen({ src, alt })}
+          />
+        ))}
+      </div>
+      {open && (
+        <ImageLightbox src={open.src} alt={open.alt} open onOpenChange={(next) => !next && setOpen(null)} />
+      )}
+    </>
   );
 }

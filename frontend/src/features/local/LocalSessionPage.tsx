@@ -46,6 +46,7 @@ import {
   PendingAttachments,
 } from '@/features/chat/attachments';
 import { ChatTimeline } from '@/features/chat/ChatTimeline';
+import { ImageLightbox } from '@/features/chat/ImageLightbox';
 import { safeFileName, useAttachments } from '@/features/chat/useAttachments';
 import type { EditorTab } from '@/features/editor/EditorTabsPane';
 import { imageMimeType } from '@/features/editor/fileTypes';
@@ -217,6 +218,7 @@ export function LocalSessionPage() {
   // Centre Inspector state
   const [inspector, setInspector] = useState<InspectorState>({ kind: 'empty' });
   const [inspectorLoading, setInspectorLoading] = useState(false);
+  const [imagePreview, setImagePreview] = useState<{ src: string; alt: string } | null>(null);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
 
   // Chat scroll tracking
@@ -1239,11 +1241,18 @@ export function LocalSessionPage() {
                         <span className="text-muted-foreground">{formatBytes(inspector.size)}</span>
                       </div>
                       <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
-                        <img
-                          src={inspector.dataUrl}
-                          alt={inspector.path}
-                          className="max-h-full min-h-0 max-w-full rounded-lg border border-border object-contain"
-                        />
+                        <button
+                          type="button"
+                          aria-label={`View ${inspector.path}`}
+                          onClick={() => setImagePreview({ src: inspector.dataUrl, alt: inspector.path })}
+                          className="max-h-full min-h-0 max-w-full"
+                        >
+                          <img
+                            src={inspector.dataUrl}
+                            alt={inspector.path}
+                            className="max-h-full min-h-0 max-w-full rounded-lg border border-border object-contain"
+                          />
+                        </button>
                       </div>
                     </>
                   )}
@@ -1318,6 +1327,14 @@ export function LocalSessionPage() {
       )}
 
     </div>
+    {imagePreview && (
+      <ImageLightbox
+        src={imagePreview.src}
+        alt={imagePreview.alt}
+        open
+        onOpenChange={(next) => !next && setImagePreview(null)}
+      />
+    )}
     </ChatPreviewProvider>
   );
 }

@@ -8,6 +8,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.billing.catalog import CREDIT_MAX, CREDIT_MIN
+from app.billing.currency import CurrencyCode
 
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 OptionalLine = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
@@ -28,6 +29,7 @@ class PageContent(_Content):
     note: Line
     footer_left: Line
     footer_right: Line
+    currency: CurrencyCode = "USD"
 
 
 class PlanContent(_Content):

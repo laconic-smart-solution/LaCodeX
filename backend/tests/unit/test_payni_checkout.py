@@ -19,6 +19,7 @@ def test_plan_and_token_prices_match_the_pricing_page():
     assert amount == Decimal("3.33")
     assert "Sonnet" in label
     assert credit_charge("25.5") == ("Top up credit, 25.50 USD", Decimal("25.50"))
+    assert credit_charge("25.5", "THB") == ("Top up credit, 25.50 THB", Decimal("25.50"))
 
 
 @pytest.mark.asyncio

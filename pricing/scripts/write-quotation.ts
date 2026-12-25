@@ -8,7 +8,8 @@ const api = (process.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 if (!api) throw new Error('Set VITE_API_BASE_URL to the workspace API.')
 const response = await fetch(`${api}/api/v1/pricing`)
 if (!response.ok) throw new Error(`Prices could not be loaded. HTTP ${response.status}`)
-const { plans, enterprise, credit } = (await response.json()) as PricingContent
+const { page, plans, enterprise, credit } = (await response.json()) as PricingContent
+const currency = (page.currency ?? 'USD').toUpperCase()
 
 const require = createRequire(import.meta.url)
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib') as typeof import('pdf-lib')
@@ -62,7 +63,7 @@ y -= 8
 for (const plan of plans.plans) {
   room(120)
   draw(plan.level, left, 10, roman, muted)
-  const price = `${usd(plan.price)} USD`
+  const price = `${usd(plan.price)} ${currency}`
   draw(price, right - romanBold.widthOfTextAtSize(price, 14), 14, romanBold)
   y -= 18
   draw(plan.name, left, 16, italic)

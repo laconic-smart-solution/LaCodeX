@@ -9,6 +9,7 @@ export type QuoteState = {
   enterpriseLine: string
   creditLabel: string
   creditPrice: number
+  currency: string
 }
 
 export type QuoteSummary = {
@@ -20,9 +21,10 @@ export type QuoteSummary = {
   totalText: string
 }
 
-export function money(amount: number): string {
-  const digits = amount > 0 && amount < 0.01 ? 4 : 2
-  return `$${Number(amount).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })} USD`
+export function money(amount: number, currency = 'USD'): string {
+  const digits = amount > 0 && amount < 0.01 ? 4 : currency === 'MMK' ? 0 : 2
+  const symbol = currency === 'USD' ? '$' : currency === 'CNY' ? '¥' : currency === 'THB' ? '฿' : currency === 'SGD' ? 'S$' : currency === 'MMK' ? 'K' : ''
+  return `${symbol}${Number(amount).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${currency}`
 }
 
 export function quotationSummary(state: QuoteState): QuoteSummary {
@@ -49,5 +51,5 @@ export function quotationSummary(state: QuoteState): QuoteSummary {
     duration = `${state.planDays} days`
   }
 
-  return { title, planText, duration, extra, total, totalText: money(total) }
+  return { title, planText, duration, extra, total, totalText: money(total, state.currency) }
 }

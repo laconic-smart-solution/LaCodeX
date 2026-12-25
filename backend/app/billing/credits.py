@@ -1,4 +1,4 @@
-"""USD credits: received top-ups minus usage since the first one, independent of monthly limits."""
+"""Credits: received top-ups minus usage since the first one, independent of monthly limits."""
 
 import uuid
 from dataclasses import dataclass
@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.service import RequestContext, record_audit
 from app.billing.catalog import credit_charge
+from app.billing.currency import normalize_currency
+from app.billing.pricing import load_pricing
 from app.core.errors import ConflictError, InsufficientCreditError, NotFoundError, ValidationFailedError
 from app.models import BillingPayment, UsageRecord, User
 
@@ -22,13 +24,19 @@ class CreditStatus:
     exhausted: bool
 
 
+async def pricing_currency(db: AsyncSession) -> str:
+    pricing = await load_pricing(db)
+    return normalize_currency(pricing.page.currency)
+
+
 async def credit_status(db: AsyncSession, user_id: uuid.UUID) -> CreditStatus:
+    currency = await pricing_currency(db)
     total, first = (await db.execute(
         select(func.sum(BillingPayment.amount), func.min(BillingPayment.received_at)).where(
             BillingPayment.user_id == user_id,
             BillingPayment.kind.in_(("manual_topup", "credit")),
             BillingPayment.status == "RECEIVED",
-            BillingPayment.currency == "USD",
+            BillingPayment.currency == currency,
         )
     )).one()
     if first is None:
@@ -60,12 +68,13 @@ async def manual_topup(
     db: AsyncSession, *, user_id: uuid.UUID, amount: Decimal, request_id: uuid.UUID,
     admin_id: uuid.UUID | None, context: RequestContext | None = None,
 ) -> BillingPayment:
+    currency = await pricing_currency(db)
     try:
-        _, value = credit_charge(amount)
+        _, value = credit_charge(amount, currency)
     except ValueError as exc:
         raise ValidationFailedError(str(exc)) from exc
     if value != amount:
-        raise ValidationFailedError("Enter a USD amount with no more than two decimal places.")
+        raise ValidationFailedError(f"Enter a {currency} amount with no more than two decimal places.")
 
     # Serialize submissions for the recipient. A retry of the same request must
     # return its original receipt without increasing the balance again.
@@ -81,14 +90,14 @@ async def manual_topup(
     now = datetime.now(UTC)
     payment = BillingPayment(
         user_id=user_id, reference=reference, kind="manual_topup", label="Manual top-up",
-        amount=value, currency="USD", status="RECEIVED", received_by=admin_id,
+        amount=value, currency=currency, status="RECEIVED", received_by=admin_id,
         created_at=now, updated_at=now, received_at=now, timezone="UTC",
     )
     db.add(payment)
     await record_audit(
         db, "billing.manual_topup", actor_id=admin_id, actor_type="user" if admin_id else "system",
         resource_type="user", resource_id=user_id, context=context,
-        details={"reference": reference, "amount": f"{value:.2f}", "currency": "USD",
+        details={"reference": reference, "amount": f"{value:.2f}", "currency": currency,
                  "created_at": now.isoformat(), "timezone": "UTC"},
     )
     await db.flush()
