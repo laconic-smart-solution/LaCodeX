@@ -192,6 +192,7 @@ export const useSessionEventsStore = create<SessionEventsStore>((set) => ({
           const key = d.parent_tool_use_id || ROOT_STREAM_KEY;
           const buffers = event.type === 'thinking_delta' ? existing.thinkingBuffers : existing.streamingBuffers;
           const prevText = buffers[key] ?? '';
+          const chunk = d.text || (event.data as { thinking?: string }).thinking || '';
           accepted = true;
           return {
             sessions: {
@@ -199,8 +200,8 @@ export const useSessionEventsStore = create<SessionEventsStore>((set) => ({
               [sid]: {
                 ...existing,
                 ...(event.type === 'thinking_delta'
-                  ? { thinkingBuffers: { ...existing.thinkingBuffers, [key]: prevText + (d.text ?? '') } }
-                  : { streamingBuffers: { ...existing.streamingBuffers, [key]: prevText + (d.text ?? '') } }),
+                  ? { thinkingBuffers: { ...existing.thinkingBuffers, [key]: prevText + chunk } }
+                  : { streamingBuffers: { ...existing.streamingBuffers, [key]: prevText + chunk } }),
               },
             },
           };
@@ -590,7 +591,8 @@ export function buildTimeline(
     const parentId = (ev.data as { parent_tool_use_id?: string | null }).parent_tool_use_id;
     if (ev.type === 'thinking') {
       const data = ev.data as { text?: string; thinking?: string };
-      const text = String(data.text || data.thinking || '');
+      const text = String(data.text || data.thinking || '').trim();
+      if (!text) continue;
       appendToTarget(
         { kind: 'thinking', key: ev.event_id, text, live: false, parentToolUseId: parentId },
         parentId,

@@ -83,6 +83,8 @@ class SdkAgentClientFactory(AgentClientFactory):
             hooks={"PreToolUse": [HookMatcher(matcher=None, hooks=[options.pre_tool_use_hook], timeout=30,
                                               on_failure="block")]},
             include_partial_messages=True,
+            # Newer models omit thinking text unless the session asks for the summary.
+            thinking={"type": "adaptive", "display": "summarized"},
             stderr=lambda line: log.debug("claude-cli", extra={"line": line[:500]}),
         )
         return ClaudeSDKClient(options=sdk_options)

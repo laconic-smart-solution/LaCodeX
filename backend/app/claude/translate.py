@@ -71,7 +71,10 @@ class MessageTranslator:
                 return [(EventType.TEXT_DELTA, {"text": delta.get("text", ""), "index": ev.get("index", 0),
                                                 "parent_tool_use_id": msg.parent_tool_use_id})]
             if delta.get("type") == "thinking_delta":
-                return [(EventType.THINKING_DELTA, {"text": delta.get("thinking", ""), "index": ev.get("index", 0),
+                thinking_text = str(delta.get("thinking") or delta.get("text") or "")
+                if not thinking_text:
+                    return []
+                return [(EventType.THINKING_DELTA, {"text": thinking_text, "index": ev.get("index", 0),
                                                     "parent_tool_use_id": msg.parent_tool_use_id})]
         return []
 
@@ -85,7 +88,9 @@ class MessageTranslator:
             if k == "TextBlock":
                 texts.append(block.text)
             elif k == "ThinkingBlock":
-                out.append((EventType.THINKING, {"text": block.thinking}))
+                thinking_text = str(getattr(block, "thinking", "") or getattr(block, "text", "") or "").strip()
+                if thinking_text:
+                    out.append((EventType.THINKING, {"text": thinking_text}))
             elif k == "ToolUseBlock":
                 self.tools[block.id] = (block.name, block.input or {})
                 out.append((EventType.TOOL_CALL, {"tool_use_id": block.id, "name": block.name,

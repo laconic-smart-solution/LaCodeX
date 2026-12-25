@@ -381,6 +381,8 @@ async function handlePrompt(
     permissionMode: permissionMode === 'plan' ? 'plan' : 'default',
     settingSources: [],
     includePartialMessages: true,
+    // Newer models omit thinking text unless the session asks for the summary.
+    thinking: { type: 'adaptive', display: 'summarized' },
     forwardSubagentText: true,
     env: buildScrubbedEnv(config),
     abortController,
@@ -468,12 +470,15 @@ async function handlePrompt(
               { text: delta.text, index: ev.index, parent_tool_use_id: parentToolUseId },
               false,
             );
-          } else if (delta.type === 'thinking_delta' && typeof delta.thinking === 'string') {
-            emitEvent(
-              'thinking_delta',
-              { text: delta.thinking, index: ev.index, parent_tool_use_id: parentToolUseId },
-              false,
-            );
+          } else if (delta.type === 'thinking_delta') {
+            const thinkingText = typeof delta.thinking === 'string' ? delta.thinking : typeof delta.text === 'string' ? delta.text : '';
+            if (thinkingText) {
+              emitEvent(
+                'thinking_delta',
+                { text: thinkingText, index: ev.index, parent_tool_use_id: parentToolUseId },
+                false,
+              );
+            }
           }
         }
         continue;
@@ -486,8 +491,11 @@ async function handlePrompt(
         for (const block of blocks) {
           if (block.type === 'text' && typeof block.text === 'string') {
             textParts.push(block.text);
-          } else if (block.type === 'thinking' && typeof block.thinking === 'string') {
-            emitEvent('thinking', { text: block.thinking, parent_tool_use_id: parentToolUseId }, true);
+          } else if (block.type === 'thinking') {
+            const thinkingText = typeof block.thinking === 'string' ? block.thinking : typeof block.text === 'string' ? block.text : '';
+            if (thinkingText.trim()) {
+              emitEvent('thinking', { text: thinkingText, parent_tool_use_id: parentToolUseId }, true);
+            }
           } else if (block.type === 'tool_use') {
             const toolUseId = String(block.id ?? crypto.randomUUID());
             const name = String(block.name ?? 'Tool');

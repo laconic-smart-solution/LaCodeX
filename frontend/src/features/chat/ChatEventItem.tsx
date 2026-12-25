@@ -33,22 +33,19 @@ import { ToolCard } from './ToolCard';
 import { SentAttachments } from './attachments';
 
 function ThinkingBlock({ text, live = false }: { text: string; live?: boolean }) {
-  const [open, setOpen] = useState(true);
-  const expanded = live || open;
+  const [open, setOpen] = useState(false);
   return (
     <div className="rounded-md text-xs text-muted-foreground">
       <button
         type="button"
-        onClick={() => {
-          if (!live) setOpen((o) => !o);
-        }}
+        onClick={() => setOpen((value) => !value)}
         className="flex w-full items-center gap-1.5 px-1 py-1.5 text-left text-muted-foreground hover:text-foreground cursor-pointer"
       >
-        {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+        {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
         <Brain className={`h-3.5 w-3.5 text-purple-400 ${live ? 'animate-pulse' : ''}`} />
-        <span className="font-medium">Thinking</span>
+        <span className="font-medium">{live ? 'Thinking' : 'Thought briefly'}</span>
       </button>
-      {expanded && text && (
+      {open && text && (
         <div className="px-1 pb-2 whitespace-pre-wrap text-[13px] leading-6 text-muted-foreground">
           {text}
           {live && (

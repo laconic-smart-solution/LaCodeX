@@ -187,7 +187,8 @@ describe('ChatEventItem rendering across event types and fixtures', () => {
     expect(screen.queryByText(/Web search results for query/)).not.toBeInTheDocument();
   });
 
-  it('hides thinking token system lines and shows live Thinking text', () => {
+  it('hides thinking token system lines and shows live Thinking text', async () => {
+    const user = userEvent.setup();
     const items = buildTimeline(
       [
         {
@@ -211,10 +212,13 @@ describe('ChatEventItem rendering across event types and fixtures', () => {
     );
     expect(screen.queryByText(/System: thinking_tokens/)).not.toBeInTheDocument();
     expect(screen.getByText('Thinking')).toBeInTheDocument();
+    expect(screen.queryByText(/The user wants a Telegram message/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Thinking/ }));
     expect(screen.getByText(/The user wants a Telegram message/)).toBeInTheDocument();
   });
 
-  it('shows a finished thinking process without opening it first', () => {
+  it('keeps a finished thinking process closed until the user opens it', async () => {
+    const user = userEvent.setup();
     const items = buildTimeline(
       [
         {
@@ -235,6 +239,9 @@ describe('ChatEventItem rendering across event types and fixtures', () => {
         ))}
       </div>,
     );
+    expect(screen.getByText('Thought briefly')).toBeInTheDocument();
+    expect(screen.queryByText(/Look up the role names/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Thought briefly/ }));
     expect(screen.getByText(/Look up the role names/)).toBeInTheDocument();
   });
 
