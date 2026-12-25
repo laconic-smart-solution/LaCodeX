@@ -29,18 +29,18 @@ it('blocks double clicks and allows retry after a rejected restart', async () =>
   let rejectRestart!: (error: Error) => void;
   updates.apply.mockReturnValueOnce(new Promise((_, reject) => { rejectRestart = reject; }));
   render(<DesktopUpdateButton />);
-  fireEvent.click(await screen.findByText('Restart'));
-  const busy = screen.getByText('Restarting');
+  fireEvent.click(await screen.findByRole('button', { name: /build 58/ }));
+  const busy = screen.getByRole('button', { name: 'Restarting to finish the update' });
   expect(busy).toBeDisabled();
   fireEvent.click(busy);
   expect(updates.apply).toHaveBeenCalledTimes(1);
   await act(async () => rejectRestart(new Error('IPC unavailable')));
   expect(useUiStore.getState().toasts[0].description).toBe('IPC unavailable');
-  expect(screen.getByText('Restart')).toBeEnabled();
+  expect(screen.getByRole('button', { name: /build 58/ })).toBeEnabled();
   updates.apply.mockResolvedValueOnce({ ok: false, error: 'Chat still saving' });
-  await act(async () => { fireEvent.click(screen.getByText('Restart')); });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: /build 58/ })); });
   expect(useUiStore.getState().toasts[1].description).toBe('Chat still saving');
-  expect(screen.getByText('Restart')).toBeEnabled();
+  expect(screen.getByRole('button', { name: /build 58/ })).toBeEnabled();
 });
 
 it('keeps a newer event when the initial status arrives late', async () => {
@@ -61,7 +61,7 @@ it('keeps a newer event when the initial status arrives late', async () => {
 it('offers to show the downloaded installer on macOS', async () => {
   const updates = setup('darwin');
   render(<DesktopUpdateButton />);
-  const button = await screen.findByText('Show installer');
+  const button = await screen.findByRole('button', { name: 'Show installer' });
   await act(async () => { fireEvent.click(button); });
   expect(updates.apply).toHaveBeenCalledOnce();
   expect(button).toBeEnabled();

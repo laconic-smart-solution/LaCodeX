@@ -497,89 +497,93 @@ export function Sidebar({
           <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
           {!collapsed && <span className="truncate">{t('nav.downloadApp')}</span>}
         </Link>
-      <div
-        className={cn(
-          'flex items-center gap-1',
-          collapsed && 'flex-col',
+        {desktop && (
+          <div className={cn('mb-1', collapsed && 'flex justify-center')}>
+            <DesktopUpdateButton collapsed={collapsed} />
+          </div>
         )}
-      >
-        {desktop && <DesktopUpdateButton collapsed={collapsed} />}
-        {user && (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              aria-label={t('nav.account', { name: user.display_name })}
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1.5 text-left hover:bg-accent cursor-pointer"
-            >
-              <span
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-[10px] font-semibold text-foreground"
-                aria-hidden="true"
-              >
-                {initials(user.display_name)}
-              </span>
-              {!collapsed && (
-                <span className="min-w-0">
-                  <span className="block truncate text-[13px] font-medium text-foreground">
-                    {user.display_name}
-                  </span>
-                  <span className="block truncate text-[11px] text-muted-foreground">
-                    {user.roles.join(', ')}
-                  </span>
-                </span>
-              )}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" side="top" className="w-60">
-              <DropdownMenuLabel>
-                <div className="truncate font-semibold text-foreground">{user.display_name}</div>
-                <div className="truncate text-[11px] font-normal text-muted-foreground">
-                  @{user.username} · {user.roles.join(', ')}
-                </div>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={onOpenSettings}>
-                <Settings className="h-4 w-4" />
-                {t('settings.title')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onOpenProfile}>
-                <UserIcon className="h-4 w-4" />
-                {t('nav.profile')}
-              </DropdownMenuItem>
-              {guideUrl && (
-                <DropdownMenuItem onSelect={() => openExternalLink(guideUrl)}>
-                  <BookOpen className="h-4 w-4" />
-                  {t('nav.installationGuide')}
-                </DropdownMenuItem>
-              )}
-              {priceUrl && (
-                <DropdownMenuItem onSelect={() => openExternalLink(priceUrl)}>
-                  <CreditCard className="h-4 w-4" />
-                  {t('nav.pricing')}
-                </DropdownMenuItem>
-              )}
-              {onSignOut && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onSelect={onSignOut}
-                    className="text-destructive focus:text-destructive"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    {t('nav.signOut')}
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? t('nav.lightTheme') : t('nav.darkTheme')}
-          className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+        <div
+          className={cn(
+            'flex items-center gap-1',
+            collapsed && 'flex-col',
+          )}
         >
-          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </button>
-        <LanguageMenu />
-      </div>
+          {user && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label={t('nav.account', { name: user.display_name })}
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1.5 text-left hover:bg-accent cursor-pointer"
+              >
+                <span
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-[10px] font-semibold text-foreground"
+                  aria-hidden="true"
+                >
+                  {initials(user.display_name)}
+                </span>
+                {!collapsed && (
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13px] font-medium text-foreground">
+                      {user.display_name}
+                    </span>
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      {user.roles.join(', ')}
+                    </span>
+                  </span>
+                )}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" side="top" className="w-60">
+                <DropdownMenuLabel>
+                  <div className="truncate font-semibold text-foreground">{user.display_name}</div>
+                  <div className="truncate text-[11px] font-normal text-muted-foreground">
+                    @{user.username} · {user.roles.join(', ')}
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={onOpenSettings}>
+                  <Settings className="h-4 w-4" />
+                  {t('settings.title')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={onOpenProfile}>
+                  <UserIcon className="h-4 w-4" />
+                  {t('nav.profile')}
+                </DropdownMenuItem>
+                {guideUrl && (
+                  <DropdownMenuItem onSelect={() => openExternalLink(guideUrl)}>
+                    <BookOpen className="h-4 w-4" />
+                    {t('nav.installationGuide')}
+                  </DropdownMenuItem>
+                )}
+                {priceUrl && (
+                  <DropdownMenuItem onSelect={() => openExternalLink(priceUrl)}>
+                    <CreditCard className="h-4 w-4" />
+                    {t('nav.pricing')}
+                  </DropdownMenuItem>
+                )}
+                {onSignOut && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onSelect={onSignOut}
+                      className="text-destructive focus:text-destructive"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      {t('nav.signOut')}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? t('nav.lightTheme') : t('nav.darkTheme')}
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+          <LanguageMenu />
+        </div>
       </div>
       {desktop && canLocal && (
         <NewLocalSessionDialog open={localDialogOpen} onOpenChange={setLocalDialogOpen} />

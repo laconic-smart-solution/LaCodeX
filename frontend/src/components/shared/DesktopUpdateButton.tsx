@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FolderOpen, RotateCw } from 'lucide-react';
 import { useI18n } from '@/i18n';
+import { cn } from '@/lib/utils';
 import { getDesktop } from '@/platform/desktop';
 import { useUiStore } from '@/stores/ui';
 
@@ -54,11 +55,17 @@ export function DesktopUpdateButton({ collapsed = false }: { collapsed?: boolean
       title={hint}
       aria-label={hint}
       onClick={() => void apply()}
-      className="min-w-0 truncate rounded-full bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:opacity-90 disabled:opacity-80"
+      className={cn(
+        'inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary text-[12px] font-medium text-primary-foreground hover:opacity-90 disabled:opacity-80',
+        collapsed ? 'h-8 w-8' : 'w-full px-2.5 py-1.5',
+      )}
     >
-      {!collapsed ? label : windows ? (
-        <RotateCw aria-hidden="true" className={installing ? 'size-4 animate-spin' : 'size-4'} />
-      ) : <FolderOpen aria-hidden="true" className="size-4" />}
+      {windows ? (
+        <RotateCw aria-hidden="true" className={installing ? 'size-3.5 animate-spin' : 'size-3.5'} />
+      ) : (
+        <FolderOpen aria-hidden="true" className="size-3.5" />
+      )}
+      {!collapsed && <span className="truncate">{label}</span>}
     </button>
   );
 }
