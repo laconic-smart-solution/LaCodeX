@@ -230,7 +230,6 @@ export function ChatEventItem({
           )}
           <span>
             Approval <strong className="text-foreground">{d.status}</strong>
-            {d.decided_by ? ` by ${d.decided_by}` : ''}
           </span>
         </div>
       );
