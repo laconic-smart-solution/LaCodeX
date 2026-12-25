@@ -2,7 +2,8 @@
 rem Builds the pricing page and starts it (or reloads it) with PM2 on port 4512.
 rem Run on the server from a clone of the repository, after git pull.
 rem Set PRICING_PORT before running to use another port.
-rem Apache must proxy the public address to http://127.0.0.1:4512/. The page makes no API calls.
+rem Apache must proxy the public address to http://127.0.0.1:4512/.
+rem The page reads its text and prices from the API set as VITE_API_BASE_URL in .env, so deploy the API first.
 setlocal
 cd /d "%~dp0..\.."
 set COREPACK_ENABLE_DOWNLOAD_PROMPT=0
