@@ -120,7 +120,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "amount_label": "Credit amount, USD",
         "amount_placeholder": "Enter amount",
         "button_label": "Top up",
-        "min_amount": "1",
+        "min_amount": "0.01",
         "max_amount": "100000",
         "summary_label": "Quotation summary",
         "pay_label": "Pay with Payni",

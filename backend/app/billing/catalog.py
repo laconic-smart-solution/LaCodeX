@@ -18,7 +18,7 @@ def _money(amount: Decimal) -> Decimal:
     return amount.quantize(_CENT, rounding=ROUND_HALF_UP)
 
 
-CREDIT_MIN = Decimal("1")
+CREDIT_MIN = Decimal("0.01")
 CREDIT_MAX = Decimal("100000")
 
 
@@ -28,7 +28,7 @@ def credit_charge(amount: Decimal | int | float | str, currency: str = "USD") ->
     except (InvalidOperation, ValueError) as exc:
         raise ValueError("Enter a credit amount.") from exc
     if value < CREDIT_MIN:
-        raise ValueError(f"Enter a credit amount of at least 1 {currency}.")
+        raise ValueError(f"Enter a credit amount of at least {CREDIT_MIN} {currency}.")
     if value > CREDIT_MAX:
         raise ValueError("That credit amount is above the maximum.")
     return f"Top up credit, {value} {currency}", value
