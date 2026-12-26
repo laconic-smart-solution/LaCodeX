@@ -355,6 +355,7 @@ export const useSessionEventsStore = create<SessionEventsStore>((set) => ({
       rebuilt.streamingBuffers = existing.streamingBuffers;
       rebuilt.thinkingBuffers = existing.thinkingBuffers;
       rebuilt.lastSequence = existing.lastSequence;
+      rebuilt.localHistorySequence = existing.localHistorySequence;
       for (const event of merged) {
         applyPersistedEvent(rebuilt, event);
       }

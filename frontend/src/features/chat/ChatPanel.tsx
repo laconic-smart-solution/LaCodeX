@@ -49,7 +49,9 @@ import {
   PendingAttachments,
 } from './attachments';
 import { ChatPreviewProvider } from '@/features/preview/ChatPreviewContext';
+import { ChaptersMenu } from './ChaptersMenu';
 import { ChatTimeline } from './ChatTimeline';
+import { loadEarlierEvents, useMessageActions } from './useMessageActions';
 import { rememberPreview, safeFileName, useAttachments } from './useAttachments';
 
 const DEFAULT_MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'];
@@ -162,6 +164,7 @@ export function ChatPanel({
   const liveUpdatesRef = useRef(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const socketRef = useRef<AgentSocket | null>(null);
   const lastSentRef = useRef('');
   const onFileChangedRef = useRef(onFileChanged);
@@ -612,6 +615,39 @@ export function ChatPanel({
     (effectiveStatus === 'STOPPED' || effectiveStatus === 'FAILED') &&
     Boolean(activeSessionMeta?.resumable);
 
+  const stopFollowing = useCallback(() => setIsAtBottom(false), []);
+  const earlierLoaded = useCallback(
+    (more: boolean) => {
+      setHasEarlier(more);
+      if (!activeSessionId) return;
+      // Older rows can contain approvals that were settled later: ask which are still open.
+      void sessionsApi
+        .approvals(activeSessionId, 'PENDING')
+        .then((list) => useSessionEventsStore.getState().hydratePendingApprovals(activeSessionId, list))
+        .catch(() => {});
+    },
+    [activeSessionId],
+  );
+  const { actions, chapters, jumpTo } = useMessageActions({
+    sessionId: activeSessionId,
+    title: activeSessionMeta?.title,
+    scrollRef,
+    composerRef,
+    stopFollowing,
+    enabled: !isMockMode,
+    onEarlierLoaded: earlierLoaded,
+    onAttach:
+      isMockMode || sending || isWaitingApproval || effectiveStatus === 'STOPPED' ? undefined : attach.add,
+    onFork:
+      isMockMode || !activeSessionId
+        ? undefined
+        : async (eventId, title) => {
+            const forked = await sessionsApi.fork(activeSessionId, { event_id: eventId, title });
+            void queryClient.invalidateQueries({ queryKey: ['sessions'] });
+            onSelectSession(forked.id);
+          },
+  });
+
   return (
     <ChatPreviewProvider onOpenFile={onOpenFile} onOpenLink={onOpenLink}>
     <div className="flex h-full min-h-0 flex-col">
@@ -695,23 +731,9 @@ export function ChatPanel({
                     disabled={loadingEarlier}
                     onClick={() => {
                       if (!activeSessionId || loadingEarlier) return;
-                      const first = useSessionEventsStore.getState().sessions[activeSessionId]?.events[0]?.sequence;
-                      if (!first || first <= 1) return;
                       setLoadingEarlier(true);
-                      const after = Math.max(0, first - 1 - HISTORY_TAIL);
-                      void sessionsApi
-                        .events(activeSessionId, after, HISTORY_TAIL)
-                        .then((rows) => {
-                          const older = rows.filter((row) => row.sequence !== null && row.sequence < first);
-                          useSessionEventsStore.getState().prependEvents(activeSessionId, older.map(toEnvelope));
-                          setHasEarlier(after > 0 || (older[0]?.sequence ?? 1) > 1);
-                          return sessionsApi.approvals(activeSessionId, 'PENDING');
-                        })
-                        .then((list) => {
-                          if (list) {
-                            useSessionEventsStore.getState().hydratePendingApprovals(activeSessionId, list);
-                          }
-                        })
+                      void loadEarlierEvents(activeSessionId)
+                        .then(earlierLoaded)
                         .finally(() => setLoadingEarlier(false));
                     }}
                   >
@@ -729,6 +751,7 @@ export function ChatPanel({
                   items={timeline}
                   onOpenFile={onOpenFile}
                   projectId={projectId}
+                  messageActions={actions}
                   pendingApprovals={stream?.pendingApprovals}
                   submittingApproval={submittingApproval}
                   onDecideApproval={(id, decision, msg) => void handleApprovalDecide(id, decision, msg)}
@@ -736,6 +759,8 @@ export function ChatPanel({
               )}
               </div>
             </div>
+
+            <ChaptersMenu chapters={chapters} onJump={jumpTo} />
 
             {!isAtBottom && (
               <Button
@@ -775,6 +800,7 @@ export function ChatPanel({
             >
               <PendingAttachments items={attach.items} onRemove={attach.remove} />
               <Textarea
+                ref={composerRef}
                 onPaste={attach.onPaste}
                 aria-label="Prompt message"
                 rows={2}

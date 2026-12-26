@@ -53,6 +53,10 @@ export const sessionsApi = {
   resume(sessionId: string) {
     return apiFetch<SessionOut>(`/sessions/${sessionId}/resume`, { method: 'POST' });
   },
+  /** New session with the conversation up to and including one message. */
+  fork(sessionId: string, body: { event_id: string; title?: string }) {
+    return apiFetch<SessionOut>(`/sessions/${sessionId}/fork`, { method: 'POST', body });
+  },
   delete(sessionId: string) {
     return apiFetch<void>(`/sessions/${sessionId}`, { method: 'DELETE' });
   },

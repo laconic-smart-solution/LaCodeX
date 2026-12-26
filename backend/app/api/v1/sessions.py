@@ -34,6 +34,8 @@ from app.schemas.sessions import (
     MessageCreate,
     SessionCreate,
     SessionEventOut,
+    SessionFork,
+    SessionForkOut,
     SessionOut,
     SessionUpdate,
 )
@@ -199,6 +201,19 @@ async def resume_session(session_id: uuid.UUID, user: CurrentUser, sessions: Ses
                          agent: AgentServiceDep, ctx: CtxDep) -> SessionOut:
     session = await sessions.get_owned(session_id, user.id)
     return _out(await agent.resume(user, session, ctx), agent)
+
+
+@router.post("/{session_id}/fork", response_model=SessionForkOut, status_code=status.HTTP_201_CREATED,
+             summary="Start a new session with the conversation up to one message")
+async def fork_session(session_id: uuid.UUID, body: SessionFork, user: CurrentUser, sessions: SessionServiceDep,
+                       agent: AgentServiceDep, devices: DeviceServiceDep, ctx: CtxDep) -> SessionForkOut:
+    source = await sessions.get_owned(session_id, user.id)
+    if source.location == SessionLocation.LOCAL.value:
+        DeviceService.ensure_local_access_allowed(user)
+        if source.device_id:
+            await devices.get_active_owned(source.device_id, user.id)
+    forked, point = await agent.fork(user, source, body, ctx)
+    return SessionForkOut(**_out(forked, agent).model_dump(), fork_point=point)
 
 
 @router.post("/{session_id}/stop", response_model=SessionOut, summary="Stop the session and its runtime")

@@ -28,7 +28,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { isApiError } from '@/api/client';
 import { sessionsApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
@@ -45,9 +45,11 @@ import {
   AttachButton,
   PendingAttachments,
 } from '@/features/chat/attachments';
+import { ChaptersMenu } from '@/features/chat/ChaptersMenu';
 import { ChatTimeline } from '@/features/chat/ChatTimeline';
 import { ImageLightbox } from '@/features/chat/ImageLightbox';
 import { safeFileName, useAttachments } from '@/features/chat/useAttachments';
+import { useMessageActions } from '@/features/chat/useMessageActions';
 import type { EditorTab } from '@/features/editor/EditorTabsPane';
 import { imageMimeType } from '@/features/editor/fileTypes';
 import { ChatPreviewProvider } from '@/features/preview/ChatPreviewContext';
@@ -176,6 +178,7 @@ type InspectorState =
 
 export function LocalSessionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const addToast = useUiStore((s) => s.addToast);
 
@@ -224,6 +227,7 @@ export function LocalSessionPage() {
 
   // Chat scroll tracking
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const [stickToBottom, setStickToBottom] = useState(true);
 
   const startedHostRef = useRef<{
@@ -709,6 +713,30 @@ export function LocalSessionPage() {
     await localAgent.interrupt(sessionId);
   };
 
+  const stopFollowing = useCallback(() => setStickToBottom(false), []);
+  // Claude's memory of a local chat is on this computer, so only the desktop app can fork it.
+  const forkLocal = localAgent?.fork;
+  const { actions, chapters, jumpTo } = useMessageActions({
+    sessionId,
+    title: session?.title,
+    scrollRef,
+    composerRef,
+    stopFollowing,
+    onAttach:
+      canAttach && hostState === 'connected' && !signingIn && !activeApproval && session?.status !== 'STOPPED'
+        ? attach.add
+        : undefined,
+    onFork:
+      forkLocal && sessionId
+        ? async (eventId, title) => {
+            const forked = await forkLocal(sessionId, eventId, title);
+            if (!forked.ok) throw new Error(forked.error);
+            void queryClient.invalidateQueries({ queryKey: ['sessions'] });
+            void navigate(`/local/${forked.sessionId}`);
+          }
+        : undefined,
+  });
+
   if (!sessionId) {
     return <EmptyState icon={<Laptop className="h-8 w-8" />} title="No local session selected" />;
   }
@@ -897,6 +925,7 @@ export function LocalSessionPage() {
               ) : (
                 <ChatTimeline
                   items={timeline}
+                  messageActions={actions}
                   onOpenFile={localAgent ? (p) => void openLocalFile(p) : undefined}
                   pendingApprovals={stream?.pendingApprovals}
                   submittingApproval={submittingApproval}
@@ -949,6 +978,8 @@ export function LocalSessionPage() {
             </div>
           </div>
 
+          <ChaptersMenu chapters={chapters} onJump={jumpTo} />
+
           {!stickToBottom && (
             <Button
               size="xs"
@@ -983,6 +1014,7 @@ export function LocalSessionPage() {
             >
               <PendingAttachments items={attach.items} onRemove={attach.remove} />
               <Textarea
+                ref={composerRef}
                 onPaste={attach.onPaste}
                 aria-label="Prompt message"
                 rows={2}

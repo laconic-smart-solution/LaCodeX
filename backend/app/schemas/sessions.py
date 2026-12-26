@@ -75,6 +75,27 @@ class SessionOut(ORMModel):
     updated_at: datetime
 
 
+class SessionFork(BaseModel):
+    event_id: str = Field(min_length=1, max_length=128, description="Last message to keep: a user or assistant message")
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+
+
+class ForkPoint(BaseModel):
+    """Where to cut Claude Code's transcript. The desktop app uses it for On this computer sessions."""
+
+    role: Literal["user", "assistant"]
+    message_id: str | None = None
+    text: str | None = None
+    # Which one, when the same text or message id appears more than once.
+    occurrence: int = 0
+    # First reply to a prompt whose stored text is not the original text.
+    reply_id: str | None = None
+
+
+class SessionForkOut(SessionOut):
+    fork_point: ForkPoint
+
+
 class LocalEventIn(BaseModel):
     client_event_id: str | None = Field(default=None, max_length=128)
     type: str = Field(min_length=1, max_length=50)

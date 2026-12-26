@@ -139,6 +139,12 @@ export interface DesktopLocalAgent {
     sessionId: string,
     mode: LocalPermissionMode,
   ) => Promise<{ ok: boolean; mode?: LocalPermissionMode }>;
+  /** Missing in desktop builds before "Fork from here". */
+  fork?: (
+    sessionId: string,
+    eventId: string,
+    title: string,
+  ) => Promise<{ ok: true; sessionId: string } | { ok: false; error: string }>;
   interrupt: (sessionId: string) => Promise<{ ok: boolean }>;
   stop: (sessionId: string) => Promise<{ ok: boolean }>;
   listFiles: (

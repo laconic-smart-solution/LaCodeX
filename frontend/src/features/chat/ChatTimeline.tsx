@@ -1,7 +1,12 @@
+import { useMemo } from 'react';
 import type { TimelineItem } from '@/stores/sessionEvents';
 import { ChatEventItem, type ChatEventItemProps } from './ChatEventItem';
 import { EditedFilesCard } from './EditedFilesCard';
 import { groupChatTimeline } from './editSummary';
+import { type MessageActions, MessageActionsContext } from './messageActions';
+import { messageKey } from './messageText';
+
+const NO_ACTIONS: MessageActions = {};
 
 export function ChatTimeline({
   items,
@@ -10,11 +15,22 @@ export function ChatTimeline({
   pendingApprovals,
   submittingApproval,
   onDecideApproval,
+  messageActions = NO_ACTIONS,
 }: {
   items: TimelineItem[];
+  messageActions?: MessageActions;
 } & Omit<ChatEventItemProps, 'item'>) {
+  const context = useMemo(() => {
+    const last = items.findLast(
+      (item) =>
+        item.kind === 'event' &&
+        (item.event.type === 'user_message' || item.event.type === 'assistant_message'),
+    );
+    return { ...messageActions, tabStop: last?.kind === 'event' ? messageKey(last.event) : undefined };
+  }, [items, messageActions]);
+
   return (
-    <>
+    <MessageActionsContext value={context}>
       {groupChatTimeline(items).map((item) =>
         item.kind === 'edits' ? (
           <EditedFilesCard key={item.key} tools={item.tools} onOpenFile={onOpenFile} />
@@ -30,6 +46,6 @@ export function ChatTimeline({
           />
         ),
       )}
-    </>
+    </MessageActionsContext>
   );
 }

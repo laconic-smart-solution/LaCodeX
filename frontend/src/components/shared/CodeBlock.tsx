@@ -109,7 +109,7 @@ export function CodeBlock({ code, language, className }: CodeBlockProps) {
         className,
       )}
     >
-      <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-3 py-1 text-[11px] text-slate-400">
+      <div data-copy-skip className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-3 py-1 text-[11px] text-slate-400">
         <span className="font-mono">{normalizedLang || 'text'}</span>
         <button
           type="button"
@@ -134,7 +134,7 @@ export function CodeBlock({ code, language, className }: CodeBlockProps) {
         {activeHighlight ? (
           <code>
             {activeHighlight.tokens.map((line, lineIdx) => (
-              <span key={lineIdx} className="block">
+              <span key={lineIdx} data-code-line className="block">
                 {line.length === 0
                   ? '\n'
                   : line.map((token, tokIdx) => (

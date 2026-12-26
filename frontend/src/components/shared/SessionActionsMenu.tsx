@@ -39,6 +39,7 @@ import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n';
 import { toggleId, type SessionPrefs } from '@/lib/sessionPrefs';
 import { getDesktop } from '@/platform/desktop';
+import { useChaptersStore } from '@/stores/chapters';
 import { useUiStore } from '@/stores/ui';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -98,6 +99,7 @@ export function SessionActionsMenu({
   const remove = useMutation({
     mutationFn: () => sessionsApi.delete(session.id),
     onSuccess: () => {
+      useChaptersStore.getState().forget(session.id);
       refresh();
       setDeleteOpen(false);
       addToast({ title: t('session.deleted'), variant: 'success' });

@@ -25,6 +25,7 @@ import { closeMcpAuthWindow, openMcpAuthWindow } from './mcpAuthWindow';
 import { parseMcpProxy, type McpProxyConfig } from './mcpProxy';
 import { rememberSessionMcpOAuth, restoreSessionMcpOAuth } from './mcpOAuthStore';
 import { mcpServersForPrompt, setGoogleMcpAuth } from './mcpStore';
+import { findTranscript, forkTranscript, type ForkPoint } from './forkTranscript';
 import { latestSdkSessionId, loadSdkSessionId, saveSdkSessionId } from './sdkSessionStore';
 import { evaluateLocalTool, sanitizePermissionMode } from './policy';
 import type {
@@ -296,6 +297,50 @@ function notifyAttention(win: BrowserWindow, toolName: string): void {
   note.show();
 }
 
+const localConfigDir = (sessionId: string) =>
+  path.join(app.getPath('userData'), 'claude-local-config', sessionId);
+
+const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** New local session with the conversation up to one message. The original is only read. */
+export async function forkLocalSession(
+  sessionId: string,
+  eventId: string,
+  title: string,
+): Promise<{ ok: true; sessionId: string } | { ok: false; error: string }> {
+  if (!SESSION_ID.test(sessionId)) return { ok: false, error: 'Unknown session.' };
+  const active = sessions.get(sessionId);
+  const configDir = localConfigDir(sessionId);
+  const sdkSessionId = active?.sdkSessionId ?? loadSdkSessionId(sessionId) ?? latestSdkSessionId(configDir);
+  const transcript = sdkSessionId ? findTranscript(configDir, sdkSessionId) : null;
+  if (!sdkSessionId || !transcript) {
+    return { ok: false, error: "This conversation's memory is not on this computer." };
+  }
+  // The server copies the history, so it needs the newest messages first.
+  if (active) await flushEventQueue(active);
+  const res = await serverApiFetch(`/sessions/${sessionId}/fork`, {
+    method: 'POST',
+    body: { event_id: eventId, title },
+  });
+  if (!res.ok) {
+    const message = (res.data as { error?: { message?: string } } | null)?.error?.message;
+    return { ok: false, error: message || 'The server could not fork this session.' };
+  }
+  const created = res.data as { id: string; fork_point: ForkPoint };
+  let error = "Claude's memory of this message is no longer available, so it cannot be forked.";
+  try {
+    if (SESSION_ID.test(created.id) && forkTranscript(transcript, localConfigDir(created.id), created.fork_point)) {
+      saveSdkSessionId(created.id, sdkSessionId);
+      return { ok: true, sessionId: created.id };
+    }
+  } catch (err) {
+    error = err instanceof Error ? err.message : 'Could not copy the conversation.';
+  }
+  // Without its transcript the new session would show messages Claude does not remember.
+  await serverApiFetch(`/sessions/${created.id}`, { method: 'DELETE' }).catch(() => undefined);
+  return { ok: false, error };
+}
+
 export async function startLocalSession(
   window: BrowserWindow,
   params: {
@@ -360,7 +405,7 @@ export async function startLocalSession(
     : tokenBundle.llmBaseUrl;
 
   const permMode = sanitizePermissionMode(params.permissionMode, params.allowAcceptEdits);
-  const configDir = path.join(app.getPath('userData'), 'claude-local-config', params.sessionId);
+  const configDir = localConfigDir(params.sessionId);
   restoreSessionMcpOAuth(params.sessionId);
   const mcpProxy = await loadMcpProxy();
   await loadGoogleMcpAuth();

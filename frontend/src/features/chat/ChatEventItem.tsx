@@ -29,6 +29,7 @@ import type {
 import { ApprovalDialog } from '@/features/approvals/ApprovalDialog';
 import type { PendingApproval, TimelineItem } from '@/stores/sessionEvents';
 import { MarkdownMessage } from './MarkdownMessage';
+import { MessageMenu } from './MessageMenu';
 import { ToolCard } from './ToolCard';
 import { SentAttachments } from './attachments';
 
@@ -111,10 +112,14 @@ export function ChatEventItem({
       const d = event.data as unknown as UserMessageData;
       return (
         <div className="flex justify-end">
-          <div className="max-w-[85%] rounded-2xl bg-secondary px-3.5 py-2 text-[15px] leading-6 text-foreground">
+          <MessageMenu
+            event={event}
+            content={d.content ?? ''}
+            className="max-w-[85%] rounded-2xl bg-secondary px-3.5 py-2 text-[15px] leading-6 text-foreground"
+          >
             {d.attachments && <SentAttachments files={d.attachments} projectId={projectId} />}
             {d.content && <div className="whitespace-pre-wrap break-words">{d.content}</div>}
-          </div>
+          </MessageMenu>
         </div>
       );
     }
@@ -122,9 +127,13 @@ export function ChatEventItem({
     case 'assistant_message': {
       const d = event.data as unknown as AssistantMessageData;
       return (
-        <div className="px-1 py-1 text-[15px] leading-7 text-foreground">
+        <MessageMenu
+          event={event}
+          content={d.content ?? ''}
+          className="px-1 py-1 text-[15px] leading-7 text-foreground"
+        >
           <MarkdownMessage content={d.content ?? ''} />
-        </div>
+        </MessageMenu>
       );
     }
 

@@ -16,6 +16,7 @@ from app.audit.service import RequestContext, record_audit
 from app.billing.credits import ensure_credit
 from app.claude.attachments import prompt_with_attachments
 from app.claude.events import ClaudeEventService, EventType
+from app.claude.fork import copied_events, find_message, fork_point, fork_transcript
 from app.claude.permissions import ClaudePermissionService
 from app.claude.runtime import ClaudeRuntimeService
 from app.core.config import Settings
@@ -23,7 +24,7 @@ from app.core.errors import ConflictError, NotFoundError, QuotaExceededError, Va
 from app.models import ApprovalRequest, CodingSession, Project, SessionEvent, User, Workspace
 from app.models.enums import ACTIVE_SESSION_STATUSES, ApprovalStatus, SessionLocation, SessionStatus
 from app.runtime.provider import RuntimeProvider
-from app.schemas.sessions import LocalEventBatchIn, SessionCreate, SessionUpdate
+from app.schemas.sessions import ForkPoint, LocalEventBatchIn, SessionCreate, SessionFork, SessionUpdate
 from app.security.redaction import redact
 from app.usage.service import UsageService
 
@@ -429,6 +430,55 @@ class ClaudeAgentService:
         await self.db.refresh(session)
         await self.events.emit(session.id, EventType.SESSION_STATUS, {"status": new_status.value, "resumed": True})
         return session
+
+    async def fork(self, user: User, source: CodingSession, data: SessionFork,
+                   ctx: RequestContext | None) -> tuple[CodingSession, ForkPoint]:
+        """New session with the conversation up to one message. The original is only read."""
+        events = list((await self.db.scalars(
+            select(SessionEvent).where(SessionEvent.session_id == source.id).order_by(SessionEvent.sequence))).all())
+        index = find_message(events, data.event_id)
+        if index is None:
+            raise NotFoundError("Message not found in this session")
+        point = fork_point(events, index)
+
+        local = source.location == SessionLocation.LOCAL.value
+        meta = source.runtime_metadata or {}
+        transcript: Path | None = None
+        forked_id: str | None = None
+        if not local:
+            if source.sdk_session_id and self.resumable(source):
+                transcript = os_path(transcript_path(Path(meta["claude_config_dir"]), Path(meta["cwd"]),
+                                                     source.sdk_session_id))
+                forked_id = await fork_transcript(transcript, source.sdk_session_id, meta["cwd"], point)
+            if forked_id is None:
+                raise ConflictError("Claude's memory of this message is no longer available, so it cannot be forked",
+                                    code="NOT_FORKABLE")
+        try:
+            session = CodingSession(
+                id=uuid.uuid4(), user_id=source.user_id, workspace_id=source.workspace_id, project_id=source.project_id,
+                location=source.location, local_folder=source.local_folder, device_id=source.device_id,
+                title=data.title or source.title, model=source.model, permission_mode=source.permission_mode,
+                sdk_session_id=forked_id,
+                runtime_metadata={k: v for k, v in meta.items() if k != "ingested_client_event_ids"},
+            )
+            copies = copied_events(events, index, session.id)
+            session.turn_count = sum(e.type == EventType.SESSION_COMPLETED for e in copies)
+            session.status = SessionStatus.COMPLETED if session.turn_count else SessionStatus.CREATED
+            session.last_sequence = len(copies)
+            session.last_activity_at = datetime.now(UTC)
+            self.db.add(session)
+            await self.db.flush()
+            self.db.add_all(copies)
+            await record_audit(self.db, "session.fork", actor_id=user.id, resource_type="session",
+                               resource_id=session.id, details={"source_session_id": str(source.id),
+                                                                "events": len(copies)}, context=ctx)
+            await self.db.commit()
+        except BaseException:
+            if transcript and forked_id:
+                transcript.with_name(f"{forked_id}.jsonl").unlink(missing_ok=True)
+            raise
+        await self.db.refresh(session)
+        return session, point
 
     async def decide_approval(self, user: User, session: CodingSession, approval_id: uuid.UUID, approve: bool,
                               message: str | None, ctx: RequestContext | None) -> ApprovalRequest:
