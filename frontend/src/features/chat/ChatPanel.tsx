@@ -8,7 +8,6 @@ import {
   Plus,
   Send,
   ShieldAlert,
-  Square,
 } from 'lucide-react';
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -472,20 +471,6 @@ export function ChatPanel({
     onSuccess: () => addToast({ title: 'Interrupt signal sent', variant: 'default' }),
   });
 
-  const stopMutation = useMutation({
-    mutationFn: async () => {
-      if (socketRef.current?.send({ type: 'stop' })) return;
-      if (!isMockMode && activeSessionId) await sessionsApi.stop(activeSessionId);
-    },
-    onSuccess: () => {
-      if (!isMockMode && activeSessionId) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.session(activeSessionId) });
-        void queryClient.invalidateQueries({ queryKey: ['sessions'] });
-      }
-      addToast({ title: 'Session stopped', variant: 'default' });
-    },
-  });
-
   const resumeMutation = useMutation({
     mutationFn: () => sessionsApi.resume(activeSessionId!),
     onSuccess: () => {
@@ -887,7 +872,7 @@ export function ChatPanel({
                       Interrupt
                     </Button>
                   )}
-                  {canResume ? (
+                  {canResume && (
                     <Button
                       size="xs"
                       variant="default"
@@ -897,18 +882,6 @@ export function ChatPanel({
                       <Play className="h-3 w-3" />
                       Resume
                     </Button>
-                  ) : (
-                    effectiveStatus !== 'STOPPED' && (
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        onClick={() => stopMutation.mutate()}
-                        title="Stop session runtime"
-                      >
-                        <Square className="h-3 w-3" />
-                        Stop
-                      </Button>
-                    )
                   )}
                   <Button
                     size="icon"

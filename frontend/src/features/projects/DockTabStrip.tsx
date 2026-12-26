@@ -1,19 +1,17 @@
 import {
   FileCode,
   FileDiff,
-  FolderTree,
-  GitBranch,
+  Folder,
+  Globe,
   Image as ImageIcon,
-  type LucideIcon,
   Maximize2,
   Minimize2,
   PanelRightClose,
   Plus,
-  Search,
-  SquareArrowOutUpRight,
   Terminal as TerminalIcon,
   X,
 } from 'lucide-react';
+import type { ComponentType, SVGProps } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,14 +20,31 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { EditorTab } from '@/features/editor/EditorTabsPane';
 import { cn } from '@/lib/utils';
-import { type ToolId, TOOL_IDS } from './tools';
+import { type ToolId, TOOL_IDS, TOOL_KEYS } from './tools';
 
-const TOOLS: Record<ToolId, { label: string; icon: LucideIcon }> = {
-  files: { label: 'Files', icon: FolderTree },
-  search: { label: 'Search', icon: Search },
-  changes: { label: 'Changes', icon: GitBranch },
+/** A plus and minus in a box, drawn in the same style as the lucide icons beside it. */
+function ChangesIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M12 7v6M9 10h6M9 17h6" />
+    </svg>
+  );
+}
+
+const TOOLS: Record<ToolId, { label: string; icon: ComponentType<SVGProps<SVGSVGElement>> }> = {
+  changes: { label: 'Changes', icon: ChangesIcon },
+  preview: { label: 'Browser', icon: Globe },
+  files: { label: 'Files', icon: Folder },
   terminal: { label: 'Terminal', icon: TerminalIcon },
-  preview: { label: 'Preview', icon: SquareArrowOutUpRight },
 };
 
 const EDITOR_ICONS = { file: FileCode, diff: FileDiff, image: ImageIcon };
@@ -46,6 +61,10 @@ interface DockTabStripProps {
   onHide: () => void;
   /** Panels offered by the + menu; all of them unless the page has fewer. */
   availableTools?: readonly ToolId[];
+  /** Lines added and removed, shown beside Changes. */
+  changes?: { additions?: number; deletions?: number } | null;
+  /** The + menu is opening: a good time to count the changes again. */
+  onOpenMenu?: () => void;
 }
 
 const ICON_BUTTON =
@@ -67,6 +86,8 @@ export function DockTabStrip({
   onToggleMaximized,
   onHide,
   availableTools = TOOL_IDS,
+  changes,
+  onOpenMenu,
 }: DockTabStripProps) {
   const items = [
     ...tools.map((id) => ({
@@ -90,7 +111,7 @@ export function DockTabStrip({
       <div
         role="tablist"
         aria-label="Open panels"
-        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
       >
         {items.map((item) => {
           const active = item.id === activeId;
@@ -142,17 +163,30 @@ export function DockTabStrip({
         })}
       </div>
 
-      <DropdownMenu>
+      <DropdownMenu onOpenChange={(open) => open && onOpenMenu?.()}>
         <DropdownMenuTrigger aria-label="Open a panel" className={ICON_BUTTON}>
           <Plus className="h-4 w-4" aria-hidden="true" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuContent align="end" className="w-72 p-1.5">
           {availableTools.map((id) => {
             const Icon = TOOLS[id].icon;
             return (
-              <DropdownMenuItem key={id} onSelect={() => onAddTool(id)}>
-                <Icon className="h-4 w-4" />
+              <DropdownMenuItem key={id} onSelect={() => onAddTool(id)} className="gap-2.5">
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {TOOLS[id].label}
+                {id === 'changes' && Boolean(changes?.additions || changes?.deletions) && (
+                  <span className="flex gap-1 text-xs tabular-nums">
+                    <span className="text-emerald-600 dark:text-emerald-400">
+                      +{(changes?.additions ?? 0).toLocaleString('en-US')}
+                    </span>
+                    <span className="text-red-600 dark:text-red-400">
+                      −{(changes?.deletions ?? 0).toLocaleString('en-US')}
+                    </span>
+                  </span>
+                )}
+                {TOOL_KEYS[id] && (
+                  <span className="ml-auto pl-3 text-xs text-muted-foreground">{TOOL_KEYS[id]}</span>
+                )}
               </DropdownMenuItem>
             );
           })}

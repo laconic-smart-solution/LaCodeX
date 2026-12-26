@@ -105,6 +105,9 @@ export interface GitStatusResponse {
   tracking: string;
   files: GitFileStatus[];
   clean: boolean;
+  /** Missing on servers before change counts. */
+  additions?: number;
+  deletions?: number;
 }
 
 export interface GitDiffResponse {

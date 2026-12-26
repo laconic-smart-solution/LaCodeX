@@ -18,6 +18,19 @@ export function safeHttpUrl(value: string): string | null {
   }
 }
 
+/** What someone typed in the address bar: an address, a local server, or words to search for. */
+export function addressToUrl(value: string): string | null {
+  const text = value.trim();
+  if (!text) return null;
+  if (isHttpUrl(text)) return safeHttpUrl(text);
+  const isAddress = /^[^\s/?#@]+$/.test(text.split(/[/?#]/)[0] ?? '') && !/\s/.test(text);
+  if (isAddress && /^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[\da-f:]+\])(:\d+)?([/?#]|$)/i.test(text)) {
+    return safeHttpUrl(`http://${text}`);
+  }
+  if (isAddress && /^[^/?#:]+\.[a-z]{2,}(:\d+)?([/?#]|$)/i.test(text)) return safeHttpUrl(`https://${text}`);
+  return `https://www.google.com/search?q=${encodeURIComponent(text)}`;
+}
+
 /** A workspace path from a markdown href, or null when the href is not a file. */
 export function filePathFromHref(href: string): string | null {
   const raw = href.trim();

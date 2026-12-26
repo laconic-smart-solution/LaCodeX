@@ -47,6 +47,15 @@ export interface LocalGitChange {
   path: string;
 }
 
+export interface LocalGitInfo {
+  isRepo: boolean;
+  branch: string;
+  files: LocalGitChange[];
+  /** Missing in desktop builds before change counts. */
+  additions?: number;
+  deletions?: number;
+}
+
 export interface LocalSessionEventPayload {
   event_id: string;
   session_id: string;
@@ -164,7 +173,7 @@ export interface DesktopLocalAgent {
   ) => Promise<{ path: string; mimeType: string; dataUrl: string; size: number }>;
   gitChanges: (
     folder: string,
-  ) => Promise<{ isRepo: boolean; branch: string; files: LocalGitChange[] }>;
+  ) => Promise<LocalGitInfo>;
   gitDiff: (
     folder: string,
     relPath?: string,
@@ -192,6 +201,20 @@ export interface DesktopBridge {
     onState: (
       callback: (state: { url: string; title: string; canGoBack: boolean; canGoForward: boolean }) => void,
     ) => () => void;
+  };
+  /** Missing in desktop builds before the Terminal panel. One shell per chat and window. */
+  terminal?: {
+    open: (
+      sessionId: string,
+      folder: string,
+      cols: number,
+      rows: number,
+    ) => Promise<{ ok: true; replay: string; total: number } | { ok: false; error: string }>;
+    input: (sessionId: string, data: string) => void;
+    resize: (sessionId: string, cols: number, rows: number) => void;
+    close: (sessionId: string) => void;
+    onData: (callback: (chunk: { sessionId: string; data: string; from: number }) => void) => () => void;
+    onExit: (callback: (end: { sessionId: string; exitCode: number }) => void) => () => void;
   };
   /** Present in desktop builds that send API calls from the app process. */
   apiRequest?: (value: {

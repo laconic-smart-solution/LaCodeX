@@ -8,10 +8,15 @@ files:
   - dist/**
   - static/**
   - package.json
+  - '!node_modules/node-pty/{deps,src,third_party,scripts}/**'
+  - '!node_modules/node-pty/**/*.pdb'
 asarUnpack:
   - dist/UpdateHelper.exe
+  - node_modules/node-pty/**
   - node_modules/@anthropic-ai/claude-agent-sdk/**
   - node_modules/@anthropic-ai/claude-agent-sdk-*/**
+# node-pty comes ready-built (Linux builds it during npm ci), so nothing is compiled here.
+npmRebuild: false
 extraResources:
   - from: ../frontend/dist
     to: web
@@ -30,6 +35,7 @@ electronFuses:
 artifactName: V-Ai-${env.LACONIC_PRODUCT_VERSION}-${os}-${arch}.${ext}
 win:
   target: [nsis]
+  files: ['!node_modules/node-pty/prebuilds/darwin-*/**']
   # Installed copies reopen this file after an update, so its name must not change.
   executableName: Laconic AI Workspace
 nsis:
@@ -38,14 +44,17 @@ nsis:
   allowToChangeInstallationDirectory: true
 mac:
   category: public.app-category.developer-tools
+  files: ['!node_modules/node-pty/prebuilds/win32-*/**']
   # Per-arch Claude Code native binaries are already split by directory (darwin-arm64 / darwin-x64),
   # so @electron/universal must keep them as-is instead of running lipo on identical files.
-  x64ArchFiles: "Contents/Resources/app.asar.unpacked/node_modules/@anthropic-ai/claude-agent-sdk-darwin-*/**"
+  # node-pty is the same: both apps carry both folders.
+  x64ArchFiles: "Contents/Resources/app.asar.unpacked/node_modules/{@anthropic-ai/claude-agent-sdk-darwin-*,node-pty}/**"
   # One download for both Apple silicon and Intel Macs.
   target:
     - { target: dmg, arch: [universal] }
     - { target: zip, arch: [universal] }
 linux:
   category: Development
+  files: ['!node_modules/node-pty/prebuilds/**']
   target: [AppImage, deb]
   maintainer: V Ai <noreply@example.com>

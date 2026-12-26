@@ -22,6 +22,7 @@ const SKIP_DIRS = new Set([
 ]);
 const MAX_TREE_ENTRIES = 1500;
 const MAX_READ_BYTES = 1024 * 1024;
+const MAX_COUNTED_FILES = 500;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const IMAGE_MIME: Record<string, string> = {
   png: 'image/png',
@@ -185,11 +186,11 @@ async function runGit(cwd: string, args: string[]): Promise<{ code: number; stdo
 export async function getLocalGitChanges(
   projectFolder: string,
   blocked: string[],
-): Promise<{ isRepo: boolean; branch: string; files: LocalGitChange[] }> {
+): Promise<{ isRepo: boolean; branch: string; files: LocalGitChange[]; additions: number; deletions: number }> {
   const rootReal = resolvePath(projectFolder, blocked);
   const res = await runGit(rootReal, ['status', '--porcelain=v1', '-b', '-uall']);
   if (res.code !== 0) {
-    return { isRepo: false, branch: '', files: [] };
+    return { isRepo: false, branch: '', files: [], additions: 0, deletions: 0 };
   }
   const lines = res.stdout.split(/\r?\n/).filter(Boolean);
   const header = lines[0]?.startsWith('## ') ? lines[0].slice(3) : '';
@@ -198,7 +199,36 @@ export async function getLocalGitChanges(
     status: line.slice(0, 2),
     path: line.slice(3),
   }));
-  return { isRepo: true, branch, files };
+  return { isRepo: true, branch, files, ...(await countChangedLines(rootReal)) };
+}
+
+/** Lines added and removed since the last commit. New files count as added; pictures do not count. */
+async function countChangedLines(root: string): Promise<{ additions: number; deletions: number }> {
+  const [tracked, untracked] = await Promise.all([
+    runGit(root, ['diff', 'HEAD', '--numstat', '--no-ext-diff']),
+    runGit(root, ['ls-files', '--others', '--exclude-standard', '-z']),
+  ]);
+  let additions = 0;
+  let deletions = 0;
+  for (const line of tracked.code === 0 ? tracked.stdout.split('\n') : []) {
+    const [added, removed] = line.split('\t');
+    additions += Number(added) || 0;
+    deletions += Number(removed) || 0;
+  }
+  const names = untracked.code === 0 ? untracked.stdout.split('\0').filter(Boolean) : [];
+  for (const name of names.slice(0, MAX_COUNTED_FILES)) {
+    try {
+      const file = path.join(root, name);
+      const info = await fs.lstat(file);
+      if (!info.isFile() || info.size > MAX_READ_BYTES) continue;
+      const data = await fs.readFile(file);
+      if (data.length === 0 || data.includes(0)) continue;
+      additions += data.toString('latin1').split('\n').length - (data[data.length - 1] === 10 ? 1 : 0);
+    } catch {
+      // Removed or locked while counting.
+    }
+  }
+  return { additions, deletions };
 }
 
 export async function getLocalGitDiff(

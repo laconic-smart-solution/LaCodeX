@@ -266,6 +266,23 @@ function startServer() {
     assert.equal(await prompts(), before);
     step('folders: asked for unshared paths, asked before use, protected files stay closed');
 
+    // The Terminal panel: a real shell in the chat's folder, left open while the app closes.
+    const typed = await page.evaluate(async (folder) => {
+      const { terminal } = window.laconicDesktop;
+      let output = '';
+      terminal.onData((chunk) => { if (chunk.sessionId === 'shell') output += chunk.data; });
+      const opened = await terminal.open('shell', folder, 200, 30);
+      if (!opened.ok) return opened.error;
+      terminal.input('shell', 'cat report.txt\r');
+      for (let i = 0; i < 200 && !output.includes('yearly numbers'); i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      const again = await terminal.open('shell', folder, 200, 30);
+      return again.replay.includes('yearly numbers') ? 'ok' : `no answer: ${output}`;
+    }, share);
+    assert.equal(typed, 'ok');
+    step('terminal runs a command in the folder and keeps its output');
+
     await app.close();
     app = await launch();
     page = await app.firstWindow();

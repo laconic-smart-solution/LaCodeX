@@ -30,6 +30,7 @@ async def test_local_git_workflow(client, api, container, tmp_path):
     await client.put("/files/content", json={"project_id": pid, "path": "app.py", "content": "print(1)\n"}, headers=h)
     st = (await client.get(f"/projects/{pid}/git/status", headers=h)).json()
     assert st["files"] == [{"status": "??", "path": "app.py"}] and not st["clean"]
+    assert (st["additions"], st["deletions"]) == (1, 0)
 
     c = await client.post(f"/projects/{pid}/git/commit", json={"message": "initial"}, headers=h)
     assert c.status_code == 201 and len(c.json()["sha"]) == 40
@@ -46,6 +47,8 @@ async def test_local_git_workflow(client, api, container, tmp_path):
     await client.put("/files/content", json={"project_id": pid, "path": "app.py", "content": "print(2)\n"}, headers=h)
     d = (await client.get(f"/projects/{pid}/git/diff", headers=h)).json()
     assert "-print(1)" in d["diff"] and "+print(2)" in d["diff"]
+    st = (await client.get(f"/projects/{pid}/git/status", headers=h)).json()
+    assert (st["additions"], st["deletions"]) == (1, 1)
     assert (await client.get(f"/projects/{pid}/git/diff", params={"path": "../x"}, headers=h)).status_code == 400
     branches = (await client.get(f"/projects/{pid}/git/branches", headers=h)).json()
     assert {"name": "feature/x", "current": True} in branches["local"]

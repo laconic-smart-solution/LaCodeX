@@ -130,6 +130,22 @@ def _auth_env(token: str | None) -> dict[str, str]:
             "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {basic}"}
 
 
+def _count_lines(root: Path, names: list[str]) -> int:
+    """Lines in new text files. Links, large files and binary files are left out."""
+    total = 0
+    for name in names:
+        file = root / name
+        try:
+            if file.is_symlink() or not file.is_file() or file.stat().st_size > 1_048_576:
+                continue
+            data = file.read_bytes()
+        except OSError:
+            continue
+        if b"\0" not in data:
+            total += data.count(b"\n") + (not data.endswith(b"\n") if data else 0)
+    return total
+
+
 async def run_git(args: list[str], cwd: Path, *, token: str | None = None, timeout: int = GIT_TIMEOUT) -> GitResult:
     git = os.environ.get("GIT_EXECUTABLE") or "git"
     env = {k: v for k, v in os.environ.items() if k.upper() in ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME",
@@ -293,7 +309,24 @@ class GitService:
         lines = result.stdout.splitlines()
         branch_line = lines[0][3:] if lines and lines[0].startswith("## ") else ""
         files = [{"status": line[:2], "path": line[3:]} for line in lines[1:] if line]
-        return {"branch": branch_line.split("...")[0], "tracking": branch_line, "files": files, "clean": not files}
+        added, removed = await self._changed_lines(project_dir)
+        return {"branch": branch_line.split("...")[0], "tracking": branch_line, "files": files, "clean": not files,
+                "additions": added, "deletions": removed}
+
+    async def _changed_lines(self, project_dir: Path) -> tuple[int, int]:
+        """Lines added and removed since the last commit; new files count as added, binary files do not."""
+        added = removed = 0
+        tracked = await run_git(["diff", "HEAD", "--numstat", "--no-ext-diff"], project_dir)
+        if not tracked.code:
+            for line in tracked.stdout.splitlines():
+                plus, minus, *_ = line.split("\t")
+                if plus.isdigit() and minus.isdigit():
+                    added, removed = added + int(plus), removed + int(minus)
+        untracked = await run_git(["ls-files", "--others", "--exclude-standard", "-z"], project_dir)
+        if not untracked.code:
+            names = [name for name in untracked.stdout.split("\0") if name][:500]
+            added += await asyncio.to_thread(_count_lines, project_dir, names)
+        return added, removed
 
     async def diff(self, project_dir: Path, *, staged: bool, path: str | None, max_bytes: int = 2_000_000) -> dict[str, Any]:
         await self._require_repo(project_dir)

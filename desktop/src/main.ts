@@ -51,6 +51,7 @@ import {
 import { addGrant, handlePcRequest, listGrants, removeGrant } from './pc/access';
 import { handleScheme, registerScheme } from './protocol';
 import { productVersion } from './productVersion';
+import { closeTerminal, closeTerminals, openTerminal, resizeTerminal, writeTerminal } from './terminal';
 import { loadDesktopSettings, saveDesktopSettings } from './desktopSettings';
 import { applyUpdate, cancelUpdateQuit, checkAfterSignIn, checkForUpdate, resetUpdates, startUpdateChecks, updateStatus } from './update';
 import { clearToken, getServerUrl, loadToken, saveToken, setServerUrl } from './store';
@@ -237,6 +238,7 @@ function registerIpc(): void {
     if (fromApp(event)) {
       resetUpdates();
       stopAllLocalSessionsSync();
+      closeTerminals();
       clearToken();
     }
   });
@@ -424,6 +426,22 @@ function registerIpc(): void {
     return getLocalDiff(folder, typeof relPath === 'string' ? relPath : undefined);
   });
 
+  // Terminal panel: only the app's own page can open or type into it, never Claude.
+  ipcMain.handle('desktop:terminal-open', (event, sessionId: unknown, folder: unknown, cols: unknown, rows: unknown) =>
+    asker(event) && typeof sessionId === 'string' && typeof folder === 'string'
+      ? openTerminal(event.sender, sessionId, folder, cols, rows)
+      : { ok: false, error: 'Not allowed' },
+  );
+  ipcMain.on('desktop:terminal-input', (event, sessionId: unknown, data: unknown) => {
+    if (fromApp(event) && typeof sessionId === 'string') writeTerminal(event.sender, sessionId, data);
+  });
+  ipcMain.on('desktop:terminal-resize', (event, sessionId: unknown, cols: unknown, rows: unknown) => {
+    if (fromApp(event) && typeof sessionId === 'string') resizeTerminal(event.sender, sessionId, cols, rows);
+  });
+  ipcMain.on('desktop:terminal-close', (event, sessionId: unknown) => {
+    if (fromApp(event) && typeof sessionId === 'string') closeTerminal(event.sender, sessionId);
+  });
+
   ipcMain.handle('desktop:set-server', async (event, value: unknown, allowPlain: unknown) => {
     if (!fromSetup(event) || typeof value !== 'string') return { ok: false, error: 'Not allowed' };
     const server = normalizeServerUrl(value);
@@ -536,7 +554,10 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => {
     quitting = true;
   });
-  app.on('will-quit', stopAllLocalSessionsSync);
+  app.on('will-quit', () => {
+    stopAllLocalSessionsSync();
+    closeTerminals();
+  });
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });

@@ -12,8 +12,17 @@ function compileWindowsHelper(source, output) {
     { windowsHide: true, stdio: 'inherit' });
 }
 
-if (require.main === module && process.platform === 'win32') {
-  compileWindowsHelper('build/UpdateHelper.cs', 'dist/UpdateHelper.exe');
+/** node-pty ships its Mac helper without the run permission, and the terminal needs it. */
+function allowTerminalHelper(root = 'node_modules/node-pty/prebuilds') {
+  for (const arch of ['darwin-arm64', 'darwin-x64']) {
+    const file = path.join(root, arch, 'spawn-helper');
+    if (fs.existsSync(file)) fs.chmodSync(file, 0o755);
+  }
+}
+
+if (require.main === module) {
+  if (process.platform === 'win32') compileWindowsHelper('build/UpdateHelper.cs', 'dist/UpdateHelper.exe');
+  else allowTerminalHelper();
 }
 
 module.exports = { compileWindowsHelper };

@@ -109,6 +109,24 @@ contextBridge.exposeInMainWorld('laconicDesktop', {
       return () => ipcRenderer.removeListener('desktop:local-state', listener);
     },
   },
+  terminal: {
+    open: (sessionId: string, folder: string, cols: number, rows: number) =>
+      ipcRenderer.invoke('desktop:terminal-open', sessionId, folder, cols, rows),
+    input: (sessionId: string, data: string) => ipcRenderer.send('desktop:terminal-input', sessionId, data),
+    resize: (sessionId: string, cols: number, rows: number) =>
+      ipcRenderer.send('desktop:terminal-resize', sessionId, cols, rows),
+    close: (sessionId: string) => ipcRenderer.send('desktop:terminal-close', sessionId),
+    onData: (callback: (chunk: { sessionId: string; data: string; from: number }) => void) => {
+      const listener = (_event: unknown, chunk: { sessionId: string; data: string; from: number }) => callback(chunk);
+      ipcRenderer.on('desktop:terminal-data', listener);
+      return () => ipcRenderer.removeListener('desktop:terminal-data', listener);
+    },
+    onExit: (callback: (end: { sessionId: string; exitCode: number }) => void) => {
+      const listener = (_event: unknown, end: { sessionId: string; exitCode: number }) => callback(end);
+      ipcRenderer.on('desktop:terminal-exit', listener);
+      return () => ipcRenderer.removeListener('desktop:terminal-exit', listener);
+    },
+  },
   setServer: (value: string, allowPlainText: boolean) =>
     ipcRenderer.invoke('desktop:set-server', value, allowPlainText),
   preview: {

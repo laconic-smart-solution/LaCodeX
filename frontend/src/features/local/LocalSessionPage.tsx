@@ -14,7 +14,6 @@ import {
   RefreshCw,
   Send,
   ShieldAlert,
-  Square,
 } from 'lucide-react';
 import {
   type FormEvent,
@@ -59,13 +58,14 @@ import { imageMimeType } from '@/features/editor/fileTypes';
 import { ChatPreviewProvider } from '@/features/preview/ChatPreviewContext';
 import { LinkPreviewPane } from '@/features/preview/LinkPreviewPane';
 import { DockTabStrip } from '@/features/projects/DockTabStrip';
-import type { ToolId } from '@/features/projects/tools';
+import { TOOL_IDS, type ToolId, useToolKeys } from '@/features/projects/tools';
+import { LocalTerminal } from '@/features/terminal/LocalTerminal';
 import { cn, formatBytes, formatEstimatedUsd } from '@/lib/utils';
 import {
   getDesktop,
   type ConnectorMatch,
   type DesktopLocalAgent,
-  type LocalGitChange,
+  type LocalGitInfo,
   type LocalPermissionMode,
   type LocalTreeNode,
 } from '@/platform/desktop';
@@ -171,7 +171,6 @@ function TreeRow({
   );
 }
 
-const LOCAL_TOOLS: ToolId[] = ['files', 'changes', 'preview'];
 const VIEWER_TAB = 'viewer';
 
 type InspectorState =
@@ -180,6 +179,9 @@ type InspectorState =
   | { kind: 'image'; path: string; dataUrl: string; size: number }
   | { kind: 'diff'; path: string; original: string; modified: string; rawDiff: string }
   | { kind: 'error'; path: string; message: string };
+
+/** Each chat's open panels, kept while the app runs: its terminal keeps running in the background. */
+const openPanels = new Map<string, { tools: ToolId[]; active: string; previewUrl: string | null }>();
 
 export function LocalSessionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -217,14 +219,21 @@ export function LocalSessionPage() {
   const setDockOpen = useUiStore((s) => s.setDockOpen);
   const setDockWidth = useUiStore((s) => s.setDockWidth);
   const [maximized, setMaximized] = useState(false);
-  const [tools, setTools] = useState<ToolId[]>(['files', 'changes']);
-  const [activeTabId, setActiveTabId] = useState('files');
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [panels] = useState(() => openPanels.get(sessionId ?? ''));
+  const [tools, setTools] = useState<ToolId[]>(panels?.tools ?? ['files', 'changes']);
+  const [activeTabId, setActiveTabId] = useState(panels?.active ?? 'files');
+  const [previewUrl, setPreviewUrl] = useState<string | null>(panels?.previewUrl ?? null);
+  useEffect(() => {
+    if (!sessionId) return;
+    // An opened file is not kept, so its tab falls back to the first panel.
+    const active = activeTabId === VIEWER_TAB ? (tools[0] ?? '') : activeTabId;
+    openPanels.set(sessionId, { tools, active, previewUrl });
+  }, [sessionId, tools, activeTabId, previewUrl]);
   const [treeRoot, setTreeRoot] = useState<LocalTreeNode | null>(null);
   const [treeLoading, setTreeLoading] = useState(false);
   const [treeError, setTreeError] = useState<string | null>(null);
   const [expandedDirs, setExpandedDirs] = useState<Record<string, boolean>>({});
-  const [gitInfo, setGitInfo] = useState<{ isRepo: boolean; branch: string; files: LocalGitChange[] } | null>(null);
+  const [gitInfo, setGitInfo] = useState<LocalGitInfo | null>(null);
 
   // Centre Inspector state
   const [inspector, setInspector] = useState<InspectorState>({ kind: 'empty' });
@@ -510,27 +519,6 @@ export function LocalSessionPage() {
     },
   });
 
-  const stopMutation = useMutation({
-    mutationFn: async () => {
-      if (!sessionId) return;
-      if (localAgent) await localAgent.stop(sessionId);
-      return sessionsApi.stop(sessionId);
-    },
-    onSuccess: () => {
-      setHostState('disconnected');
-      void queryClient.invalidateQueries({ queryKey: queryKeys.session(sessionId ?? '') });
-      void queryClient.invalidateQueries({ queryKey: ['sessions'] });
-      addToast({ title: 'Local session stopped', variant: 'default' });
-    },
-    onError: (err) => {
-      addToast({
-        title: 'Could not stop session',
-        description: isApiError(err) ? err.message : 'Unexpected error',
-        variant: 'error',
-      });
-    },
-  });
-
   const switchModel = useSwitchModel(sessionId, async (model) => {
     // Not running yet is fine: starting it uses the saved model.
     if (sessionId) await localAgent?.setModel?.(sessionId, model);
@@ -735,6 +723,15 @@ export function LocalSessionPage() {
     await localAgent.interrupt(sessionId);
   };
 
+  const terminal = getDesktop()?.terminal;
+  const availableTools = terminal ? TOOL_IDS : TOOL_IDS.filter((tool) => tool !== 'terminal');
+  const addTool = (tool: ToolId) => {
+    setTools((prev) => (prev.includes(tool) ? prev : [...prev, tool]));
+    setActiveTabId(tool);
+    setDockOpen(true);
+  };
+  useToolKeys(addTool, localAgent ? availableTools : []);
+
   const stopFollowing = useCallback(() => setStickToBottom(false), []);
   // Claude's memory of a local chat is on this computer, so only the desktop app can fork it.
   const forkLocal = localAgent?.fork;
@@ -805,14 +802,9 @@ export function LocalSessionPage() {
       setSelectedPath(null);
     } else {
       setTools((prev) => prev.filter((t) => t !== id));
+      if (id === 'terminal') terminal?.close(sessionId);
     }
     if (activeTabId === id) setActiveTabId(tools.find((t) => t !== id) ?? '');
-  };
-
-  const addTool = (tool: ToolId) => {
-    setTools((prev) => (prev.includes(tool) ? prev : [...prev, tool]));
-    setActiveTabId(tool);
-    setDockOpen(true);
   };
 
   const openLink = (url: string) => {
@@ -1124,18 +1116,6 @@ export function LocalSessionPage() {
                       Interrupt
                     </Button>
                   )}
-                  {!isStopped && (
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="ghost"
-                      disabled={stopMutation.isPending}
-                      onClick={() => stopMutation.mutate()}
-                    >
-                      <Square className="h-3 w-3" />
-                      Stop
-                    </Button>
-                  )}
                   <Button
                     type="submit"
                     size="icon"
@@ -1186,7 +1166,9 @@ export function LocalSessionPage() {
           >
             <DockTabStrip
               tools={tools}
-              availableTools={LOCAL_TOOLS}
+              availableTools={availableTools}
+              changes={gitInfo}
+              onOpenMenu={() => void refreshWorkspace()}
               editorTabs={viewerTabs}
               activeId={activeTabId}
               maximized={maximized}
@@ -1285,9 +1267,21 @@ export function LocalSessionPage() {
 
               {activeTabId === 'preview' || tools.includes('preview') ? (
                 <div className={cn('h-full', activeTabId !== 'preview' && 'hidden')}>
-                  <LinkPreviewPane url={previewUrl} active={showPanel && activeTabId === 'preview'} />
+                  <LinkPreviewPane url={previewUrl} active={showPanel && activeTabId === 'preview'} onNavigate={setPreviewUrl} />
                 </div>
               ) : null}
+
+              {terminal && projectFolder && tools.includes('terminal') && (
+                <div className={cn('h-full', activeTabId !== 'terminal' && 'hidden')}>
+                  <LocalTerminal
+                    key={sessionId}
+                    terminal={terminal}
+                    sessionId={sessionId}
+                    folder={projectFolder}
+                    active={showPanel && activeTabId === 'terminal'}
+                  />
+                </div>
+              )}
 
               {activeTabId === VIEWER_TAB && (
                 <div className="flex h-full flex-col">
@@ -1384,7 +1378,7 @@ export function LocalSessionPage() {
 
               {tools.length === 0 && viewerTabs.length === 0 && (
                 <p className="p-6 text-center text-xs text-muted-foreground">
-                  Use + to open files or changes.
+                  Use + to open changes, a browser, files or a terminal.
                 </p>
               )}
             </div>

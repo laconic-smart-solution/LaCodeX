@@ -3,7 +3,7 @@ import { GitBranch, PanelRightOpen } from 'lucide-react';
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useState } from 'react';
 import { type BlockerFunction, useBlocker, useParams, useSearchParams } from 'react-router';
 import { isApiError } from '@/api/client';
-import { filesApi, projectsApi, sessionsApi } from '@/api/endpoints';
+import { filesApi, gitApi, projectsApi, sessionsApi } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryKeys';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ErrorState } from '@/components/shared/ErrorState';
@@ -15,7 +15,6 @@ import { ChatPanel } from '@/features/chat/ChatPanel';
 import { type EditorTab, EditorTabsPane } from '@/features/editor/EditorTabsPane';
 import { EtagConflictDialog } from '@/features/editor/EtagConflictDialog';
 import { imageMimeType } from '@/features/editor/fileTypes';
-import { FileSearchPane } from '@/features/files/FileSearchPane';
 import { FileTreePane } from '@/features/files/FileTreePane';
 import { GitPanel } from '@/features/git/GitPanel';
 import { LinkPreviewPane } from '@/features/preview/LinkPreviewPane';
@@ -23,7 +22,7 @@ import { TerminalPanel } from '@/features/terminal/TerminalPanel';
 import { cn } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui';
 import { DockTabStrip } from './DockTabStrip';
-import { isToolId, type ToolId } from './tools';
+import { isToolId, type ToolId, useToolKeys } from './tools';
 
 export function ProjectIdePage() {
   const { projectId = '' } = useParams();
@@ -113,6 +112,16 @@ export function ProjectIdePage() {
     markLoaded(tool);
     setDockOpen(true);
   };
+
+  useToolKeys(showTool);
+
+  // Shares the Changes panel's data; counted again each time the + menu opens.
+  const gitStatus = useQuery({
+    queryKey: queryKeys.gitStatus(projectId),
+    queryFn: () => gitApi.status(projectId),
+    enabled: false,
+    retry: false,
+  });
 
   const openLink = (url: string) => {
     setPreviewUrl(url);
@@ -520,6 +529,8 @@ export function ProjectIdePage() {
           onSelect={selectPanel}
           onClose={closePanel}
           onAddTool={showTool}
+          changes={gitStatus.data}
+          onOpenMenu={() => void gitStatus.refetch()}
           onToggleMaximized={() => setMaximized((m) => !m)}
           onHide={() => setDockOpen(false)}
         />
@@ -548,12 +559,6 @@ export function ProjectIdePage() {
               />
             </div>
           )}
-          {activeTabId === 'search' && tools.includes('search') && (
-            <FileSearchPane
-              projectId={project.id}
-              onSelectResult={(p, line) => void openFile(p, line)}
-            />
-          )}
           {loaded.includes('changes') && (
             <div className={cn('h-full', activeTabId !== 'changes' && 'hidden')}>
               <GitPanel
@@ -581,7 +586,7 @@ export function ProjectIdePage() {
           )}
           {loaded.includes('preview') && (
             <div className={cn('h-full', activeTabId !== 'preview' && 'hidden')}>
-              <LinkPreviewPane url={previewUrl} active={dock.open && activeTabId === 'preview'} />
+              <LinkPreviewPane url={previewUrl} active={dock.open && activeTabId === 'preview'} onNavigate={setPreviewUrl} />
             </div>
           )}
           {activeTab && (
@@ -604,7 +609,7 @@ export function ProjectIdePage() {
           )}
           {tools.length === 0 && tabs.length === 0 && (
             <p className="p-6 text-center text-xs text-muted-foreground">
-              Use + to open files, changes or a terminal.
+              Use + to open changes, a browser, files or a terminal.
             </p>
           )}
         </div>
