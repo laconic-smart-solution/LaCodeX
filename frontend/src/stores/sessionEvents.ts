@@ -47,6 +47,8 @@ export interface SessionStreamState {
   totalInputTokens: number;
   totalOutputTokens: number;
   totalEstimatedCostUsd: number;
+  /** Last chat total sent by a version that reported running totals instead of the turn's own cost. */
+  runningCostUsd: number;
 }
 
 function createEmptySession(sessionId: string): SessionStreamState {
@@ -63,10 +65,18 @@ function createEmptySession(sessionId: string): SessionStreamState {
     totalInputTokens: 0,
     totalOutputTokens: 0,
     totalEstimatedCostUsd: 0,
+    runningCostUsd: 0,
   };
 }
 
 const ROOT_STREAM_KEY = '__root__';
+
+function turnCost(d: UsageEventData, running: number): { turn: number; running: number } {
+  const cost = Number(d.estimated_cost_usd ?? 0);
+  if (d.cost_scope === 'turn') return { turn: cost, running };
+  if (!cost) return { turn: 0, running };
+  return { turn: cost < running ? cost : cost - running, running: cost };
+}
 
 function applyPersistedEvent(session: SessionStreamState, event: SessionEventEnvelope): void {
   if (event.sequence === null) return;
@@ -115,7 +125,9 @@ function applyPersistedEvent(session: SessionStreamState, event: SessionEventEnv
     const d = event.data as unknown as UsageEventData;
     session.totalInputTokens += Number(d.input_tokens ?? 0);
     session.totalOutputTokens += Number(d.output_tokens ?? 0);
-    session.totalEstimatedCostUsd += Number(d.estimated_cost_usd ?? 0);
+    const cost = turnCost(d, session.runningCostUsd);
+    session.totalEstimatedCostUsd += cost.turn;
+    session.runningCostUsd = cost.running;
   }
 }
 
@@ -232,6 +244,7 @@ export const useSessionEventsStore = create<SessionEventsStore>((set) => ({
       let nextInputTokens = existing.totalInputTokens;
       let nextOutputTokens = existing.totalOutputTokens;
       let nextCost = existing.totalEstimatedCostUsd;
+      let nextRunningCost = existing.runningCostUsd;
 
       if (event.type === 'assistant_message') {
         const d = event.data as unknown as AssistantMessageData;
@@ -276,7 +289,9 @@ export const useSessionEventsStore = create<SessionEventsStore>((set) => ({
         const d = event.data as unknown as UsageEventData;
         nextInputTokens += Number(d.input_tokens ?? 0);
         nextOutputTokens += Number(d.output_tokens ?? 0);
-        nextCost += Number(d.estimated_cost_usd ?? 0);
+        const cost = turnCost(d, nextRunningCost);
+        nextCost += cost.turn;
+        nextRunningCost = cost.running;
       }
 
       return {
@@ -294,6 +309,7 @@ export const useSessionEventsStore = create<SessionEventsStore>((set) => ({
             totalInputTokens: nextInputTokens,
             totalOutputTokens: nextOutputTokens,
             totalEstimatedCostUsd: nextCost,
+            runningCostUsd: nextRunningCost,
           },
         },
       };

@@ -47,6 +47,7 @@ class FakeAgentClient:
         self._queue: asyncio.Queue = asyncio.Queue()
         self.interrupted = asyncio.Event()
         self.mode = options.permission_mode
+        self.turns = 0  # like Claude Code, results carry the totals of the whole conversation
 
     async def __aenter__(self) -> FakeAgentClient:
         self.factory.created.append(self)
@@ -129,12 +130,14 @@ class FakeAgentClient:
                                                            "delta": {"type": "text_delta", "text": chunk}})
         yield AssistantMessage([TextBlock(text)], MODEL, session_id=sid, message_id=f"msg_{uuid.uuid4().hex[:8]}")
         self.interrupted.clear()
+        self.turns += 1
+        n = self.turns
         yield ResultMessage(
             subtype="error_during_execution" if is_error else "success", duration_ms=12, duration_api_ms=10,
-            is_error=is_error, num_turns=1, session_id=sid, total_cost_usd=0.0123, result=text,
+            is_error=is_error, num_turns=1, session_id=sid, total_cost_usd=0.0123 * n, result=text,
             usage={"input_tokens": 100, "output_tokens": 20},
-            model_usage={MODEL: {"inputTokens": 100, "outputTokens": 20, "cacheReadInputTokens": 5,
-                                 "cacheCreationInputTokens": 7, "webSearchRequests": 0, "costUSD": 0.0123,
+            model_usage={MODEL: {"inputTokens": 100 * n, "outputTokens": 20 * n, "cacheReadInputTokens": 5 * n,
+                                 "cacheCreationInputTokens": 7 * n, "webSearchRequests": 0, "costUSD": 0.0123 * n,
                                  "contextWindow": 200000, "maxOutputTokens": 32000}},
             uuid=str(uuid.uuid4()),
         )

@@ -16,6 +16,7 @@ import { promptWithAttachments } from './attachments';
 import { readAuthUrl, serverStatus } from './mcpAuth';
 import { hostFromUrl, proxyEnv } from './mcpProxy';
 import { buildLocalSystemPrompt } from './systemPrompt';
+import { savedCost, turnCostMeter } from './turnCost';
 
 // Native dynamic import preserved when compiled to CommonJS so ESM-only SDK loads cleanly.
 const importEsm = new Function('specifier', 'return import(specifier)') as (
@@ -429,6 +430,9 @@ async function handlePrompt(
     sdkOptions.resume = sdkSessionId;
   }
 
+  // Read before Claude starts: this is the total it is about to restore.
+  const costOfTurn = turnCostMeter(savedCost(config.claudeConfigDir, sdkSessionId));
+
   let isError = false;
   try {
     const stream = queryFn({ prompt: promptWithAttachments(content, attachments), options: sdkOptions });
@@ -574,6 +578,11 @@ async function handlePrompt(
         }
         const usage = (msg.usage as Record<string, unknown>) ?? {};
         const totalCost = Number(msg.total_cost_usd ?? 0);
+        const cost = {
+          estimated_cost_usd: costOfTurn(totalCost).toFixed(6),
+          session_total_cost_usd: totalCost.toFixed(6),
+          cost_scope: 'turn',
+        };
         emitEvent(
           'usage',
           {
@@ -582,7 +591,7 @@ async function handlePrompt(
             output_tokens: Number(usage.output_tokens ?? 0),
             cache_read_tokens: Number(usage.cache_read_input_tokens ?? 0),
             cache_creation_tokens: Number(usage.cache_creation_input_tokens ?? 0),
-            estimated_cost_usd: totalCost.toFixed(6),
+            ...cost,
             cost_source: 'CLAUDE_CODE_ESTIMATE',
           },
           true,
@@ -595,7 +604,7 @@ async function handlePrompt(
             is_error: isError,
             num_turns: msg.num_turns,
             duration_ms: msg.duration_ms,
-            estimated_cost_usd: totalCost.toFixed(6),
+            ...cost,
             errors: msg.errors,
           },
           true,

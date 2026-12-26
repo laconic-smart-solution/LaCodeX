@@ -12,7 +12,7 @@ from claude_agent_sdk import (
 )
 
 from app.claude.translate import MessageTranslator
-from app.usage.service import records_from_result
+from app.usage.running_total import TurnMeter
 
 
 def test_translation_flow(tmp_path):
@@ -58,7 +58,7 @@ def test_usage_rows_from_model_usage():
                               "cacheCreationInputTokens": 2, "costUSD": 0.02},
         "claude-haiku-5-5": {"inputTokens": 1, "outputTokens": 1, "costUSD": 0.01},
     })
-    rows = records_from_result(r)
+    rows = TurnMeter().turn_rows(r)
     assert len(rows) == 2
     sonnet = next(x for x in rows if x["model"] == "claude-sonnet-5-5")
     assert sonnet["cache_read_tokens"] == 3 and sonnet["estimated_cost_usd"] == Decimal("0.02")
@@ -68,6 +68,6 @@ def test_usage_rows_from_model_usage():
 def test_usage_rows_fallback_to_usage_field():
     r = ResultMessage("success", 1, 1, False, 1, "s", total_cost_usd=0.5,
                       usage={"input_tokens": 7, "output_tokens": 3, "cache_read_input_tokens": 1})
-    rows = records_from_result(r)
+    rows = TurnMeter().turn_rows(r)
     assert rows[0]["input_tokens"] == 7 and rows[0]["cache_read_tokens"] == 1
     assert rows[0]["estimated_cost_usd"] == Decimal("0.5")

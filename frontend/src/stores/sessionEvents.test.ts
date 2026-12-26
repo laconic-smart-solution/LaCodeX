@@ -206,3 +206,14 @@ describe('sessionEvents store', () => {
     }
   });
 });
+
+it('counts each turn once, also in chats saved when events held running totals', () => {
+  useSessionEventsStore.setState({ sessions: {} });
+  const usage = (sequence: number, data: object) =>
+    ({ event_id: `e${sequence}`, session_id: 'old', sequence, type: 'usage', timestamp: '2026-12-26T00:00:00Z', data }) as unknown as SessionEventEnvelope;
+  const store = useSessionEventsStore.getState();
+  store.ensureSession('old', 'COMPLETED');
+  ['0.0569', '0.117', '0', '0.1297'].forEach((cost, i) => store.ingestEvent(usage(i + 1, { estimated_cost_usd: cost })));
+  store.ingestEvent(usage(5, { estimated_cost_usd: '0.02', cost_scope: 'turn' }));
+  expect(useSessionEventsStore.getState().sessions.old!.totalEstimatedCostUsd).toBeCloseTo(0.1497, 6);
+});

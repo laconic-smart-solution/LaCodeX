@@ -35,7 +35,8 @@ from app.litellm.gateway import ModelGateway
 from app.models import ApprovalRequest, CodingSession, Project, RuntimeInstance, User, Workspace
 from app.models.enums import CostSource, RuntimeKind, RuntimeStatus, SessionStatus
 from app.runtime.provider import RuntimeProvider
-from app.usage.service import UsageService, records_from_result
+from app.usage.running_total import TURN, TurnMeter, saved_totals
+from app.usage.service import UsageService
 
 log = logging.getLogger(__name__)
 
@@ -101,6 +102,7 @@ class AgentRunner:
         self.stop_requested = asyncio.Event()
         self.instance_id: uuid.UUID | None = None
         self.task: asyncio.Task | None = None
+        self.meter = TurnMeter()
 
     # ------------------------------------------------------------------ helpers
     async def _set_status(self, status: SessionStatus, **extra: Any) -> None:
@@ -199,6 +201,13 @@ class AgentRunner:
         translator.sdk_session_id = session.sdk_session_id
         context = {"user_id": user.id, "workspace_id": workspace.id, "project_id": project.id}
 
+        if session.sdk_session_id:
+            from app.claude.sessions import os_path, transcript_path  # imports this module
+
+            # Read before Claude Code starts: these are the totals it is about to restore.
+            transcript = os_path(transcript_path(layout.claude_config, project_dir, session.sdk_session_id))
+            self.meter = TurnMeter(await asyncio.to_thread(saved_totals, transcript, session.sdk_session_id))
+
         async with deps.client_factory.create(options) as client:
             self.client = client
             await self._update_instance(RuntimeStatus.RUNNING)
@@ -242,13 +251,16 @@ class AgentRunner:
             await client.query(prompt)
             async for msg in client.receive_response():
                 prev_sdk_id = translator.sdk_session_id
+                rows = self.meter.turn_rows(msg) if type(msg).__name__ == "ResultMessage" else None
                 for type_, data in translator.translate(msg):
+                    if rows is not None and type_ == EventType.SESSION_COMPLETED:
+                        data |= {"estimated_cost_usd": float(_cost(rows)), **TURN}
                     await self._emit(type_, data)
                 if translator.sdk_session_id and translator.sdk_session_id != prev_sdk_id:
                     await self._save_sdk_session_id(translator.sdk_session_id)
-                if type(msg).__name__ == "ResultMessage":
+                if rows is not None:
                     result_seen = True
-                    await self._on_result(msg, ctx)
+                    await self._on_result(msg, rows, ctx)
         finally:
             self.turn_active = False
         if not result_seen:
@@ -259,14 +271,13 @@ class AgentRunner:
             await db.execute(update(CodingSession).where(CodingSession.id == self.session_id)
                              .values(sdk_session_id=sdk_id))
 
-    async def _on_result(self, result: Any, ctx: dict[str, Any]) -> None:
-        rows = records_from_result(result)
+    async def _on_result(self, result: Any, rows: list[dict[str, Any]], ctx: dict[str, Any]) -> None:
         status = SessionStatus.FAILED if result.is_error and result.subtype != "error_max_turns" else SessionStatus.COMPLETED
         if self.stop_requested.is_set():
             status = SessionStatus.STOPPED
         in_tokens = sum(r["input_tokens"] for r in rows)
         out_tokens = sum(r["output_tokens"] for r in rows)
-        cost = sum((r["estimated_cost_usd"] for r in rows), Decimal(0))
+        cost = _cost(rows)
         async with self.deps.database.session() as db:
             usage = UsageService(db, self.deps.settings)
             await usage.record(user_id=ctx["user_id"], workspace_id=ctx["workspace_id"],
@@ -289,7 +300,7 @@ class AgentRunner:
             "input_tokens": in_tokens, "output_tokens": out_tokens,
             "cache_read_tokens": sum(r["cache_read_tokens"] for r in rows),
             "cache_creation_tokens": sum(r["cache_creation_tokens"] for r in rows),
-            "estimated_cost_usd": str(cost), "cost_source": CostSource.CLAUDE_CODE_ESTIMATE.value,
+            "estimated_cost_usd": str(cost), "cost_source": CostSource.CLAUDE_CODE_ESTIMATE.value, **TURN,
             "models": [r["model"] for r in rows],
         })
         for threshold in crossed:
@@ -375,6 +386,10 @@ class AgentRunner:
             await db.execute(update(RuntimeInstance).where(RuntimeInstance.id == self.instance_id).values(
                 status=RuntimeStatus.FAILED if final_status == SessionStatus.FAILED else RuntimeStatus.STOPPED,
                 stopped_at=datetime.now(UTC)))
+
+
+def _cost(rows: list[dict[str, Any]]) -> Decimal:
+    return sum((r["estimated_cost_usd"] for r in rows), Decimal(0))
 
 
 def _public_error(exc: BaseException) -> str:

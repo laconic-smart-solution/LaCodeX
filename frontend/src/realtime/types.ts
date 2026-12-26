@@ -103,6 +103,8 @@ export interface UsageEventData {
   cache_creation_tokens?: number;
   estimated_cost_usd: string | number;
   cost_source?: string;
+  /** 'turn' when the cost covers this turn only. Older events hold the chat's total so far. */
+  cost_scope?: string;
   models?: string[] | Record<string, unknown>;
 }
 

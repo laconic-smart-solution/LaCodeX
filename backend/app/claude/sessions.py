@@ -6,6 +6,7 @@ import os
 import sys
 import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from app.models.enums import ACTIVE_SESSION_STATUSES, ApprovalStatus, SessionLoc
 from app.runtime.provider import RuntimeProvider
 from app.schemas.sessions import ForkPoint, LocalEventBatchIn, SessionCreate, SessionFork, SessionUpdate
 from app.security.redaction import redact
+from app.usage.running_total import TURN, cost_since
 from app.usage.service import UsageService
 
 
@@ -52,6 +54,30 @@ def os_path(path: Path) -> Path:
     if len(text) < 248 or text.startswith(EXTENDED_PREFIX) or text.startswith("\\\\"):
         return path
     return Path(EXTENDED_PREFIX + text)
+
+
+async def _running_total_to_turn(db: AsyncSession, session_id: uuid.UUID, type_: str, data: dict[str, Any]) -> None:
+    """Older desktop apps send the cost of the whole chat so far after every turn."""
+    await db.flush()
+    last = await db.scalar(
+        select(SessionEvent).where(SessionEvent.session_id == session_id, SessionEvent.type == EventType.USAGE)
+        .order_by(SessionEvent.sequence.desc()).limit(1))
+    seen = last.data if last else {}
+    previous = seen.get("session_total_cost_usd")
+    if previous is None and seen.get("cost_scope") != "turn":
+        previous = seen.get("estimated_cost_usd")
+    total = Decimal(str(data["estimated_cost_usd"]))
+    if type_ == EventType.SESSION_COMPLETED:
+        # Sent right after the usage event of the same turn, with the same total.
+        if seen.get("cost_scope") != "turn" or previous is None or Decimal(str(previous)) != total:
+            return
+        turn = seen["estimated_cost_usd"]
+    elif not total:
+        turn = "0"  # a crash can report zeros; keep the last real total
+        total = Decimal(str(previous or 0))
+    else:
+        turn = str(cost_since(None if previous is None else Decimal(str(previous)), total))
+    data |= {"estimated_cost_usd": turn, "session_total_cost_usd": str(total), **TURN}
 
 
 class ClaudeSessionService:
@@ -140,7 +166,6 @@ class ClaudeSessionService:
     ) -> tuple[int, int, int]:
         """Validate, redact, deduplicate, and persist a bounded batch of local agent events."""
         import json
-        from decimal import Decimal
 
         from app.models.enums import CostSource
 
@@ -220,6 +245,10 @@ class ClaudeSessionService:
             ):
                 clean_data["content"] = "[command output omitted by retention policy]"
                 clean_data["output_omitted"] = True
+
+            if (ev.type in (EventType.USAGE, EventType.SESSION_COMPLETED) and isinstance(clean_data, dict)
+                    and clean_data.get("cost_scope") != "turn" and clean_data.get("estimated_cost_usd") is not None):
+                await _running_total_to_turn(self.db, session.id, ev.type, clean_data)
 
             seq = await self.db.scalar(
                 update(CodingSession)

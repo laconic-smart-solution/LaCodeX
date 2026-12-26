@@ -23,6 +23,7 @@ from app.audit.service import record_audit
 from app.core.config import Settings
 from app.models import AuditLog, UsageRecord, User
 from app.models.enums import CostSource
+from app.usage.running_total import TURN
 
 
 def month_start(now: datetime | None = None) -> datetime:
@@ -62,32 +63,6 @@ def _totals(row) -> UsageTotals:
     return UsageTotals(int(row[0]), int(row[1]), int(row[2]), int(row[3]), int(row[4]), Decimal(row[5]))
 
 
-def records_from_result(result: Any) -> list[dict[str, Any]]:
-    """Convert a Claude Agent SDK ResultMessage into per-model usage rows."""
-    rows: list[dict[str, Any]] = []
-    model_usage = getattr(result, "model_usage", None) or {}
-    for model, mu in model_usage.items():
-        rows.append({
-            "model": model,
-            "input_tokens": int(mu.get("inputTokens", 0) or 0),
-            "output_tokens": int(mu.get("outputTokens", 0) or 0),
-            "cache_read_tokens": int(mu.get("cacheReadInputTokens", 0) or 0),
-            "cache_creation_tokens": int(mu.get("cacheCreationInputTokens", 0) or 0),
-            "estimated_cost_usd": Decimal(str(mu.get("costUSD", 0) or 0)),
-        })
-    if not rows and getattr(result, "usage", None):
-        u = result.usage
-        rows.append({
-            "model": "unknown",
-            "input_tokens": int(u.get("input_tokens", 0) or 0),
-            "output_tokens": int(u.get("output_tokens", 0) or 0),
-            "cache_read_tokens": int(u.get("cache_read_input_tokens", 0) or 0),
-            "cache_creation_tokens": int(u.get("cache_creation_input_tokens", 0) or 0),
-            "estimated_cost_usd": Decimal(str(getattr(result, "total_cost_usd", 0) or 0)),
-        })
-    return rows
-
-
 class UsageService:
     def __init__(self, db: AsyncSession, settings: Settings) -> None:
         self.db = db
@@ -109,7 +84,7 @@ class UsageService:
                     self.db.add(UsageRecord(
                         id=uuid.uuid4(), user_id=user_id, workspace_id=workspace_id, project_id=project_id,
                         session_id=session_id, api_requests=api_requests if i == 0 else 0, request_status=request_status,
-                        cost_source=cost_source, external_id=ext, **row,
+                        cost_source=cost_source, external_id=ext, metadata_=dict(TURN), **row,
                     ))
                 inserted += 1
             except IntegrityError:
