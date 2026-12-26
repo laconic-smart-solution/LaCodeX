@@ -247,7 +247,7 @@ class DeviceService:
         session: CodingSession | None = None
         if token_row.session_id is not None:
             session = await self.db.get(CodingSession, token_row.session_id)
-            if not session or session.user_id != user.id:
+            if not session or session.user_id != user.id or session.deleted_at is not None:
                 raise AuthenticationError("Session not found for token")
             if session.location != SessionLocation.LOCAL.value:
                 raise PermissionDeniedError("Token is not bound to a local session")

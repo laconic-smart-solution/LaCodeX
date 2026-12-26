@@ -72,6 +72,8 @@ class Project(UUIDPk, Timestamps, Base):
     # Project-level instructions appended to the Claude Code system prompt.
     instructions: Mapped[str | None] = mapped_column(Text)
     settings: Mapped[dict] = mapped_column(JSONDoc, default=dict)
+    # Hidden, not erased: erasing the row would also erase its chats.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Repository(UUIDPk, Timestamps, Base):

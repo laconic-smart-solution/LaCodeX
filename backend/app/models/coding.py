@@ -80,6 +80,8 @@ class CodingSession(UUIDPk, Timestamps, Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_activity_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Deleted chats are hidden, not erased: usage records must stay linked to the chat they came from.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SessionEvent(UUIDPk, Base):

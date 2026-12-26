@@ -121,7 +121,8 @@ async def dashboard(db: DbDep, usage: UsageServiceDep, container: ContainerDep, 
     users_active = await db.scalar(select(func.count()).select_from(User).where(User.is_active.is_(True)))
     ws_by_status = dict((await db.execute(select(Workspace.status, func.count()).group_by(Workspace.status))).all())
     sessions_by_status = dict((await db.execute(
-        select(CodingSession.status, func.count()).group_by(CodingSession.status))).all())
+        select(CodingSession.status, func.count()).where(CodingSession.deleted_at.is_(None))
+        .group_by(CodingSession.status))).all())
     running = await db.scalar(select(func.count()).select_from(RuntimeInstance).where(
         RuntimeInstance.status == RuntimeStatus.RUNNING))
     workers = (await db.scalars(select(RuntimeWorker))).all()
@@ -157,7 +158,7 @@ def _admin_session_out(session: CodingSession) -> SessionOut:
 
 async def _owned_session(db: DbDep, user_id: uuid.UUID, session_id: uuid.UUID) -> CodingSession:
     session = await db.get(CodingSession, session_id)
-    if session is None or session.user_id != user_id:
+    if session is None or session.user_id != user_id or session.deleted_at is not None:
         raise NotFoundError("Session not found")
     return session
 
@@ -170,8 +171,11 @@ async def admin_user(user_id: uuid.UUID, users: UserServiceDep, _: UsersReader) 
 @router.get("/users/{user_id}/activity", summary="A user's project count, session count, and estimated cost")
 async def admin_user_activity(user_id: uuid.UUID, db: DbDep, users: UserServiceDep, _: UsersReader) -> dict:
     await users.get(user_id)
-    project_count = await db.scalar(select(func.count()).select_from(Project).where(Project.owner_id == user_id))
-    session_count = await db.scalar(select(func.count()).select_from(CodingSession).where(CodingSession.user_id == user_id))
+    project_count = await db.scalar(select(func.count()).select_from(Project).where(
+        Project.owner_id == user_id, Project.deleted_at.is_(None)))
+    session_count = await db.scalar(select(func.count()).select_from(CodingSession).where(
+        CodingSession.user_id == user_id, CodingSession.deleted_at.is_(None)))
+    # Deleted chats still count here: that money was spent.
     cost = await db.scalar(
         select(func.coalesce(func.sum(CodingSession.estimated_cost_usd), 0)).where(CodingSession.user_id == user_id)
     )
@@ -230,7 +234,7 @@ async def admin_receive_payment(
 async def admin_user_projects(user_id: uuid.UUID, db: DbDep, users: UserServiceDep, _: UsersReader,
                               limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)) -> Page[ProjectOut]:
     await users.get(user_id)
-    stmt = select(Project).where(Project.owner_id == user_id)
+    stmt = select(Project).where(Project.owner_id == user_id, Project.deleted_at.is_(None))
     total = await db.scalar(select(func.count()).select_from(stmt.subquery()))
     rows = (await db.scalars(stmt.order_by(Project.updated_at.desc()).limit(limit).offset(offset))).all()
     items: list[ProjectOut] = []
@@ -247,7 +251,7 @@ async def admin_user_sessions(user_id: uuid.UUID, db: DbDep, users: UserServiceD
                               project_id: uuid.UUID | None = None, limit: int = Query(50, ge=1, le=200),
                               offset: int = Query(0, ge=0)) -> Page[SessionOut]:
     await users.get(user_id)
-    stmt = select(CodingSession).where(CodingSession.user_id == user_id)
+    stmt = select(CodingSession).where(CodingSession.user_id == user_id, CodingSession.deleted_at.is_(None))
     if project_id:
         stmt = stmt.where(CodingSession.project_id == project_id)
     total = await db.scalar(select(func.count()).select_from(stmt.subquery()))

@@ -10,7 +10,7 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,7 +38,7 @@ class ProjectService:
     async def get_owned(self, project_id: uuid.UUID, owner_id: uuid.UUID) -> Project:
         project = await self.db.get(Project, project_id)
         # Same response for "missing" and "someone else's" to avoid leaking existence.
-        if not project or project.owner_id != owner_id:
+        if not project or project.owner_id != owner_id or project.deleted_at is not None:
             raise NotFoundError("Project not found")
         return project
 
@@ -46,7 +46,7 @@ class ProjectService:
         return await self.db.scalar(select(Repository).where(Repository.project_id == project_id))
 
     async def list(self, ws: Workspace, *, limit: int, offset: int) -> tuple[list[Project], int]:
-        stmt = select(Project).where(Project.workspace_id == ws.id)
+        stmt = select(Project).where(Project.workspace_id == ws.id, Project.deleted_at.is_(None))
         total = await self.db.scalar(select(func.count()).select_from(stmt.subquery()))
         rows = (await self.db.scalars(stmt.order_by(Project.updated_at.desc()).limit(limit).offset(offset))).all()
         return list(rows), int(total or 0)
@@ -94,6 +94,12 @@ class ProjectService:
                 shutil.move(str(src), str(trash))
 
         await asyncio.to_thread(_move)
-        await self.db.delete(project)
+        slug = project.slug
+        project.deleted_at = datetime.now(UTC)
+        project.slug = f"{slug[:80]}-deleted-{uuid.uuid4().hex[:8]}"  # the name can be used again
+        await self.db.execute(update(CodingSession).where(
+            CodingSession.project_id == project.id, CodingSession.deleted_at.is_(None)
+        ).values(deleted_at=project.deleted_at))
+        await self.db.flush()
         await record_audit(self.db, "project.delete", actor_id=project.owner_id, resource_type="project",
-                           resource_id=project.id, details={"slug": project.slug, "trash": trash.name}, context=ctx)
+                           resource_id=project.id, details={"slug": slug, "trash": trash.name}, context=ctx)

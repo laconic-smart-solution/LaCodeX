@@ -314,3 +314,43 @@ async def test_message_with_attachment(client, api, container, fake_factory):
     assert sent["data"]["content"] == ""
     assert sent["data"]["attachments"] == [{"path": path, "name": "photo.png", "size": 3}]
     assert path in fake_factory.prompts[-1]
+
+
+async def test_deleting_a_chat_or_project_keeps_its_usage(client, api, container):
+    u = await api.create_user("softdel")
+    admin = await api.create_user("softadmin", roles=["SUPER_ADMIN"])
+    p = await api.project(u)
+    chats = [await _session(client, u, p, title=t, initial_prompt="hello") for t in ("One", "Two")]
+    for s in chats:
+        await wait_for(lambda s=s: _turns(client, u, s["id"], 1))
+        await client.post(f"/sessions/{s['id']}/stop", headers=u["headers"])
+        await wait_for(lambda s=s: _no_runner(container, s["id"]))
+    one, two = (s["id"] for s in chats)
+
+    async def listed():
+        rows = (await client.get("/sessions", headers=u["headers"])).json()["items"]
+        seen = (await client.get(f"/admin/users/{u['id']}/sessions", headers=admin["headers"])).json()["items"]
+        assert [r["id"] for r in rows] == [r["id"] for r in seen]
+        return {r["id"] for r in rows}
+
+    async def linked():
+        async with container.database.session() as db:
+            return {str(x) for x in (await db.scalars(select(UsageRecord.session_id))).all()}
+
+    assert await listed() == {one, two}
+    assert (await client.delete(f"/sessions/{one}", headers=u["headers"])).status_code == 204
+    assert await listed() == {two}
+    for method, path in (("GET", ""), ("GET", "/events"), ("DELETE", ""), ("POST", "/resume")):
+        assert (await client.request(method, f"/sessions/{one}{path}", headers=u["headers"])).status_code == 404
+    assert (await client.get(f"/admin/users/{u['id']}/sessions/{one}/events", headers=admin["headers"])).status_code == 404
+    assert await linked() == {one, two}
+
+    assert (await client.delete(f"/projects/{p['id']}", headers=u["headers"])).status_code == 204
+    assert await listed() == set()
+    assert (await client.get(f"/projects/{p['id']}", headers=u["headers"])).status_code == 404
+    assert (await client.get("/projects", headers=u["headers"])).json()["total"] == 0
+    assert await linked() == {one, two}
+    activity = (await client.get(f"/admin/users/{u['id']}/activity", headers=admin["headers"])).json()
+    assert (activity["project_count"], activity["session_count"]) == (0, 0)
+    assert float(activity["estimated_cost_usd"]) == 0.0246, "spent money still counts"
+    assert (await api.project(u))["slug"] == p["slug"], "the project name can be used again"

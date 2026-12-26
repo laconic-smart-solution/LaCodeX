@@ -87,13 +87,13 @@ class ClaudeSessionService:
 
     async def get_owned(self, session_id: uuid.UUID, user_id: uuid.UUID) -> CodingSession:
         session = await self.db.get(CodingSession, session_id)
-        if not session or session.user_id != user_id:
+        if not session or session.user_id != user_id or session.deleted_at is not None:
             raise NotFoundError("Session not found")
         return session
 
     async def list(self, user_id: uuid.UUID, *, project_id: uuid.UUID | None, status: str | None,
                    limit: int, offset: int) -> tuple[list[CodingSession], int]:
-        stmt = select(CodingSession).where(CodingSession.user_id == user_id)
+        stmt = select(CodingSession).where(CodingSession.user_id == user_id, CodingSession.deleted_at.is_(None))
         if project_id:
             stmt = stmt.where(CodingSession.project_id == project_id)
         if status:
@@ -145,6 +145,7 @@ class ClaudeSessionService:
         return session
 
     async def delete(self, user: User, session: CodingSession, ctx: RequestContext | None) -> None:
+        """Hide the chat. The row stays, so its usage can still be traced and corrected."""
         await record_audit(
             self.db,
             "session.delete",
@@ -154,7 +155,11 @@ class ClaudeSessionService:
             details={"location": session.location},
             context=ctx,
         )
-        await self.db.delete(session)
+        session.deleted_at = datetime.now(UTC)
+        if session.status in ACTIVE_SESSION_STATUSES:
+            # A hidden chat must not keep using one of the user's active places.
+            session.status = SessionStatus.STOPPED
+            session.ended_at = session.deleted_at
         await self.db.flush()
 
     async def ingest_local_events(
