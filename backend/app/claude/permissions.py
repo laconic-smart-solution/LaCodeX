@@ -29,6 +29,7 @@ from sqlalchemy import update
 from app.claude.computer import TOOL_PREFIX as PC_TOOL_PREFIX
 from app.claude.computer import WRITE_TOOLS as PC_WRITE_TOOLS
 from app.claude.events import ClaudeEventService, EventType, update_session_status
+from app.claude.task_list import TOOL_NAME as TASK_LIST_TOOL
 from app.database.session import Database
 from app.models import ApprovalRequest
 from app.models.enums import ApprovalStatus, SessionStatus
@@ -40,7 +41,7 @@ log = logging.getLogger(__name__)
 
 READ_ONLY_TOOLS = {
     "Read", "Glob", "Grep", "LS", "NotebookRead", "TodoWrite", "TodoRead", "Task", "Agent",
-    "BashOutput", "TaskOutput", "ExitPlanMode", "EnterPlanMode", "ToolSearch",
+    "BashOutput", "TaskOutput", "ExitPlanMode", "EnterPlanMode", "ToolSearch", TASK_LIST_TOOL,
 }
 EDIT_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 SHELL_TOOLS = {"Bash", "PowerShell"}

@@ -30,6 +30,7 @@ import { ApprovalDialog } from '@/features/approvals/ApprovalDialog';
 import type { PendingApproval, TimelineItem } from '@/stores/sessionEvents';
 import { MarkdownMessage } from './MarkdownMessage';
 import { MessageMenu } from './MessageMenu';
+import { isTaskListTool } from './taskList';
 import { ToolCard } from './ToolCard';
 import { SentAttachments } from './attachments';
 
@@ -80,6 +81,8 @@ export function ChatEventItem({
   onDecideApproval,
 }: ChatEventItemProps) {
   if (item.kind === 'tool') {
+    // A helper agent's own list is noise here; the main list is drawn by ChatTimeline.
+    if (isTaskListTool(item)) return null;
     return (
       <ToolCard
         tool={item}

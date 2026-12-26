@@ -16,6 +16,7 @@ import { promptWithAttachments } from './attachments';
 import { readAuthUrl, serverStatus } from './mcpAuth';
 import { hostFromUrl, proxyEnv } from './mcpProxy';
 import { buildLocalSystemPrompt } from './systemPrompt';
+import { TASK_LIST_TOOL, taskListServer } from './taskList';
 import { savedCost, turnCostMeter } from './turnCost';
 
 // Native dynamic import preserved when compiled to CommonJS so ESM-only SDK loads cleanly.
@@ -398,6 +399,7 @@ async function handlePrompt(
       input: Record<string, unknown>,
       opts: { signal: AbortSignal; toolUseID?: string },
     ) => {
+      if (toolName === TASK_LIST_TOOL) return { behavior: 'allow', updatedInput: input };
       const decision = await requestApprovalFromMain(toolName, input, opts.toolUseID, opts.signal);
       if (decision.allow) {
         let updatedInput = input;
@@ -421,10 +423,10 @@ async function handlePrompt(
   };
 
   // Only the servers the user added in this app; a project's own .mcp.json is never read.
-  if (Object.keys(mcpServers).length > 0) {
-    sdkOptions.mcpServers = mcpServers;
-    sdkOptions.strictMcpConfig = true;
-  }
+  // The app's own server comes last, so a saved connection with its name cannot replace it.
+  const taskList = taskListServer(sdk, await importEsm('zod').catch(() => ({})));
+  sdkOptions.mcpServers = { ...mcpServers, ...taskList };
+  sdkOptions.strictMcpConfig = true;
 
   if (sdkSessionId) {
     sdkOptions.resume = sdkSessionId;

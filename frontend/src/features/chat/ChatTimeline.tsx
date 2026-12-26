@@ -5,6 +5,8 @@ import { EditedFilesCard } from './EditedFilesCard';
 import { groupChatTimeline } from './editSummary';
 import { type MessageActions, MessageActionsContext } from './messageActions';
 import { messageKey } from './messageText';
+import { placeTaskLists } from './taskList';
+import { TaskListCard } from './TaskListCard';
 
 const NO_ACTIONS: MessageActions = {};
 
@@ -31,8 +33,10 @@ export function ChatTimeline({
 
   return (
     <MessageActionsContext value={context}>
-      {groupChatTimeline(items).map((item) =>
-        item.kind === 'edits' ? (
+      {placeTaskLists(groupChatTimeline(items)).map((item) =>
+        item.kind === 'tasks' ? (
+          <TaskListCard key={item.key} intro={item.intro} steps={item.steps} active={item.active} />
+        ) : item.kind === 'edits' ? (
           <EditedFilesCard key={item.key} tools={item.tools} onOpenFile={onOpenFile} />
         ) : (
           <ChatEventItem
