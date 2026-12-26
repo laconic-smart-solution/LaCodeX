@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ChatEventItem } from '@/features/chat/ChatEventItem';
 import { ChatTimeline } from '@/features/chat/ChatTimeline';
+import { MarkdownMessage } from '@/features/chat/MarkdownMessage';
 import { ChatPreviewProvider } from '@/features/preview/ChatPreviewContext';
 import type { SessionEventEnvelope } from '@/realtime/types';
 import { buildTimeline } from '@/stores/sessionEvents';
@@ -30,6 +31,29 @@ describe('ChatEventItem rendering across event types and fixtures', () => {
     expect(container.querySelector('script')).toBeNull();
     const link = screen.getByRole('link', { name: 'docs' });
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('opens plain web addresses on the right, whole', async () => {
+    const onOpenLink = vi.fn();
+    const onOpenFile = vi.fn();
+    render(
+      <ChatPreviewProvider onOpenLink={onOpenLink} onOpenFile={onOpenFile}>
+        <MarkdownMessage
+          content={
+            'Here it is: **https://zenichub.com/en**\n\n- Office space: https://zenichub.com/en/office-space\n- Page: https://zenichub.com/a/index.html'
+          }
+        />
+      </ChatPreviewProvider>,
+    );
+    for (const url of [
+      'https://zenichub.com/en',
+      'https://zenichub.com/en/office-space',
+      'https://zenichub.com/a/index.html',
+    ]) {
+      await userEvent.click(screen.getByRole('link', { name: url }));
+      expect(onOpenLink).toHaveBeenLastCalledWith(url);
+    }
+    expect(onOpenFile).not.toHaveBeenCalled();
   });
 
   it('opens chat links and file paths in the session preview handlers', async () => {

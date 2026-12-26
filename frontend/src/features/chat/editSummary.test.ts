@@ -53,5 +53,12 @@ describe('Claude-style chat file summaries', () => {
     expect(linkifyChatFiles('See `hello.py` and [report](report.pdf)')).toBe(
       'See `hello.py` and [report](report.pdf)',
     );
+    expect(linkifyChatFiles('Saved D:\\work\\a.txt')).toBe('Saved [D:\\work\\a.txt](D:/work/a.txt)');
+  });
+
+  it('leaves web addresses whole', () => {
+    for (const text of ['**https://zenichub.com/en**', 'http://localhost:3000/index.html', 'www.example.com/a.pdf']) {
+      expect(linkifyChatFiles(text)).toBe(text);
+    }
   });
 });
