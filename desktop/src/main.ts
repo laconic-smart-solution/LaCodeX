@@ -30,6 +30,7 @@ import {
   authorizeLocalMcp,
   loadGoogleMcpAuth,
   sendLocalPrompt,
+  setLocalModel,
   setLocalPermissionMode,
   startLocalSession,
   stopAllLocalSessionsSync,
@@ -386,6 +387,11 @@ function registerIpc(): void {
     if (!asker(event) || typeof sessionId !== 'string' || typeof mode !== 'string') return { ok: false };
     return setLocalPermissionMode(sessionId, mode as LocalPermissionMode);
   });
+  ipcMain.handle('desktop:local-model', (event, sessionId: unknown, model: unknown) =>
+    asker(event) && typeof sessionId === 'string' && typeof model === 'string'
+      ? setLocalModel(sessionId, model)
+      : { ok: false },
+  );
   ipcMain.handle('desktop:local-fork', (event, sessionId: unknown, eventId: unknown, title: unknown) =>
     asker(event) && typeof sessionId === 'string' && typeof eventId === 'string' && typeof title === 'string'
       ? forkLocalSession(sessionId, eventId, title)

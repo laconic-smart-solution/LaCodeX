@@ -33,7 +33,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { NewLocalSessionDialog } from '@/features/local/NewLocalSessionDialog';
 import { LanguageMenu } from '@/components/shared/LanguageMenu';
 import { DesktopUpdateButton } from './DesktopUpdateButton';
 import { SessionActionsMenu } from '@/components/shared/SessionActionsMenu';
@@ -318,14 +317,13 @@ export function Sidebar({
   const splitModes = desktop && canLocal;
   const guideUrl = installationGuideUrl();
   const priceUrl = pricingUrl();
-  const [localDialogOpen, setLocalDialogOpen] = useState(false);
   // Open for people whose job is administration; developers-with-admin open it when needed.
   const [adminToggled, setAdminToggled] = useState<boolean | null>(null);
   const adminOpen = adminToggled ?? (!canCode || location.pathname.startsWith('/admin'));
 
   const startSession = () => {
     if (splitModes && workspaceMode === 'local') {
-      setLocalDialogOpen(true);
+      navigate('/local');
       return;
     }
     navigate('/');
@@ -333,7 +331,8 @@ export function Sidebar({
 
   const chooseMode = (mode: 'cloud' | 'local') => {
     setWorkspaceMode(mode);
-    if (mode === 'cloud' && location.pathname.startsWith('/local/')) navigate('/');
+    if (mode === 'cloud' && /^\/local(\/|$)/.test(location.pathname)) navigate('/');
+    if (mode === 'local' && location.pathname === '/') navigate('/local');
   };
 
   const modeTabs = (
@@ -479,7 +478,7 @@ export function Sidebar({
           <SessionTree
             key={user?.id ?? 'anon'}
             canLocal={canLocal}
-            onNewLocalSession={() => setLocalDialogOpen(true)}
+            onNewLocalSession={() => navigate('/local')}
           />
         )}
       </div>
@@ -585,9 +584,6 @@ export function Sidebar({
           <LanguageMenu />
         </div>
       </div>
-      {desktop && canLocal && (
-        <NewLocalSessionDialog open={localDialogOpen} onOpenChange={setLocalDialogOpen} />
-      )}
     </aside>
   );
 }

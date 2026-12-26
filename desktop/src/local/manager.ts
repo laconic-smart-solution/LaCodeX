@@ -747,6 +747,15 @@ export function setLocalPermissionMode(
   return { ok: true, mode: safe };
 }
 
+/** Used from the next message; a reply in progress finishes on the model it started with. */
+export function setLocalModel(sessionId: string, model: string): { ok: boolean } {
+  const active = sessions.get(sessionId);
+  if (!active || !/^[A-Za-z0-9._-]{1,100}$/.test(model)) return { ok: false };
+  active.model = model;
+  active.child.postMessage({ type: 'set_model', model } satisfies MainToHostMessage);
+  return { ok: true };
+}
+
 export function interruptLocalSession(sessionId: string): { ok: boolean } {
   const active = sessions.get(sessionId);
   if (!active) return { ok: false };

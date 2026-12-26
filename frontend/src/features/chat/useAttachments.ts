@@ -41,8 +41,8 @@ export function rememberPreview(path: string, preview: string | undefined): void
 }
 
 /** Files picked, pasted or dropped on a composer and not yet sent. */
-export function useAttachments(enabled: boolean) {
-  const [items, setItems] = useState<PendingAttachment[]>([]);
+export function useAttachments(enabled: boolean, initial: PendingAttachment[] = []) {
+  const [items, setItems] = useState(initial);
   const addToast = useUiStore((s) => s.addToast);
   const held = items.length;
 

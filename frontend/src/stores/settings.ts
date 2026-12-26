@@ -14,6 +14,7 @@ export interface AppSettings {
   interfaceFont: InterfaceFont;
   codeFontSize: number;
   scrollToBottomOnSend: boolean;
+  confirmModelSwitch: boolean;
 }
 
 const KEY = 'laconic_app_settings';
@@ -26,6 +27,7 @@ const DEFAULTS: AppSettings = {
   interfaceFont: 'default',
   codeFontSize: 13,
   scrollToBottomOnSend: true,
+  confirmModelSwitch: true,
 };
 
 function load(): AppSettings {
@@ -40,6 +42,7 @@ function load(): AppSettings {
       interfaceFont: raw.interfaceFont === 'system' ? 'system' : 'default',
       codeFontSize: typeof raw.codeFontSize === 'number' ? Math.min(20, Math.max(11, Math.round(raw.codeFontSize))) : 13,
       scrollToBottomOnSend: raw.scrollToBottomOnSend !== false,
+      confirmModelSwitch: raw.confirmModelSwitch !== false,
     };
   } catch {
     return DEFAULTS;
@@ -78,6 +81,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       interfaceFont: next.interfaceFont,
       codeFontSize: next.codeFontSize,
       scrollToBottomOnSend: next.scrollToBottomOnSend,
+      confirmModelSwitch: next.confirmModelSwitch,
     };
     window.localStorage.setItem(KEY, JSON.stringify(saved));
     applyAppSettings(saved);

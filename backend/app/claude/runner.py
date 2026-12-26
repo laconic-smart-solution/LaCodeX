@@ -98,6 +98,8 @@ class AgentRunner:
         self.prompts: asyncio.Queue[str] = asyncio.Queue()
         self.coordinator = ApprovalCoordinator()
         self.mode = "default"
+        self.model: str | None = None  # wanted by the user; applied when the next turn starts
+        self.client_model: str | None = None
         self.client: Any = None
         self.turn_active = False
         self.stop_requested = asyncio.Event()
@@ -167,6 +169,7 @@ class AgentRunner:
         deps.runtime.ensure_execution_allowed()
         session, project, workspace, user = await self._load()
         self.mode = session.permission_mode
+        self.model = self.client_model = session.model
         layout = await deps.runtime.provision(workspace.slug)
         project_dir = layout.projects / project.slug
         project_dir.mkdir(parents=True, exist_ok=True)
@@ -249,6 +252,9 @@ class AgentRunner:
         await self._set_status(SessionStatus.RUNNING)
         result_seen = False
         try:
+            if self.model != self.client_model:
+                await client.set_model(self.model)
+                self.client_model = self.model
             await client.query(prompt)
             async for msg in client.receive_response():
                 prev_sdk_id = translator.sdk_session_id
@@ -344,6 +350,8 @@ class AgentRunner:
             if self.client is not None:
                 with contextlib.suppress(Exception):
                     await self.client.set_permission_mode(self.mode)
+        elif kind == "set_model":
+            self.model = cmd["model"]
         elif kind == "interrupt":
             if self.client is not None and self.turn_active:
                 await self.client.interrupt()

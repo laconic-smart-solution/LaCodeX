@@ -46,6 +46,7 @@ class SessionCreate(BaseModel):
 class SessionUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=300)
     permission_mode: PermissionModeIn | None = None
+    model: str | None = Field(default=None, description="One of the configured allowed Claude models; used from the next message")
     project_id: uuid.UUID | None = None
 
 

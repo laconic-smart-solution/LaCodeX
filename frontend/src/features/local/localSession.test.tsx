@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,7 +11,8 @@ import { DevicesSection } from '@/components/shared/DevicesSection';
 import { ProfileDialog } from '@/components/shared/ProfileDialog';
 import { AdminUsersPage } from '@/features/admin/AdminUsersPage';
 import { LocalSessionPage } from '@/features/local/LocalSessionPage';
-import { NewLocalSessionDialog } from '@/features/local/NewLocalSessionDialog';
+import { holdFirstPrompt, peekFirstPrompt, takeFirstPrompt } from '@/features/local/firstPrompt';
+import { NewLocalSessionPage } from '@/features/local/NewLocalSessionPage';
 import { useLocalSessionEvents } from '@/features/local/useLocalSessionEvents';
 import type { DesktopBridge, DesktopLocalAgent, LocalSessionEventPayload } from '@/platform/desktop';
 import { useSessionEventsStore } from '@/stores/sessionEvents';
@@ -171,33 +173,6 @@ describe('Local Claude Code UI', () => {
     expect(useSessionEventsStore.getState().sessions.demo?.totalOutputTokens).toBe(901);
   });
 
-  it('asks a browser user to install the desktop app before On this computer', async () => {
-    const user = userEvent.setup();
-    server.use(http.get('/api/v1/users/me', () => HttpResponse.json(makeMe('APPROVED'))));
-
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={qc}>
-        <AuthProvider>
-          <MemoryRouter initialEntries={['/']}>
-            <Routes>
-              <Route path="/" element={<NewLocalSessionDialog open onOpenChange={() => {}} />} />
-              <Route path="/download" element={<div>Download page</div>} />
-            </Routes>
-          </MemoryRouter>
-        </AuthProvider>
-      </QueryClientProvider>,
-    );
-
-    expect(await screen.findByText('Desktop app required')).toBeInTheDocument();
-    expect(
-      screen.getByText('You need to install the desktop application to use On this computer.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('New local session (On this computer)')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Download desktop app' }));
-    expect(await screen.findByText('Download page')).toBeInTheDocument();
-  });
-
   it('blocks local session creation with neutral compliance message when eligibility is PENDING', async () => {
     window.laconicDesktop = makeMockDesktop();
     server.use(http.get('/api/v1/users/me', () => HttpResponse.json(makeMe('PENDING'))));
@@ -207,7 +182,7 @@ describe('Local Claude Code UI', () => {
       <QueryClientProvider client={qc}>
         <AuthProvider>
           <MemoryRouter>
-            <NewLocalSessionDialog open onOpenChange={() => {}} />
+            <NewLocalSessionPage />
           </MemoryRouter>
         </AuthProvider>
       </QueryClientProvider>,
@@ -218,7 +193,8 @@ describe('Local Claude Code UI', () => {
         screen.getByText(/Claude access is not enabled for this account\/region/i),
       ).toBeInTheDocument(),
     );
-    expect(screen.getByRole('button', { name: /start local session/i })).toBeDisabled();
+    expect(screen.getByLabelText('Prompt message')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled();
   });
 
   it('creates a local session when APPROVED in desktop app and navigates to /local/:id', async () => {
@@ -262,7 +238,7 @@ describe('Local Claude Code UI', () => {
         <AuthProvider>
           <MemoryRouter initialEntries={['/']}>
             <Routes>
-              <Route path="/" element={<NewLocalSessionDialog open onOpenChange={() => {}} />} />
+              <Route path="/" element={<NewLocalSessionPage />} />
               <Route path="/local/:sessionId" element={<div data-testid="local-page">Opened</div>} />
             </Routes>
           </MemoryRouter>
@@ -270,24 +246,66 @@ describe('Local Claude Code UI', () => {
       </QueryClientProvider>,
     );
 
-    const browseBtn = await screen.findByRole('button', { name: /browse/i });
-    await waitFor(() => expect(browseBtn).not.toBeDisabled());
-    await user.click(browseBtn);
-
-    await waitFor(() =>
-      expect(screen.getByDisplayValue('D:\\Projects\\demo-app')).toBeInTheDocument(),
-    );
-
-    const startBtn = screen.getByRole('button', { name: /start local session/i });
-    await waitFor(() => expect(startBtn).not.toBeDisabled());
-    await user.click(startBtn);
+    const box = await screen.findByLabelText('Prompt message');
+    await waitFor(() => expect(box).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Folder: Choose a folder' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Choose a folder…' }));
+    expect(await screen.findByRole('button', { name: 'Folder: demo-app' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Model: Sonnet 5.5' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Opus 5.5' }));
+    await user.type(box, 'Fix the checkout tests{Enter}');
 
     await waitFor(() => expect(screen.getByTestId('local-page')).toBeInTheDocument());
     expect(capturedBody).toMatchObject({
       location: 'local',
       local_folder: 'D:\\Projects\\demo-app',
       device_id: 'dev-uuid-1',
+      model: 'claude-opus-5-5',
+      title: 'Fix the checkout tests',
     });
+    // The chat page sends it once this computer is connected.
+    expect(peekFirstPrompt('sess-local-123')?.content).toBe('Fix the checkout tests');
+    takeFirstPrompt('sess-local-123');
+  });
+
+  it('sends the first message once, then switches the model after a yes', async () => {
+    const user = userEvent.setup();
+    const setModel = vi.fn().mockResolvedValue({ ok: true });
+    window.laconicDesktop = makeMockDesktop({ setModel });
+    const session = {
+      id: 'first', status: 'CREATED', location: 'local', local_folder: 'D:/demo', model: 'claude-sonnet-5-5',
+      permission_mode: 'default',
+    };
+    server.use(
+      http.get('/api/v1/sessions/first', () => HttpResponse.json(session)),
+      http.get('/api/v1/sessions/first/events', () => HttpResponse.json([
+        { session_id: 'first', event_id: 'u1', type: 'user_message', data: { content: 'Earlier' }, sequence: 1 },
+      ])),
+      http.patch('/api/v1/sessions/first', async ({ request }) =>
+        HttpResponse.json(Object.assign(session, await request.json()))),
+    );
+    holdFirstPrompt('first', { content: 'Fix the tests', items: [] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <StrictMode>
+        <QueryClientProvider client={client}>
+          <MemoryRouter initialEntries={['/local/first']}>
+            <LocalRoutes />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </StrictMode>,
+    );
+    const { sendPrompt } = window.laconicDesktop.localAgent!;
+    await waitFor(() => expect(sendPrompt).toHaveBeenCalledWith('first', 'Fix the tests', undefined));
+    expect(screen.getByLabelText('Prompt message')).toHaveValue('');
+
+    await user.click(await screen.findByRole('button', { name: 'Model: Sonnet 5.5' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Opus 5.5' }));
+    expect(setModel).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole('button', { name: 'Switch model' }));
+    expect(await screen.findByRole('button', { name: 'Model: Opus 5.5' })).toBeInTheDocument();
+    expect(setModel).toHaveBeenCalledExactlyOnceWith('first', 'claude-opus-5-5');
+    expect(sendPrompt).toHaveBeenCalledTimes(1);
   });
 
   it('lists connected devices and revokes a device on confirmation', async () => {

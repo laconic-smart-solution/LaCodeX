@@ -71,5 +71,6 @@ export type MainToHostMessage =
       message?: string;
     }
   | { type: 'set_permission_mode'; mode: LocalPermissionMode }
+  | { type: 'set_model'; model: string }
   | { type: 'interrupt' }
   | { type: 'stop' };

@@ -16,7 +16,6 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import { isApiError } from '@/api/client';
 import { projectsApi, sessionsApi, usageApi, workspacesApi } from '@/api/endpoints';
@@ -31,7 +30,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { NewLocalSessionDialog } from '@/features/local/NewLocalSessionDialog';
 import { getDesktop } from '@/platform/desktop';
 import {
   formatBytes,
@@ -72,7 +70,6 @@ export function DashboardPage() {
 
   const canCode = can('coding:use');
   const canLocal = can('local:sessions') && Boolean(getDesktop());
-  const [localDialogOpen, setLocalDialogOpen] = useState(false);
 
   const statusQuery = useQuery({
     queryKey: queryKeys.workspaceStatus,
@@ -198,9 +195,11 @@ export function DashboardPage() {
             {t('home.refresh')}
           </Button>
           {canLocal && (
-            <Button variant="outline" size="sm" onClick={() => setLocalDialogOpen(true)}>
-              <Laptop className="h-3.5 w-3.5" />
-              {t('nav.onThisComputer')}
+            <Button asChild variant="outline" size="sm">
+              <Link to="/local">
+                <Laptop className="h-3.5 w-3.5" />
+                {t('nav.onThisComputer')}
+              </Link>
             </Button>
           )}
           <Button asChild size="sm">
@@ -596,9 +595,6 @@ export function DashboardPage() {
           )}
         </CardContent>
       </Card>
-      {canLocal && (
-        <NewLocalSessionDialog open={localDialogOpen} onOpenChange={setLocalDialogOpen} />
-      )}
     </div>
   );
 }

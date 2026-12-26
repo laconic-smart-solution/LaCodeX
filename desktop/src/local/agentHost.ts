@@ -376,10 +376,12 @@ async function handlePrompt(
   const systemPrompt = buildLocalSystemPrompt(Object.keys(mcpServers), claudeMd);
 
   const claudeExecutable = resolveClaudeExecutable();
+  // The person may pick another model during this turn; it counts from the next one.
+  const model = config.model;
 
   const sdkOptions: Record<string, unknown> = {
     cwd: config.projectFolder,
-    model: config.model,
+    model,
     permissionMode: permissionMode === 'plan' ? 'plan' : 'default',
     settingSources: [],
     includePartialMessages: true,
@@ -524,7 +526,7 @@ async function handlePrompt(
             {
               content: textParts.join(''),
               message_id: inner.id,
-              model: inner.model ?? config.model,
+              model: inner.model ?? model,
               parent_tool_use_id: parentToolUseId,
             },
             true,
@@ -588,7 +590,7 @@ async function handlePrompt(
         emitEvent(
           'usage',
           {
-            model: config.model,
+            model,
             input_tokens: Number(usage.input_tokens ?? 0),
             output_tokens: Number(usage.output_tokens ?? 0),
             cache_read_tokens: Number(usage.cache_read_input_tokens ?? 0),
@@ -674,6 +676,10 @@ port.on('message', (ev) => {
       if (activeQuery?.setPermissionMode) {
         void activeQuery.setPermissionMode(msg.mode === 'plan' ? 'plan' : 'default').catch(() => {});
       }
+      break;
+    }
+    case 'set_model': {
+      if (config) config.model = msg.model;
       break;
     }
     case 'interrupt': {

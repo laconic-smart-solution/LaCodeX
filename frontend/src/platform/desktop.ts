@@ -139,6 +139,8 @@ export interface DesktopLocalAgent {
     sessionId: string,
     mode: LocalPermissionMode,
   ) => Promise<{ ok: boolean; mode?: LocalPermissionMode }>;
+  /** Used from the next message. Missing in desktop builds before model switching. */
+  setModel?: (sessionId: string, model: string) => Promise<{ ok: boolean }>;
   /** Missing in desktop builds before "Fork from here". */
   fork?: (
     sessionId: string,

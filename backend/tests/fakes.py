@@ -47,6 +47,7 @@ class FakeAgentClient:
         self._queue: asyncio.Queue = asyncio.Queue()
         self.interrupted = asyncio.Event()
         self.mode = options.permission_mode
+        self.model = options.model
         self.turns = 0  # like Claude Code, results carry the totals of the whole conversation
 
     async def __aenter__(self) -> FakeAgentClient:
@@ -65,6 +66,9 @@ class FakeAgentClient:
 
     async def set_permission_mode(self, mode: str) -> None:
         self.mode = mode
+
+    async def set_model(self, model: str | None = None) -> None:
+        self.model = model
 
     async def _use_tool(self, name: str, tool_input: dict[str, Any]) -> tuple[bool, str]:
         tool_use_id = f"toolu_{uuid.uuid4().hex[:12]}"

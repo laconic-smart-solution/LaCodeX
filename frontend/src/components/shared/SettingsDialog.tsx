@@ -232,6 +232,13 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                   onChange={(scrollToBottomOnSend) => settings.update({ scrollToBottomOnSend })}
                 />
               </Row>
+              <Row title={t('settings.confirmModel')} hint={t('settings.confirmModelHint')}>
+                <Toggle
+                  label={t('settings.confirmModel')}
+                  checked={settings.confirmModelSwitch}
+                  onChange={(confirmModelSwitch) => settings.update({ confirmModelSwitch })}
+                />
+              </Row>
               <h3 className="mb-1 mt-5 text-sm font-medium">{t('settings.code')}</h3>
               <Row title={t('settings.codeFontSize')}>
                 <select

@@ -2112,6 +2112,11 @@ export interface components {
             title?: string | null;
             /** Permission Mode */
             permission_mode?: ("default" | "acceptEdits" | "plan" | "auto") | null;
+            /**
+             * Model
+             * @description One of the configured allowed Claude models; used from the next message
+             */
+            model?: string | null;
             /** Project Id */
             project_id?: string | null;
         };

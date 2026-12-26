@@ -51,10 +51,12 @@ import {
 import { ChatPreviewProvider } from '@/features/preview/ChatPreviewContext';
 import { ChaptersMenu } from './ChaptersMenu';
 import { ChatTimeline } from './ChatTimeline';
+import { ModelSwitcher } from './ModelPicker';
+import { DEFAULT_MODEL, modelLabel, MODELS } from './models';
+import { useSwitchModel } from './useSwitchModel';
 import { loadEarlierEvents, useMessageActions } from './useMessageActions';
 import { rememberPreview, safeFileName, useAttachments } from './useAttachments';
 
-const DEFAULT_MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'];
 const MAX_PROMPT_LENGTH = 100_000;
 const HISTORY_TAIL = 100;
 
@@ -149,7 +151,7 @@ export function ChatPanel({
     }
   };
   const [newTitle, setNewTitle] = useState('');
-  const [newModel, setNewModel] = useState(DEFAULT_MODELS[0]!);
+  const [newModel, setNewModel] = useState(DEFAULT_MODEL);
   const [newPermMode, setNewPermMode] = useState<'default' | 'acceptEdits' | 'plan'>('default');
 
   const [prompt, setPrompt] = useState('');
@@ -388,7 +390,7 @@ export function ChatPanel({
   const initModel = stream?.initInfo?.model;
   const metaModel = activeSessionMeta?.model;
   const availableModels = useMemo(() => {
-    const set = new Set(DEFAULT_MODELS);
+    const set = new Set(MODELS);
     if (initModel) set.add(initModel);
     if (metaModel) set.add(metaModel);
     return Array.from(set);
@@ -460,6 +462,8 @@ export function ChatPanel({
     },
   });
 
+  const switchModel = useSwitchModel(activeSessionId);
+
   const interruptMutation = useMutation({
     mutationFn: async () => {
       if (socketRef.current?.send({ type: 'interrupt' })) return;
@@ -503,7 +507,7 @@ export function ChatPanel({
   const handleSendPrompt = async () => {
     const content = prompt.trim();
     const pending = attach.items;
-    if ((!content && pending.length === 0) || !activeSessionId || sending) return;
+    if ((!content && pending.length === 0) || !activeSessionId || sending || switchModel.isPending) return;
     if (content.length > MAX_PROMPT_LENGTH) {
       addToast({
         title: 'Prompt too long',
@@ -842,7 +846,17 @@ export function ChatPanel({
                       ))}
                     </SelectNative>
                   )}
-                  <span className="truncate">{metaModel ?? initModel}</span>
+                  {metaModel && !isMockMode ? (
+                    <ModelSwitcher
+                      key={activeSessionId}
+                      model={metaModel}
+                      hasMessages={timeline.length > 0}
+                      disabled={switchModel.isPending || effectiveStatus === 'STOPPED'}
+                      onSwitch={(next) => switchModel.mutate(next)}
+                    />
+                  ) : (
+                    <span className="truncate">{metaModel ?? initModel}</span>
+                  )}
                   {prompt.length > MAX_PROMPT_LENGTH * 0.9 && (
                     <span>
                       {prompt.length.toLocaleString()} / {MAX_PROMPT_LENGTH.toLocaleString()}
@@ -903,6 +917,7 @@ export function ChatPanel({
                     disabled={
                       (!prompt.trim() && attach.items.length === 0) ||
                       sending ||
+                      switchModel.isPending ||
                       isWaitingApproval ||
                       effectiveStatus === 'STOPPED'
                     }
@@ -953,7 +968,7 @@ export function ChatPanel({
               >
                 {availableModels.map((m) => (
                   <option key={m} value={m}>
-                    {m}
+                    {modelLabel(m)}
                   </option>
                 ))}
               </SelectNative>

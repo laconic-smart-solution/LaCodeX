@@ -24,6 +24,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -47,8 +48,11 @@ import {
 } from '@/features/chat/attachments';
 import { ChaptersMenu } from '@/features/chat/ChaptersMenu';
 import { ChatTimeline } from '@/features/chat/ChatTimeline';
+import { ModelSwitcher } from '@/features/chat/ModelPicker';
+import { modelLabel } from '@/features/chat/models';
+import { useSwitchModel } from '@/features/chat/useSwitchModel';
 import { ImageLightbox } from '@/features/chat/ImageLightbox';
-import { safeFileName, useAttachments } from '@/features/chat/useAttachments';
+import { type PendingAttachment, safeFileName, useAttachments } from '@/features/chat/useAttachments';
 import { useMessageActions } from '@/features/chat/useMessageActions';
 import type { EditorTab } from '@/features/editor/EditorTabsPane';
 import { imageMimeType } from '@/features/editor/fileTypes';
@@ -67,6 +71,7 @@ import {
 } from '@/platform/desktop';
 import { checkCredit } from '@/features/usage/credit';
 import { connectQuery } from './connectQuery';
+import { peekFirstPrompt, takeFirstPrompt } from './firstPrompt';
 import { mentionedServers } from './mentionedServers';
 import { useLocalHistory } from './useLocalSessionEvents';
 import { buildTimeline, useSessionEventsStore } from '@/stores/sessionEvents';
@@ -191,7 +196,9 @@ export function LocalSessionPage() {
 
   const [hostState, setHostState] = useState<'idle' | 'connecting' | 'connected' | 'disconnected' | 'error'>('idle');
   const [hostError, setHostError] = useState<string | null>(null);
-  const [prompt, setPrompt] = useState('');
+  // A session made on the start page opens with its first message, sent once it is connected.
+  const [first] = useState(() => peekFirstPrompt(sessionId));
+  const [prompt, setPrompt] = useState(first?.content ?? '');
   const [pendingConnect, setPendingConnect] = useState<{
     content: string;
     files: Array<{ name: string; data: ArrayBuffer }>;
@@ -202,7 +209,7 @@ export function LocalSessionPage() {
   const [signingInName, setSigningInName] = useState('the service');
   // Older desktop builds ignore files, so the button only shows when they are supported.
   const canAttach = Boolean(localAgent?.attachments);
-  const attach = useAttachments(canAttach);
+  const attach = useAttachments(canAttach, first?.items);
   const [submittingApproval, setSubmittingApproval] = useState(false);
 
   // Right panel state, shared with server sessions (same width and open/closed)
@@ -524,12 +531,19 @@ export function LocalSessionPage() {
     },
   });
 
+  const switchModel = useSwitchModel(sessionId, async (model) => {
+    // Not running yet is fine: starting it uses the saved model.
+    if (sessionId) await localAgent?.setModel?.(sessionId, model);
+  });
+
   const handleSend = async (e?: FormEvent) => {
     e?.preventDefault();
-    const content = prompt.trim();
-    const pending = attach.items;
+    await sendMessage(prompt.trim(), attach.items);
+  };
+
+  const sendMessage = async (content: string, pending: PendingAttachment[]) => {
     if (!content && pending.length === 0) return;
-    if (!sessionId || !localAgent || hostState !== 'connected' || signingIn) return;
+    if (!sessionId || !localAgent || hostState !== 'connected' || signingIn || switchModel.isPending) return;
     setPrompt('');
     attach.clear();
     if (useSettingsStore.getState().scrollToBottomOnSend) setStickToBottom(true);
@@ -612,6 +626,14 @@ export function LocalSessionPage() {
       });
     }
   };
+
+  const sendFirstPrompt = useEffectEvent((id: string) => {
+    const waiting = takeFirstPrompt(id);
+    if (waiting) void sendMessage(waiting.content, waiting.items);
+  });
+  useEffect(() => {
+    if (sessionId && hostState === 'connected') sendFirstPrompt(sessionId);
+  }, [sessionId, hostState]);
 
   const finishMcpSignIn = async (id: string, name: string, title = name) => {
     if (!localAgent?.mcp?.authorize) return true;
@@ -1055,7 +1077,17 @@ export function LocalSessionPage() {
                       </option>
                     ))}
                   </SelectNative>
-                  <span className="truncate">{session.model}</span>
+                  {localAgent?.setModel ? (
+                    <ModelSwitcher
+                      key={session.id}
+                      model={session.model}
+                      hasMessages={timeline.length > 0}
+                      disabled={isStopped || switchModel.isPending}
+                      onSwitch={(next) => switchModel.mutate(next)}
+                    />
+                  ) : (
+                    <span className="truncate">{modelLabel(session.model)}</span>
+                  )}
                 </div>
                 <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
                   {(stream?.totalEstimatedCostUsd ?? 0) > 0 && (
@@ -1115,6 +1147,7 @@ export function LocalSessionPage() {
                       hostState !== 'connected' ||
                       isStopped ||
                       signingIn ||
+                      switchModel.isPending ||
                       Boolean(activeApproval)
                     }
                   >

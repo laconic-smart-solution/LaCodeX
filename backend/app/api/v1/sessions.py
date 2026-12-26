@@ -153,7 +153,7 @@ async def get_session(session_id: uuid.UUID, user: CurrentUser, sessions: Sessio
     return _out(await sessions.get_owned(session_id, user.id), agent)
 
 
-@router.patch("/{session_id}", response_model=SessionOut, summary="Rename a session, move it, or change its permission mode")
+@router.patch("/{session_id}", response_model=SessionOut, summary="Rename a session, move it, or change its model or permission mode")
 async def update_session(session_id: uuid.UUID, body: SessionUpdate, user: CurrentUser, sessions: SessionServiceDep,
                          projects: ProjectServiceDep, agent: AgentServiceDep, db: DbDep) -> SessionOut:
     session = await sessions.get_owned(session_id, user.id)
@@ -167,6 +167,8 @@ async def update_session(session_id: uuid.UUID, body: SessionUpdate, user: Curre
     await db.commit()
     if body.permission_mode:
         await agent.set_permission_mode(session, body.permission_mode)
+    if body.model:
+        await agent.set_model(session, body.model)
     return _out(session, agent)
 
 

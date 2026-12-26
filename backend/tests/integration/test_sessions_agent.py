@@ -1,5 +1,6 @@
 """Coding sessions end-to-end through the real runner/permission/usage code, with a fake Claude client."""
 
+import asyncio
 import uuid
 
 import pytest
@@ -257,6 +258,33 @@ async def test_session_ownership(client, api):
     r = await client.post("/sessions", json={"project_id": p["id"]}, headers=other["headers"])
     assert r.status_code == 404
     assert (await client.get("/sessions", headers=other["headers"])).json()["total"] == 0
+
+
+async def test_switching_the_model_counts_from_the_next_message(client, api, container):
+    u = await api.create_user("switcher")
+    s = await _session(client, u, await api.project(u))
+    url = f"/sessions/{s['id']}"
+
+    async def say(text: str, turns: int) -> None:
+        sent = await client.post(f"{url}/messages", json={"content": text}, headers=u["headers"])
+        assert sent.status_code == 202
+        for _ in range(100):
+            now = (await client.get(url, headers=u["headers"])).json()
+            if now["turn_count"] == turns and now["status"] == "COMPLETED":
+                return
+            await asyncio.sleep(0.05)
+        raise AssertionError(now)
+
+    await say("hi", 1)
+    claude = container.runtime_service.deps.client_factory.created[-1]
+    assert claude.model == "claude-sonnet-5-5"
+    assert (await client.patch(url, json={"model": "gpt-4"}, headers=u["headers"])).status_code == 422
+    switched = await client.patch(url, json={"model": "claude-opus-5-5"}, headers=u["headers"])
+    assert switched.json()["model"] == "claude-opus-5-5"
+    assert claude.model == "claude-sonnet-5-5"  # nothing changes until the next message
+    await say("again", 2)
+    assert claude.model == "claude-opus-5-5"
+    assert (await client.patch(url, json={"model": None}, headers=u["headers"])).json()["model"] == "claude-opus-5-5"
 
 
 async def test_budget_and_model_validation(client, api):

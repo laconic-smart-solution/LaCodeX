@@ -105,8 +105,7 @@ class ClaudeSessionService:
     async def create(self, user: User, workspace: Workspace, project: Project | None, data: SessionCreate,
                      ctx: RequestContext | None) -> CodingSession:
         model = data.model or self.settings.claude_default_model
-        if model not in self.settings.claude_allowed_models:
-            raise ValidationFailedError("Model is not allowed", details={"allowed": self.settings.claude_allowed_models})
+        self._check_model(model)
         default_title = (
             Path(data.local_folder).name
             if data.location == SessionLocation.LOCAL.value and data.local_folder
@@ -353,8 +352,17 @@ class ClaudeSessionService:
         await self.db.refresh(session)
         return accepted, skipped, int(session.last_sequence)
 
+    def _check_model(self, model: str) -> None:
+        if model not in self.settings.claude_allowed_models:
+            raise ValidationFailedError("Model is not allowed", details={"allowed": self.settings.claude_allowed_models})
+
     async def update(self, session: CodingSession, data: SessionUpdate) -> CodingSession:
-        for key, value in data.model_dump(exclude_unset=True).items():
+        values = data.model_dump(exclude_unset=True)
+        if values.get("model") is None:
+            values.pop("model", None)
+        else:
+            self._check_model(values["model"])
+        for key, value in values.items():
             setattr(session, key, value)
         await self.db.flush()
         await self.db.refresh(session)
@@ -416,6 +424,9 @@ class ClaudeAgentService:
 
     async def set_permission_mode(self, session: CodingSession, mode: str) -> None:
         await self.runtime_service.send_control(session.id, {"type": "set_permission_mode", "mode": mode})
+
+    async def set_model(self, session: CodingSession, model: str) -> None:
+        await self.runtime_service.send_control(session.id, {"type": "set_model", "model": model})
 
     async def stop(self, user: User, session: CodingSession, ctx: RequestContext | None) -> CodingSession:
         if session.status == SessionStatus.STOPPED:
