@@ -153,6 +153,8 @@ export function AdminUsersPage() {
   const updateUserMutation = useMutation({
     mutationFn: async () => {
       if (!editingUser) throw new Error('No user');
+      // Sent only when changed: resending a role the API does not know would block every other edit.
+      const rolesChanged = [...editRoles].sort().join() !== [...editingUser.roles].sort().join();
       if (editPassword) await usersApi.setPassword(editingUser.id, editPassword);
       return usersApi.update(editingUser.id, {
         display_name: editDisplayName.trim() || null,
@@ -160,7 +162,7 @@ export function AdminUsersPage() {
         department_code: editDeptCode || null,
         is_active: editActive,
         monthly_budget_usd: editBudget.trim() ? editBudget.trim() : null,
-        roles: canAssignRoles ? editRoles : undefined,
+        roles: canAssignRoles && rolesChanged ? editRoles : undefined,
         claude_access_eligible: editEligibility,
         claude_eligibility_note: editEligibilityNote.trim() || null,
       });
