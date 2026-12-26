@@ -16,7 +16,7 @@ const WEB_TOOLS = new Set(['WebFetch', 'WebSearch']);
 const REFUSE_CMD_PATTERNS: Array<{ re: RegExp; reason: string }> = [
   {
     re: /(^|[;&|\s])(sudo|su\s+-|runas|doas)\b|-verb\s+runas\b/i,
-    reason: 'Privilege elevation is not allowed; Laconic never elevates commands.',
+    reason: 'Privilege elevation is not allowed; V Ai never elevates commands.',
   },
   {
     re: /\b(format(\.com)?\s+[a-z]:|diskpart|bcdedit|shutdown|restart-computer|stop-computer|mkfs|dd\s+if=|vssadmin|cipher\s+\/w)\b/i,

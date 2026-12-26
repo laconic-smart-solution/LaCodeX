@@ -1,10 +1,10 @@
 {
   "name": "laconic-desktop",
-  "productName": "Laconic AI Workspace",
+  "productName": "V Ai",
   "version": "0.3.0",
   "private": true,
-  "description": "Desktop app for the Laconic AI Workspace",
-  "author": "Laconic",
+  "description": "Desktop app for V Ai",
+  "author": "V Ai",
   "homepage": "https://github.com/laconic-smart-solution/LaCodeX",
   "main": "dist/main.js",
   "scripts": {

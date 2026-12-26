@@ -1,13 +1,13 @@
 # Local Claude Code ("On this computer") & Authenticated LLM Proxy — Operations & Compliance Guide
 
-This guide documents the architecture, security controls, compliance gate, and optional outbound egress setup for **Local ("On this computer") Claude Code sessions** in Laconic AI Workspace.
+This guide documents the architecture, security controls, compliance gate, and optional outbound egress setup for **Local ("On this computer") Claude Code sessions** in V Ai.
 
 ---
 
 ## 1. Architecture Overview
 
 ```
-Developer Computer (Laconic Desktop — Electron)
+Developer Computer (V Ai Desktop — Electron)
   ├── Renderer (React UI — /local/:sessionId)
   │     └── No API keys, no LiteLLM keys, no raw device tokens
   ├── Main Process (Policy Engine + safeStorage + Event Uploader)
@@ -22,7 +22,7 @@ Developer Computer (Laconic Desktop — Electron)
               └── ANTHROPIC_AUTH_TOKEN = <opaque device token>
                             │
                             ▼ HTTPS + SSE streaming
-Laconic Backend (FastAPI — /api/v1/llm/v1/messages)
+V Ai Backend (FastAPI — /api/v1/llm/v1/messages)
   ├── Rejects LiteLLM master keys & unknown tokens
   ├── Verifies SHA-256 hash of opaque device token in PostgreSQL
   ├── Verifies user active, RBAC (local:sessions), claude_access_eligible == APPROVED
@@ -37,7 +37,7 @@ LiteLLM Gateway (127.0.0.1:4000) ──► Anthropic API (https://api.anthropic.
 
 Server-hosted sessions (`location = "server"`) remain completely unchanged; the server runner and session sweeper skip `location = "local"` sessions.
 
-External tools can call the same proxy with a Laconic API key (`lcn_…`) instead of a device token. The proxy hashes that key, loads the user, and LiteLLM still calls Anthropic with the real Claude key an admin stored for them. See [lcn-api-key-flow.md](lcn-api-key-flow.md).
+External tools can call the same proxy with a V Ai API key (`lcn_…`) instead of a device token. The proxy hashes that key, loads the user, and LiteLLM still calls Anthropic with the real Claude key an admin stored for them. See [lcn-api-key-flow.md](lcn-api-key-flow.md).
 
 ---
 
@@ -102,7 +102,7 @@ cd backend
 If your organization has written compliance approval and operates a corporate LiteLLM gateway in a Thailand cloud VPC (e.g., AWS `ap-southeast-7` Bangkok, GCP Bangkok, or Azure Southeast Asia) or uses a private authenticated HTTPS egress gateway:
 
 1. **Keep the FastAPI LLM Proxy and LiteLLM Gateway cleanly separated:**
-   - Developer desktop apps always connect to **Laconic FastAPI** (`/api/v1/llm`).
+   - Developer desktop apps always connect to **V Ai FastAPI** (`/api/v1/llm`).
    - Only **LiteLLM** makes outbound connections to `api.anthropic.com` (or AWS Bedrock / Google Vertex AI).
 2. **Configure outbound egress at the LiteLLM runtime only** (never on developer laptops):
    - Option A: Deploy LiteLLM inside a Thailand cloud VPC behind a dedicated Cloud NAT / static egress IP.

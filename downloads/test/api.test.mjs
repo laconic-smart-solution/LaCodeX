@@ -46,7 +46,7 @@ after(() => {
 
 describe('names', () => {
   it('accepts only plain installer names', () => {
-    assert.ok(isInstallerName('Laconic-AI-Workspace-0.3.0-win-x64.exe'));
+    assert.ok(isInstallerName('V-Ai-0.3.0-win-x64.exe'));
     assert.ok(isInstallerName('App-1.0.0.AppImage'));
     for (const bad of ['../x.exe', 'a/b.exe', 'a\\b.exe', 'x.txt', '.exe', 'a..b.exe', '', 'x.exe.json', 'a b.exe']) {
       assert.equal(isInstallerName(bad), false, bad);
@@ -57,7 +57,7 @@ describe('names', () => {
     assert.equal(platformOf('A-win-x64.exe'), 'windows');
     assert.equal(platformOf('A.dmg'), 'macos');
     assert.equal(platformOf('A.AppImage'), 'linux');
-    assert.equal(versionFromName('Laconic-AI-Workspace-0.3.0-win-x64.exe'), '0.3.0');
+    assert.equal(versionFromName('V-Ai-0.3.0-win-x64.exe'), '0.3.0');
   });
 });
 
@@ -82,19 +82,19 @@ describe('upload', () => {
 
   it('stores a file, lists it and serves the same bytes', async () => {
     const body = Buffer.from('installer bytes '.repeat(20));
-    const r = await put('/api/builds/7/Laconic-AI-Workspace-0.3.0-win-x64.exe', body, { 'X-Commit': 'abcdef1234', 'X-Version': '0.3.0' });
+    const r = await put('/api/builds/7/V-Ai-0.3.0-win-x64.exe', body, { 'X-Commit': 'abcdef1234', 'X-Version': '0.3.0' });
     assert.equal(r.status, 201);
     assert.equal(json(r).sha256, createHash('sha256').update(body).digest('hex'));
     const list = json(await call('GET', '/api/builds')).builds;
     assert.equal(list[0].build, 7);
     assert.equal(list[0].version, '0.3.0');
     assert.equal(list[0].commit, 'abcdef1234');
-    assert.deepEqual(list[0].files.map((f) => [f.name, f.platform, f.size]), [['Laconic-AI-Workspace-0.3.0-win-x64.exe', 'windows', body.length]]);
-    const got = await call('GET', '/api/builds/7/Laconic-AI-Workspace-0.3.0-win-x64.exe');
+    assert.deepEqual(list[0].files.map((f) => [f.name, f.platform, f.size]), [['V-Ai-0.3.0-win-x64.exe', 'windows', body.length]]);
+    const got = await call('GET', '/api/builds/7/V-Ai-0.3.0-win-x64.exe');
     assert.equal(got.status, 200);
     assert.match(got.headers['content-disposition'], /^attachment/);
     assert.ok(got.body.equals(body));
-    const part = await call('GET', '/api/builds/7/Laconic-AI-Workspace-0.3.0-win-x64.exe', { headers: { Range: 'bytes=2-5' } });
+    const part = await call('GET', '/api/builds/7/V-Ai-0.3.0-win-x64.exe', { headers: { Range: 'bytes=2-5' } });
     assert.equal(part.status, 206);
     assert.equal(part.body.toString(), body.subarray(2, 6).toString());
   });

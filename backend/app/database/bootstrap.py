@@ -5,11 +5,11 @@ from __future__ import annotations
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.billing.pricing import seed_pricing
+from app.billing.pricing import rename_brand, seed_pricing
 from app.core.config import Settings
 from app.models import Base
 
-ALEMBIC_HEAD = "c4d81f6a2e97"
+ALEMBIC_HEAD = "e91b7d30c5fa"
 
 _VERSION_TABLE = text("select count(*) from user_tables where table_name = 'ALEMBIC_VERSION'")
 _VERSION = text("select max(version_num) from alembic_version")
@@ -50,6 +50,7 @@ def apply_oracle_schema(connection) -> bool:
         ), {"name": table.upper()}).scalar_one() == 0:
             connection.execute(text(f"alter table {table} add (deleted_at timestamp with time zone)"))
     seed_pricing(connection)
+    rename_brand(connection)
     connection.execute(_CREATE_VERSION)
     connection.execute(_CLEAR_VERSION)
     connection.execute(_STAMP_VERSION, {"version": ALEMBIC_HEAD})

@@ -7,7 +7,7 @@
 | Key | ဘယ်သူထည့်သလဲ | ဘယ်မှာလဲ | ဘယ်လိုသိမ်းသလဲ | ဘယ်သူမြင်သလဲ |
 |---|---|---|---|---|
 | Claude (Anthropic) key `sk-ant-…` | Admin | Admin → Users → **Set Claude key** | ကုဒ်ဝှက်ပြီး secret store ထဲမှာ။ ဒေတာဘေ့စ်မှာ နောက်ဆုံး စာလုံး ၄ လုံး (`claude_key_hint`) ပဲ | Admin က ဇယားမှာ `…WXYZ` လို အဆုံးသတ်ကိုပဲ မြင်တယ်။ အပြည့်အစုံ ပြန်မပြ |
-| Laconic key `lcn_…` | အသုံးပြုသူကိုယ်တိုင် (Admin ကလည်း လုပ်နိုင်တယ်) | Profile → **LCN API key**၊ သို့မဟုတ် Admin → Users → **LCN key** | SHA-256 hash ပဲ သိမ်းတယ်။ prefix (ဥပမာ `lcn_ab12cd`) ကို ပြတယ် | အပြည့်အစုံကို Generate လုပ်တဲ့အချိန် **တစ်ခါတည်း** ပြတယ် |
+| V Ai key `lcn_…` | အသုံးပြုသူကိုယ်တိုင် (Admin ကလည်း လုပ်နိုင်တယ်) | Profile → **LCN API key**၊ သို့မဟုတ် Admin → Users → **LCN key** | SHA-256 hash ပဲ သိမ်းတယ်။ prefix (ဥပမာ `lcn_ab12cd`) ကို ပြတယ် | အပြည့်အစုံကို Generate လုပ်တဲ့အချိန် **တစ်ခါတည်း** ပြတယ် |
 
 ## Admin လုပ်ရမည့် အဆင့်
 
@@ -26,7 +26,7 @@
 1. Profile ကို ဖွင့်ပြီး **Generate LCN key** ကို နှိပ်ပါ။
 2. ပေါ်လာတဲ့ `lcn_…` key အပြည့်အစုံကို ချက်ချင်း ကူးပါ။ ဒီအကွက်ကို ပိတ်လိုက်ရင် ပြန်မပြတော့ပါ။
 3. **Regenerate** လုပ်ရင် အဟောင်းချက်ချင်း ပျက်ပါတယ်။
-4. ကူးထားတဲ့ key ကို ကိုယ့် tool ထဲက Laconic proxy ကို ပို့ဖို့ သုံးပါ။ Claude key အစစ်ကို tool ထဲ မထည့်ပါ။
+4. ကူးထားတဲ့ key ကို ကိုယ့် tool ထဲက V Ai proxy ကို ပို့ဖို့ သုံးပါ။ Claude key အစစ်ကို tool ထဲ မထည့်ပါ။
 
 Claude Code CLI ဥပမာ —
 
@@ -47,7 +47,7 @@ Claude Code CLI  (သို့)  Desktop app
         │  • ပြင်ပ tool → lcn_… 
         │  • Desktop session → lac_dev_…
         ▼
-Laconic  /api/v1/llm/v1/messages
+V Ai  /api/v1/llm/v1/messages
         │  1. LCN ဆိုရင် hash နဲ့ အသုံးပြုသူကို ရှာတယ်
         │     device token ဆိုရင် device / session ကို စစ်တယ်
         │  2. အကောင့် active ဖြစ်ရမယ်၊ Claude access က APPROVED ဖြစ်ရမယ်

@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     )
 
     # --- general -----------------------------------------------------------
-    app_name: str = "Laconic AI Workspace"
+    app_name: str = "V Ai"
     environment: Literal["development", "test", "production"] = "development"
     api_prefix: str = "/api/v1"
     log_level: str = "INFO"

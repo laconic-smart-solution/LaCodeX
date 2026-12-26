@@ -1,5 +1,5 @@
 @echo off
-rem Starts or updates the Laconic AI Workspace backend and LiteLLM gateway with PM2.
+rem Starts or updates the V Ai backend and LiteLLM gateway with PM2.
 rem Run on the server from a clone of the repository, after git pull:
 rem   backend\deploy\windows\run.bat
 rem

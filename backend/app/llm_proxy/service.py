@@ -1,7 +1,7 @@
 """Authenticated Anthropic-compatible streaming proxy forwarding Claude Code requests to LiteLLM.
 
 Security invariants:
-* Authenticates with a short-lived hashed device token or a hashed Laconic API key (``lcn_…``).
+* Authenticates with a short-lived hashed device token or a hashed V Ai API key (``lcn_…``).
   Never accepts a LiteLLM master key or a real Claude key from the client.
 * Device tokens re-verify active user, active device, active local session, `local:sessions`, and
   explicit `claude_access_eligible == 'APPROVED'`. LCN keys re-verify an active, approved user.

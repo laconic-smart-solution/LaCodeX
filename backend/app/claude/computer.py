@@ -31,7 +31,7 @@ MAX_RESULT_CHARS = 600_000
 _POLL_SECONDS = 5  # below the Redis socket timeout
 
 NOT_CONNECTED = ("The developer's computer is not connected. Ask them to open this session in the "
-                 "Laconic desktop app, then try again.")
+                 "V Ai desktop app, then try again.")
 
 
 class ComputerBridge:

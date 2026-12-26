@@ -52,8 +52,8 @@ internal static class UpdateHelper {
                 UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(app)
             });
         } catch (Exception) {
-            MessageBox.Show("Laconic AI Workspace could not reopen. Start it from the Start menu or reinstall it.",
-                "Laconic AI Workspace", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show("V Ai could not reopen. Start it from the Start menu or reinstall it.",
+                "V Ai", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 4;
         }
         return installed ? 0 : 5;

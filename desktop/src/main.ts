@@ -70,8 +70,9 @@ const webDir = app.isPackaged
   : path.join(root, '..', 'frontend', 'dist');
 const iconPath = path.join(root, 'static', 'icon.png');
 
-// Lets tests run beside a real install without touching its saved sign-in.
-if (process.env.LACONIC_USER_DATA) app.setPath('userData', process.env.LACONIC_USER_DATA);
+// The folder keeps the app's earlier name, so sign-ins and local chats survive the rename to V Ai.
+// LACONIC_USER_DATA lets tests run beside a real install without touching its saved sign-in.
+app.setPath('userData', process.env.LACONIC_USER_DATA || path.join(app.getPath('appData'), 'Laconic AI Workspace'));
 
 let window: BrowserWindow | null = null;
 let quitting = false;
@@ -430,7 +431,7 @@ function registerIpc(): void {
       });
       const type = response.headers.get('content-type') ?? '';
       if (!response.ok || !type.includes('json')) {
-        return { ok: false, error: `That address answered, but it is not a Laconic server.` };
+        return { ok: false, error: `That address answered, but it is not a V Ai server.` };
       }
     } catch {
       return { ok: false, error: `Cannot reach ${server}. Check the address and your network.` };
@@ -482,10 +483,10 @@ function buildMenus(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 
   tray = new Tray(nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 }));
-  tray.setToolTip('Laconic AI Workspace');
+  tray.setToolTip('V Ai');
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Open Laconic AI Workspace', click: showWindow },
+      { label: 'Open V Ai', click: showWindow },
       changeServer,
       { type: 'separator' },
       { role: 'quit' },

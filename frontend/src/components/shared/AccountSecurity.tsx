@@ -76,7 +76,7 @@ export function LcnKeySection({
         </Button>
       )}
       <p className="text-xs text-muted-foreground">
-        Use this key to call Laconic. Regenerating it stops the previous key.
+        Use this key to call V Ai. Regenerating it stops the previous key.
       </p>
     </div>
   );

@@ -1,4 +1,4 @@
-# Shared helpers for Laconic AI Workspace scripts (dot-source this file).
+# Shared helpers for V Ai scripts (dot-source this file).
 $ErrorActionPreference = 'Stop'
 $script:RepoRoot = Split-Path -Parent $PSScriptRoot
 $script:BackendDir = Join-Path $RepoRoot 'backend'

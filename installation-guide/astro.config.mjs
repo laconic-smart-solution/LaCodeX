@@ -11,7 +11,7 @@ export default defineConfig({
 				'zh-CN': '安装指南',
 				'zh-TW': '安裝指南',
 			},
-			description: 'Install Laconic AI Workspace on Windows and Mac.',
+			description: 'Install V Ai on Windows and Mac.',
 			customCss: ['./src/styles/custom.css'],
 			defaultLocale: 'root',
 			locales: {

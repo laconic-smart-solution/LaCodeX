@@ -6,8 +6,8 @@ import starlight from '@astrojs/starlight';
 export default defineConfig({
 	integrations: [
 		starlight({
-			title: 'Laconic API',
-			description: 'Call Laconic with your LCN API key. One endpoint: Ping returns Pong.',
+			title: 'V Ai API',
+			description: 'Call V Ai with your LCN API key. One endpoint: Ping returns Pong.',
 			customCss: ['./src/styles/custom.css'],
 			sidebar: [
 				{ label: 'Overview', slug: '' },

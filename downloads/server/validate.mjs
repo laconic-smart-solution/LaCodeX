@@ -22,7 +22,7 @@ export function platformOf(name) {
   return 'other';
 }
 
-/** The version in a name like Laconic-AI-Workspace-0.3.0-win-x64.exe, or null. */
+/** The version in a name like V-Ai-0.3.0-win-x64.exe, or null. */
 export function versionFromName(name) {
   const m = /-(\d+\.\d+\.\d+)(?=[-.])/.exec(name);
   return m ? m[1] : null;

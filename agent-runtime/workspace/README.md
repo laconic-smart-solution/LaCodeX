@@ -1,6 +1,6 @@
 # Personal workspace
 
-This directory is your Laconic AI Workspace. It is managed by the platform:
+This directory is your V Ai workspace. It is managed by the platform:
 
 | Folder      | Purpose                                                    |
 |-------------|------------------------------------------------------------|

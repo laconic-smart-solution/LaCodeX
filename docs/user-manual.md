@@ -1,12 +1,12 @@
-# Laconic AI Workspace: User Manual
+# V Ai: User Manual
 
-Laconic AI Workspace is a place to work on code with Claude. Each person has a workspace, projects, and coding sessions. Claude can read and change project files and run commands, and the user approves those actions.
+V Ai is a place to work on code with Claude. Each person has a workspace, projects, and coding sessions. Claude can read and change project files and run commands, and the user approves those actions.
 
 This manual is for people who use the product. All screenshots use the light theme and a newly registered account.
 
 ## 1. Sign in and register
 
-- Sign in with a Laconic account.
+- Sign in with a V Ai account.
 - Register for workspace access. An administrator approves Claude access.
 - When the account requires a one-time code, enter that code to finish sign-in.
 - Sign out.
@@ -19,13 +19,13 @@ Caption: The Register tab of the sign-in screen, with the registration form and 
 
 - Display name, username, email, employee ID, and roles.
 - Whether Claude access is approved.
-- A personal Laconic API key.
+- A personal V Ai API key.
 - Signed-in devices.
 - Password, where the sign-in mode uses one.
 
 ![Profile dialog](manual-images/light/02-profile.png)
 
-Caption: The profile dialog of the new account, showing the Laconic API key, connected devices, account details, Claude access marked Pending, display name, and roles.
+Caption: The profile dialog of the new account, showing the V Ai API key, connected devices, account details, Claude access marked Pending, display name, and roles.
 
 ## 3. Workspace
 

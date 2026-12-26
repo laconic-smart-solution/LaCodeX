@@ -3,8 +3,8 @@ import type { QuoteSummary } from './quote'
 export async function downloadQuotation(summary: QuoteSummary, note: string, disclaimer: string): Promise<void> {
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib')
   const doc = await PDFDocument.create()
-  doc.setTitle('Laconic AI Workspace quotation')
-  doc.setAuthor('Laconic')
+  doc.setTitle('V Ai quotation')
+  doc.setAuthor('V Ai')
   const page = doc.addPage([595.28, 841.89])
   const roman = await doc.embedFont(StandardFonts.TimesRoman)
   const romanBold = await doc.embedFont(StandardFonts.TimesRomanBold)
@@ -18,7 +18,7 @@ export async function downloadQuotation(summary: QuoteSummary, note: string, dis
     y -= size + 10
   }
 
-  draw('Laconic', 14, romanBold)
+  draw('V Ai', 14, romanBold)
   y -= 6
   draw(summary.title, 22, roman)
   y -= 4
@@ -36,7 +36,7 @@ export async function downloadQuotation(summary: QuoteSummary, note: string, dis
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = 'Laconic-AI-Workspace-quotation.pdf'
+  link.download = 'V-Ai-quotation.pdf'
   link.click()
   URL.revokeObjectURL(url)
 }

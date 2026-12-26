@@ -1,4 +1,4 @@
-"""FastAPI application factory for Laconic AI Workspace."""
+"""FastAPI application factory for V Ai."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ from app.core.errors import install_exception_handlers
 from app.core.logging import configure_logging, request_id_var
 
 API_DESCRIPTION = """
-Backend for **Laconic AI Workspace** — browser-based AI coding powered by the official
+Backend for **V Ai** — browser-based AI coding powered by the official
 Claude Code runtime (via the Claude Agent SDK) behind a LiteLLM gateway.
 
 * REST under `/api/v1`, errors use one envelope: `{"error": {"code", "message", "details", "request_id"}}`.

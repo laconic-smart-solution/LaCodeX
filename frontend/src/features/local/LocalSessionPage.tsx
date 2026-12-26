@@ -881,7 +881,7 @@ export function LocalSessionPage() {
             <Laptop className="h-4 w-4 shrink-0 text-primary" />
             <span>
               Viewing synced history of an <strong>On this computer</strong> session. Open this
-              session in Laconic Desktop on the registered computer to browse files or continue
+              session in V Ai Desktop on the registered computer to browse files or continue
               running Claude Code.
             </span>
           </div>
@@ -1024,7 +1024,7 @@ export function LocalSessionPage() {
                 maxLength={MAX_PROMPT_LENGTH}
                 placeholder={
                   !localAgent
-                    ? 'Open in Laconic Desktop to send prompts to this local session…'
+                    ? 'Open in V Ai Desktop to send prompts to this local session…'
                     : isStopped
                       ? 'This session is stopped.'
                       : hostState !== 'connected'

@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 REM ===========================================================================
-REM  Laconic AI Workspace - install what is missing, then run (native Windows)
+REM  V Ai - install what is missing, then run (native Windows)
 REM
 REM    run.bat            install if needed, start LiteLLM (background, logged) + backend (this window)
 REM    run.bat backend    backend only (LiteLLM not needed, or already running)

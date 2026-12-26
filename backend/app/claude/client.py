@@ -1,4 +1,4 @@
-"""Seam between Laconic and the official Claude Agent SDK.
+"""Seam between V Ai and the official Claude Agent SDK.
 
 ``SdkAgentClientFactory`` builds ``ClaudeAgentOptions`` and returns the SDK's
 ``ClaudeSDKClient`` (which runs the official Claude Code CLI, bundled with the

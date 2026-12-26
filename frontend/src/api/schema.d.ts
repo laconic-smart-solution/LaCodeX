@@ -139,7 +139,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Generate my Laconic API key (returned once) */
+        /** Generate my V Ai API key (returned once) */
         post: operations["generate_my_lcn_key_api_v1_users_me_lcn_key_post"];
         delete?: never;
         options?: never;
@@ -174,7 +174,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Generate a user's Laconic API key (returned once) */
+        /** Generate a user's V Ai API key (returned once) */
         post: operations["generate_user_lcn_key_api_v1_users__user_id__lcn_key_post"];
         delete?: never;
         options?: never;
@@ -1594,7 +1594,7 @@ export interface components {
         LcnKeyOut: {
             /**
              * Api Key
-             * @description Full Laconic API key. Shown once; only its hash is stored
+             * @description Full V Ai API key. Shown once; only its hash is stored
              */
             api_key: string;
             /** Prefix */
@@ -1678,7 +1678,7 @@ export interface components {
             claude_key_hint?: string | null;
             /**
              * Lcn Key Prefix
-             * @description Prefix of the Laconic API key, e.g. lcn_ab12cd. The full key is never returned
+             * @description Prefix of the V Ai API key, e.g. lcn_ab12cd. The full key is never returned
              */
             lcn_key_prefix?: string | null;
             /** Last Login At */
@@ -2252,7 +2252,7 @@ export interface components {
             claude_key_hint?: string | null;
             /**
              * Lcn Key Prefix
-             * @description Prefix of the Laconic API key, e.g. lcn_ab12cd. The full key is never returned
+             * @description Prefix of the V Ai API key, e.g. lcn_ab12cd. The full key is never returned
              */
             lcn_key_prefix?: string | null;
             /** Last Login At */

@@ -18,7 +18,7 @@ async function packageDesktop(root, env, run = spawnSync) {
     const previous = fs.existsSync(file) ? fs.readFileSync(file) : null;
     try {
       const build = recordBuild(root, env.BUILD_ID, version);
-      console.log('Packaging Laconic AI Workspace ' + version + ' (build ' + build + ')');
+      console.log('Packaging V Ai ' + version + ' (build ' + build + ')');
       const result = run(process.execPath, [
         require.resolve('electron-builder/cli.js'), '--publish', 'never',
         '-c.directories.output=release/' + build, '-c.extraMetadata.version=' + semver,

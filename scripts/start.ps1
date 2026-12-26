@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Start the Laconic AI Workspace backend (and optionally LiteLLM) in the background.
+  Start the V Ai backend (and optionally LiteLLM) in the background.
 .PARAMETER WithLiteLLM
   Also start the LiteLLM gateway first (scripts\start-litellm.ps1).
 .PARAMETER Foreground

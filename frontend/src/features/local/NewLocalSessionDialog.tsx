@@ -84,7 +84,7 @@ export function NewLocalSessionDialog({ open, onOpenChange }: NewLocalSessionDia
           sdkFound: false,
           shellFound: false,
           platform: 'unknown',
-          issues: ['Laconic Desktop app required.'],
+          issues: ['V Ai Desktop app required.'],
         };
       }
       try {
@@ -126,7 +126,7 @@ export function NewLocalSessionDialog({ open, onOpenChange }: NewLocalSessionDia
   const createMutation = useMutation({
     mutationFn: async () => {
       if (!localAgent) {
-        throw new Error('Local sessions require the Laconic Desktop app.');
+        throw new Error('Local sessions require the V Ai Desktop app.');
       }
       if (!folder.trim()) {
         throw new Error('Select a local project folder first.');
@@ -223,7 +223,7 @@ export function NewLocalSessionDialog({ open, onOpenChange }: NewLocalSessionDia
           </DialogTitle>
           <DialogDescription>
             Run Claude Code directly on a folder on this computer while routing all model requests
-            through Laconic&apos;s authenticated proxy.
+            through V Ai&apos;s authenticated proxy.
           </DialogDescription>
         </DialogHeader>
 

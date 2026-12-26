@@ -1,7 +1,7 @@
 [project]
 name = "laconic-ai-workspace"
 version = "1.0.0"
-description = "Laconic AI Workspace backend: browser-based Claude Code for company developers"
+description = "V Ai backend: browser-based Claude Code for company developers"
 requires-python = ">=3.12"
 readme = "../README.md"
 

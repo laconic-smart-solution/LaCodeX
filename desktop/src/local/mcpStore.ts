@@ -18,7 +18,7 @@ import {
 let googleAuth: GoogleMcpAuth | null = null;
 
 const GOOGLE_SETUP =
-  'Gmail and the other Google connectors need a Google sign-in app for Laconic. Ask an administrator to set GOOGLE_MCP_CLIENT_ID and GOOGLE_MCP_CLIENT_SECRET.';
+  'Gmail and the other Google connectors need a Google sign-in app for V Ai. Ask an administrator to set GOOGLE_MCP_CLIENT_ID and GOOGLE_MCP_CLIENT_SECRET.';
 
 export function setGoogleMcpAuth(value: unknown): void {
   googleAuth = parseGoogleMcpAuth(value);
@@ -67,8 +67,8 @@ export async function addMcpServer(
     const list = withServer(loadMcpServers(), spec);
     const what =
       spec.type === 'http'
-        ? `Laconic will connect to:\n${spec.url}\nand send ${Object.keys(spec.headers ?? {}).length} header(s).`
-        : `Laconic will start this program on this computer whenever you use "On this computer":\n${[spec.command, ...(spec.args ?? [])].join(' ')}`;
+        ? `V Ai will connect to:\n${spec.url}\nand send ${Object.keys(spec.headers ?? {}).length} header(s).`
+        : `V Ai will start this program on this computer whenever you use "On this computer":\n${[spec.command, ...(spec.args ?? [])].join(' ')}`;
     const { response } = await dialog.showMessageBox(parent, {
       type: 'warning',
       buttons: ['Add server', 'Cancel'],

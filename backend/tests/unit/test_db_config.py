@@ -90,6 +90,9 @@ def test_oracle_schema_creates_tables_when_unstamped():
         def scalar(self):
             return None
 
+        def all(self):
+            return []
+
     class Connection:
         def __init__(self):
             self.statements: list[str] = []

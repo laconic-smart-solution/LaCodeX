@@ -82,14 +82,14 @@ export function getOrCreateDeviceIdentity(): LocalDeviceIdentity {
   if (saved?.fingerprint) {
     return {
       fingerprint: saved.fingerprint,
-      name: saved.name || os.hostname() || 'Laconic Desktop',
+      name: saved.name || os.hostname() || 'V Ai Desktop',
       platform: process.platform,
       deviceIdByServer: saved.deviceIdByServer ?? {},
     };
   }
   const identity: LocalDeviceIdentity = {
     fingerprint: crypto.randomBytes(24).toString('hex'),
-    name: os.hostname() || 'Laconic Desktop',
+    name: os.hostname() || 'V Ai Desktop',
     platform: process.platform,
     deviceIdByServer: {},
   };

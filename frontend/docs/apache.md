@@ -1,6 +1,6 @@
 # Serving the Frontend with Apache (Native Windows)
 
-In production, **Laconic AI Workspace** runs without a Node.js server. Build static assets with `yarn build` (output in `frontend/dist/`) and serve them from the existing Apache HTTP Server while reverse-proxying `/api/v1/` (HTTP and WebSockets) to the FastAPI backend on `127.0.0.1:8000`.
+In production, **V Ai** runs without a Node.js server. Build static assets with `yarn build` (output in `frontend/dist/`) and serve them from the existing Apache HTTP Server while reverse-proxying `/api/v1/` (HTTP and WebSockets) to the FastAPI backend on `127.0.0.1:8000`.
 
 ## Required Apache Modules
 
@@ -110,5 +110,5 @@ Deploy the contents of `frontend\dist\` to Apache's `DocumentRoot` (for example 
 
 1. **Same-Origin URLs**: All frontend REST (`/api/v1/...`) and WebSocket (`ws(s)://<host>/api/v1/...`) requests are relative to the current origin, so no CORS configuration is needed behind Apache.
 2. **Backend `TRUSTED_PROXY_IPS`**: Ensure `.env` on the backend sets `AUTH_MODE=trusted_header` and `TRUSTED_PROXY_IPS=["127.0.0.1"]` (or the Apache host IP).
-3. **LLM Proxy Auth Behind SSO**: `/api/v1/llm/` authenticates requests from the Laconic Desktop local agent using short-lived opaque device tokens (`Authorization: Bearer lac_dev_...` / `x-api-key`) validated by FastAPI. If Apache enforces interactive SSO on `/`, exclude `/api/v1/llm/` from interactive login redirects so the desktop agent does not receive HTML redirect pages instead of SSE streams.
+3. **LLM Proxy Auth Behind SSO**: `/api/v1/llm/` authenticates requests from the V Ai Desktop local agent using short-lived opaque device tokens (`Authorization: Bearer lac_dev_...` / `x-api-key`) validated by FastAPI. If Apache enforces interactive SSO on `/`, exclude `/api/v1/llm/` from interactive login redirects so the desktop agent does not receive HTML redirect pages instead of SSE streams.
 4. **Alias Deployment**: If serving under a subpath (e.g. `/laconic/`) instead of `DocumentRoot`, build with `vite build --base=/laconic/` and adjust `RewriteBase` and `ProxyPass` paths accordingly.

@@ -45,9 +45,9 @@ test('local packaging increments exactly once and rolls back a failed build', as
 test('fresh runners share the version after the highest published installer', async (t) => {
   const names = ['01.99.99-mac-universal.dmg', '01.00.05-win-x64.exe', '01.98.01-linux-x64.AppImage'];
   const files = names.map((name) => ({
-    originalFileName: 'Laconic-AI-Workspace-' + name, relativePath: 'lacodex/desktop/12/file',
+    originalFileName: 'V-Ai-' + name, relativePath: 'lacodex/desktop/12/file',
   }));
-  files.push({ originalFileName: 'Laconic-AI-Workspace-99.99.99-win-x64.exe', relativePath: 'other/file' });
+  files.push({ originalFileName: 'V-Ai-99.99.99-win-x64.exe', relativePath: 'other/file' });
   t.mock.method(globalThis, 'fetch', async (url) => {
     assert.equal(url, 'https://files.example/api/file/v1/installers');
     return Response.json({ data: { files } });

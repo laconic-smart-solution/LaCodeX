@@ -494,7 +494,7 @@ export function AdminUsersPage() {
           <h1 className="font-display text-[28px] font-semibold tracking-tight">{t('admin.users')}</h1>
           <p className="text-sm text-muted-foreground">
             {canWrite
-              ? 'Manage accounts, roles, and each user’s Claude key and Laconic API key.'
+              ? 'Manage accounts, roles, and each user’s Claude key and V Ai API key.'
               : 'Read-only directory of platform users and departments.'}
           </p>
         </div>
@@ -1017,7 +1017,7 @@ export function AdminUsersPage() {
             <DialogHeader>
               <DialogTitle>LCN key for @{lcnUser?.username}</DialogTitle>
               <DialogDescription>
-                Give this key to the user once. They send it to Laconic; Laconic calls Claude with the real Claude
+                Give this key to the user once. They send it to V Ai; V Ai calls Claude with the real Claude
                 key. Generating a new key stops the previous one.
               </DialogDescription>
             </DialogHeader>

@@ -1,6 +1,6 @@
 # Installation Guide
 
-Astro site that shows how to install Laconic AI Workspace on Windows and Mac. Text is in English, Simplified Chinese, and Traditional Chinese. Screenshots stay in the language of the captured screen.
+Astro site that shows how to install V Ai on Windows and Mac. Text is in English, Simplified Chinese, and Traditional Chinese. Screenshots stay in the language of the captured screen.
 
 ```bash
 yarn

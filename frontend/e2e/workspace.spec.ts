@@ -11,7 +11,7 @@ async function loginAs(page: Page, username: string) {
   await expect(page).not.toHaveURL(/\/login/);
 }
 
-test.describe('Laconic AI Workspace E2E', () => {
+test.describe('V Ai E2E', () => {
   test('developer flow: login as alice, admin hidden, project CRUD, file edit/rename, ETag conflict, session & terminal', async ({
     browser,
   }) => {

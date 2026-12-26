@@ -167,7 +167,7 @@ async def test_accept_edits_and_policy_denials(client, api):
     await wait_for(lambda: _turns(client, u, s["id"], 3))
     results = [e["data"] for e in await _events(client, u, s["id"]) if e["type"] == "tool_result"]
     assert results[1]["is_error"] and "outside the project" in results[1]["content"]
-    assert results[2]["is_error"] and "Blocked by Laconic policy" in results[2]["content"]
+    assert results[2]["is_error"] and "Blocked by V Ai policy" in results[2]["content"]
     assert (await client.get(f"/sessions/{s['id']}/approvals", headers=u["headers"])).json() == []
 
 

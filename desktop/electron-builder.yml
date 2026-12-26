@@ -1,6 +1,6 @@
 appId: com.laconic.workspace
-productName: Laconic AI Workspace
-copyright: Laconic
+productName: V Ai
+copyright: V Ai
 directories:
   output: release
   buildResources: build
@@ -16,7 +16,7 @@ extraResources:
   - from: ../frontend/dist
     to: web
 protocols:
-  - name: Laconic AI Workspace
+  - name: V Ai
     schemes: [laconic]
 electronFuses:
   runAsNode: false
@@ -27,9 +27,11 @@ electronFuses:
   # Flipping fuses rewrites Electron Framework. On Apple silicon that page must be
   # signed again, or macOS kills the app with "Code Signature Invalid".
   resetAdHocDarwinSignature: true
-artifactName: Laconic-AI-Workspace-${env.LACONIC_PRODUCT_VERSION}-${os}-${arch}.${ext}
+artifactName: V-Ai-${env.LACONIC_PRODUCT_VERSION}-${os}-${arch}.${ext}
 win:
   target: [nsis]
+  # Installed copies reopen this file after an update, so its name must not change.
+  executableName: Laconic AI Workspace
 nsis:
   oneClick: false
   perMachine: false
@@ -46,4 +48,4 @@ mac:
 linux:
   category: Development
   target: [AppImage, deb]
-  maintainer: Laconic <noreply@example.com>
+  maintainer: V Ai <noreply@example.com>

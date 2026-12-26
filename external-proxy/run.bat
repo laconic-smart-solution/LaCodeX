@@ -8,7 +8,7 @@ set "VENV_PY=%VENV_DIR%\Scripts\python.exe"
 set "VENV_PIP=%VENV_DIR%\Scripts\pip.exe"
 
 echo =====================================================================
-echo   Laconic External Multi-App Proxy Service
+echo   V Ai External Multi-App Proxy Service
 echo =====================================================================
 
 if not exist "%VENV_PY%" (

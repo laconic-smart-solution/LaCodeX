@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import Connection, func, insert, select
+from sqlalchemy import Connection, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.service import RequestContext, record_audit
@@ -32,13 +32,13 @@ SECTIONS: dict[str, type[BaseModel]] = {
 # that the database is the source and admins edit it from the Plans page.
 DEFAULTS: dict[str, dict[str, Any]] = {
     "page": {
-        "eyebrow": "Laconic AI Workspace",
-        "brand": "Laconic",
+        "eyebrow": "AI Workspace",
+        "brand": "V Ai",
         "headline": "Simple and flexible\nworkspace options for you",
         "intro": ("Whether you're working independently, building with a team, or managing an organisation, "
                   "find the right workspace and credits for the way you work."),
         "note": "Transparent pricing · Flexible credits · Built for teams",
-        "footer_left": "© 2026 Laconic · AI Workspace",
+        "footer_left": "© 2026 V Ai",
         "footer_right": "Simple pricing. Flexible workspaces.",
         "currency": "USD",
     },
@@ -139,6 +139,30 @@ def seed_pricing(connection: Connection) -> None:
         ).scalar_one()
         if not found:
             connection.execute(insert(table).values(section=section, content=content))
+
+
+def _new_name(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {key: _new_name(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_new_name(item) for item in value]
+    if not isinstance(value, str):
+        return value
+    # The small heading sits right above the brand, so it should not repeat it.
+    if value == "Laconic AI Workspace":
+        return "AI Workspace"
+    for old in ("Laconic · AI Workspace", "Laconic AI Workspace", "Laconic AI", "Laconic"):
+        value = value.replace(old, "V Ai")
+    return value
+
+
+def rename_brand(connection: Connection) -> None:
+    """Replace the old product name in saved sections. Everything else an admin wrote stays."""
+    table = PricingSection.__table__
+    for section, content in connection.execute(select(table.c.section, table.c.content)).all():
+        renamed = _new_name(content)
+        if renamed != content:
+            connection.execute(update(table).where(table.c.section == section).values(content=renamed))
 
 
 async def load_pricing(db: AsyncSession | None) -> PricingContent:

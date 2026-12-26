@@ -15,8 +15,8 @@ const require = createRequire(import.meta.url)
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib') as typeof import('pdf-lib')
 
 const doc = await PDFDocument.create()
-doc.setTitle('Laconic AI Workspace quotation')
-doc.setAuthor('Laconic')
+doc.setTitle('V Ai quotation')
+doc.setAuthor('V Ai')
 let page = doc.addPage([595.28, 841.89])
 const roman = await doc.embedFont(StandardFonts.TimesRoman)
 const romanBold = await doc.embedFont(StandardFonts.TimesRomanBold)
@@ -39,9 +39,9 @@ function room(needed: number) {
   y = 786
 }
 
-draw('Laconic', left, 14, romanBold)
+draw('V Ai', left, 14, romanBold)
 y -= 26
-draw('Laconic AI Workspace quotation', left, 22, roman)
+draw('V Ai quotation', left, 22, roman)
 y -= 20
 draw('17 December 2026', left, 11, roman, muted)
 const reference = 'Reference LQ-20261217'
@@ -51,7 +51,7 @@ page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 1, color
 y -= 26
 
 for (const sentence of [
-  'This quotation lists the plans for Laconic AI Workspace.',
+  'This quotation lists the plans for V Ai.',
   `Each plan is for ${plans.duration_days} days. Credit can be bought on its own.`,
   credit.disclaimer,
 ]) {
@@ -102,6 +102,6 @@ draw(credit.title, left, 16, italic)
 y -= 18
 draw(credit.description, left, 11, roman, muted)
 
-const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'Laconic-AI-Workspace-quotation.pdf')
+const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'V-Ai-quotation.pdf')
 await writeFile(out, await doc.save())
 console.log(out)

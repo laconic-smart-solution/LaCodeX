@@ -78,7 +78,7 @@ class User(UUIDPk, Timestamps, Base):
     )
     # Last four characters of the admin-set Claude key. The key itself is encrypted in the secret store.
     claude_key_hint: Mapped[str | None] = mapped_column(String(4))
-    # SHA-256 of the Laconic API key. The raw ``lcn_…`` value is shown once and never stored.
+    # SHA-256 of the V Ai API key. The raw ``lcn_…`` value is shown once and never stored.
     lcn_key_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     lcn_key_prefix: Mapped[str | None] = mapped_column(String(16))
     lcn_key_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

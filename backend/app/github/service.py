@@ -252,7 +252,7 @@ class GitHubService:
         identity = await self._installation(repo.api_identity_id)
         pr = await self.client.create_pull_request(identity.external_id, repo.full_name, {
             "title": title, "head": head, "base": base or repo.default_branch or "main",
-            "body": (body or "") + f"\n\n_Opened via Laconic AI Workspace by {actor.display_name}_", "draft": draft})
+            "body": (body or "") + f"\n\n_Opened via V Ai by {actor.display_name}_", "draft": draft})
         await record_audit(self.db, "github.pull_request.create", actor_id=actor.id, resource_type="project",
                            resource_id=repo.project_id,
                            details={"repository": repo.full_name, "number": pr.get("number"), "head": head}, context=ctx)

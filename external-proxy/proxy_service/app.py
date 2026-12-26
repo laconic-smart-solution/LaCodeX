@@ -149,7 +149,7 @@ def create_app(
             stats.close()
 
     app = FastAPI(
-        title="Laconic External Multi-App Proxy",
+        title="V Ai External Multi-App Proxy",
         version="1.0.0",
         lifespan=lifespan,
     )

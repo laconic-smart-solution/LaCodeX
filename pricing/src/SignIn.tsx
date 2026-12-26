@@ -53,7 +53,7 @@ export function SignIn({
         <p>
           {email
             ? `Enter the code sent to ${email}.`
-            : 'Use your Laconic AI Workspace username and password.'}
+            : 'Use your V Ai username and password.'}
         </p>
         {email ? (
           <label>

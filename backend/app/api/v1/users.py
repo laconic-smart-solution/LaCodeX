@@ -79,7 +79,7 @@ def _assign_lcn_key(target: User) -> LcnKeyOut:
     return LcnKeyOut(api_key=raw, prefix=prefix)
 
 
-@router.post("/users/me/lcn-key", response_model=LcnKeyOut, summary="Generate my Laconic API key (returned once)")
+@router.post("/users/me/lcn-key", response_model=LcnKeyOut, summary="Generate my V Ai API key (returned once)")
 async def generate_my_lcn_key(user: CurrentUser, container: ContainerDep, db: DbDep, ctx: CtxDep) -> LcnKeyOut:
     if await container.broker.incr_window(f"ratelimit:lcn:{user.id}", 60) > 10:
         raise RateLimitedError("Too many attempts. Wait a minute and try again.")
@@ -98,7 +98,7 @@ def _validate_claude_key(raw: str) -> str:
 
 
 def _guard_key_target(actor: User, target: User) -> None:
-    # Otherwise an admin could replace a super admin's Claude or Laconic key.
+    # Otherwise an admin could replace a super admin's Claude or V Ai key.
     if "SUPER_ADMIN" in target.role_names and Permission.ROLES_ASSIGN.value not in actor.permissions:
         raise PermissionDeniedError("Not allowed to manage this user's keys")
 
@@ -134,7 +134,7 @@ async def delete_claude_key(user_id: uuid.UUID, users: UserServiceDep, container
 
 
 @router.post("/users/{user_id}/lcn-key", response_model=LcnKeyOut,
-             summary="Generate a user's Laconic API key (returned once)")
+             summary="Generate a user's V Ai API key (returned once)")
 async def generate_user_lcn_key(user_id: uuid.UUID, users: UserServiceDep, db: DbDep, ctx: CtxDep,
                                 actor: Annotated[User, Depends(require(Permission.USERS_WRITE))]) -> LcnKeyOut:
     target = await users.get(user_id)

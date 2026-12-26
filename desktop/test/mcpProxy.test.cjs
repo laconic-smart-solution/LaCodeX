@@ -32,7 +32,7 @@ test('keeps the https scheme when the tunnel is an HTTPS proxy', () => {
   );
 });
 
-test('keeps the Laconic model host off the MCP tunnel', () => {
+test('keeps the V Ai model host off the MCP tunnel', () => {
   const proxy = parseMcpProxy({
     enabled: true,
     url: 'https://ext-pxy.laconic.co.th',

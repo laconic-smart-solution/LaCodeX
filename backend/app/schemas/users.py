@@ -38,7 +38,7 @@ class UserOut(ORMModel):
         default=None, description="Last four characters of the admin-set Claude key; null when unset"
     )
     lcn_key_prefix: str | None = Field(
-        default=None, description="Prefix of the Laconic API key, e.g. lcn_ab12cd. The full key is never returned"
+        default=None, description="Prefix of the V Ai API key, e.g. lcn_ab12cd. The full key is never returned"
     )
     last_login_at: datetime | None
     created_at: datetime
@@ -119,7 +119,7 @@ class AnthropicKeyOut(BaseModel):
 class LcnKeyOut(BaseModel):
     """Returned only when an admin generates a key. Later responses include the prefix alone."""
 
-    api_key: str = Field(description="Full Laconic API key. Shown once; only its hash is stored")
+    api_key: str = Field(description="Full V Ai API key. Shown once; only its hash is stored")
     prefix: str
 
 

@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const VERSION = /^(?!00)\d{2}\.\d{2}\.\d{2}$/;
-const INSTALLER = /^Laconic-AI-Workspace-((?!00)\d{2}\.\d{2}\.\d{2})-(?:win|mac|linux)-[\w-]+\.(?:exe|dmg|zip|AppImage|deb)$/i;
+const INSTALLER = /^(?:Laconic-AI-Workspace|V-Ai)-((?!00)\d{2}\.\d{2}\.\d{2})-(?:win|mac|linux)-[\w-]+\.(?:exe|dmg|zip|AppImage|deb)$/i;
 
 function validateVersion(version) {
   if (typeof version !== 'string' || !VERSION.test(version)) {

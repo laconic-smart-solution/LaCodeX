@@ -1,4 +1,4 @@
-"""Laconic API keys (``lcn_…``) that external tools send to the LLM proxy.
+"""V Ai API keys (``lcn_…``) that external tools send to the LLM proxy.
 
 Only the SHA-256 hex digest is stored. The raw key is returned once, to the admin
 who generated it. It is not a Claude key and is never sent to Anthropic.

@@ -1,4 +1,4 @@
-# Laconic downloads
+# V Ai downloads
 
 A small site where people download the desktop installers, and the API the build uses to publish them.
 One Node process serves the page, the list API and the downloads. GitHub Actions uploads each build

@@ -1,8 +1,8 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Laconic AI Workspace",
-    "description": "\nBackend for **Laconic AI Workspace** \u2014 browser-based AI coding powered by the official\nClaude Code runtime (via the Claude Agent SDK) behind a LiteLLM gateway.\n\n* REST under `/api/v1`, errors use one envelope: `{\"error\": {\"code\", \"message\", \"details\", \"request_id\"}}`.\n* Real-time agent events: `WS /api/v1/agent/{session_id}?access_token=...&after_sequence=N`.\n* Terminal: `WS /api/v1/terminal/{session_id}?access_token=...`.\n* Auth: `Authorization: Bearer <token>`. In development obtain one from `POST /api/v1/auth/dev-token`.\n\nSee `docs/frontend-integration-guide.md` for the event contract and examples.\n",
+    "title": "V Ai",
+    "description": "\nBackend for **V Ai** \u2014 browser-based AI coding powered by the official\nClaude Code runtime (via the Claude Agent SDK) behind a LiteLLM gateway.\n\n* REST under `/api/v1`, errors use one envelope: `{\"error\": {\"code\", \"message\", \"details\", \"request_id\"}}`.\n* Real-time agent events: `WS /api/v1/agent/{session_id}?access_token=...&after_sequence=N`.\n* Terminal: `WS /api/v1/terminal/{session_id}?access_token=...`.\n* Auth: `Authorization: Bearer <token>`. In development obtain one from `POST /api/v1/auth/dev-token`.\n\nSee `docs/frontend-integration-guide.md` for the event contract and examples.\n",
     "version": "1.0.0"
   },
   "paths": {
@@ -692,7 +692,7 @@
         "tags": [
           "users"
         ],
-        "summary": "Generate my Laconic API key (returned once)",
+        "summary": "Generate my V Ai API key (returned once)",
         "operationId": "generate_my_lcn_key_api_v1_users_me_lcn_key_post",
         "responses": {
           "200": {
@@ -1027,7 +1027,7 @@
         "tags": [
           "users"
         ],
-        "summary": "Generate a user's Laconic API key (returned once)",
+        "summary": "Generate a user's V Ai API key (returned once)",
         "operationId": "generate_user_lcn_key_api_v1_users__user_id__lcn_key_post",
         "parameters": [
           {
@@ -11224,7 +11224,7 @@
           "api_key": {
             "type": "string",
             "title": "Api Key",
-            "description": "Full Laconic API key. Shown once; only its hash is stored"
+            "description": "Full V Ai API key. Shown once; only its hash is stored"
           },
           "prefix": {
             "type": "string",
@@ -11442,7 +11442,7 @@
               }
             ],
             "title": "Lcn Key Prefix",
-            "description": "Prefix of the Laconic API key, e.g. lcn_ab12cd. The full key is never returned"
+            "description": "Prefix of the V Ai API key, e.g. lcn_ab12cd. The full key is never returned"
           },
           "last_login_at": {
             "anyOf": [
@@ -12959,7 +12959,7 @@
               }
             ],
             "title": "Lcn Key Prefix",
-            "description": "Prefix of the Laconic API key, e.g. lcn_ab12cd. The full key is never returned"
+            "description": "Prefix of the V Ai API key, e.g. lcn_ab12cd. The full key is never returned"
           },
           "last_login_at": {
             "anyOf": [

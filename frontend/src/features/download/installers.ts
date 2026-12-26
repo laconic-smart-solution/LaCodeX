@@ -87,7 +87,7 @@ function extension(name: string): string {
 }
 
 export function installerVersion(file: InstallerFile): string | undefined {
-  return /^Laconic-AI-Workspace-((?!00)\d{2}\.\d{2}\.\d{2})-(?:win|mac|linux)-[\w-]+\.(?:exe|dmg|zip|AppImage|deb)$/i
+  return /^(?:Laconic-AI-Workspace|V-Ai)-((?!00)\d{2}\.\d{2}\.\d{2})-(?:win|mac|linux)-[\w-]+\.(?:exe|dmg|zip|AppImage|deb)$/i
     .exec(file.originalFileName)?.[1];
 }
 

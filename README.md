@@ -1,4 +1,4 @@
-# Laconic AI Workspace
+# V Ai
 
 Internal AI coding platform backend. Each developer gets a personal workspace with projects and
 coding sessions driven by the **official Claude Code runtime** (through the Claude Agent SDK).
